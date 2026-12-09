@@ -1,0 +1,34 @@
+"use strict";
+const {test}=require("node:test"),assert=require("node:assert/strict"),fs=require("node:fs"),path=require("node:path"),vm=require("node:vm");
+const source=fs.readFileSync(path.join(__dirname,"../app.js"),"utf8");
+function between(a,b){const start=source.indexOf(a),end=source.indexOf(b,start+1);assert.ok(start>=0&&end>start);return source.slice(start,end);}
+test("Text, date, payer, category, receipt and sharing filters combine without mutating bills",()=>{
+ const expenses=[{id:"a",label:"Dinner",date:"2026-11-20",paidBy:"Sarada",category:"Food",amount:300,receiptUrl:"receipt",sharedBy:"all"},{id:"b",label:"Dinner",date:"2026-11-21",paidBy:"Ravi",category:"Food",amount:500,sharedBy:"all"},{id:"c",label:"Taxi",date:"2026-11-20",paidBy:"Sarada",category:"Travel",amount:100,receiptUrl:"receipt",sharedBy:"one"}];
+ const state={expenseTravellerFilter:"Sarada",expenseSharingFilter:"all",expenseFilters:{query:"dinner",from:"2026-11-20",to:"2026-11-20",category:"Food",receipt:"with"}};
+ const c=vm.createContext({state,filterExpensesBySharing:rows=>rows.filter(e=>e.sharedBy===state.expenseSharingFilter)});
+ vm.runInContext(between("  function journeyFilteredExpenses(","  function journeyExpenseFilters("),c);
+ const before=JSON.stringify(expenses);assert.deepEqual(Array.from(c.journeyFilteredExpenses(expenses),e=>e.id),["a"]);assert.equal(JSON.stringify(expenses),before);
+ state.expenseFilters.query="<script>";assert.equal(c.journeyFilteredExpenses(expenses).length,0);
+});
+test("Waiting expense additions are kept outside confirmed totals and do not upload a receipt",async()=>{
+ const state={demoMode:false,currentUser:"Sarada",accountUsername:"admin",data:{trip:{tripId:"TRIP"},expenses:[],settlements:[]}};
+ let renders=0,closed=0,waiting=0;
+ class FormData {constructor(){return new Map(Object.entries({amount:"300",label:"Offline dinner",paidBy:"Sarada",date:"2026-11-20"}));}}
+ const c=vm.createContext({state,FormData,uid:()=>"new-bill",canAdd:()=>true,expenseSharedByFromForm:()=>"",isAdmin:()=>true,authPayload:p=>p,api:async()=>({queued:true}),journeyExpenseWaiting:r=>{assert.equal(r.queued,true);waiting++;return true},financialMutationRevision:0,receiptFileByForm:new Map(),toast:()=>{},closeModal:()=>closed++,render:()=>renders++});
+ vm.runInContext(between("  async function saveFormInner(","  function inviteMessage("),c);
+ await c.saveFormInner({submitter:null},{dataset:{form:"expense"}});
+ assert.equal(state.data.expenses.length,0);assert.equal(waiting,1);assert.equal(closed,0);assert.equal(renders,0);assert.equal(c.financialMutationRevision,0);
+});
+test("Waiting row corrections leave the original saved bill and balance inputs intact",async()=>{
+ const expense={id:"bill",amount:300,label:"Dinner"},state={demoMode:false,data:{expenses:[expense]}};
+ const form={dataset:{expenseRowForm:"bill"},querySelector:()=>({disabled:false,textContent:"Save row"})};
+ class FormData{constructor(){return new Map([["amount","900"],["label","Correction"]]);}}
+ const c=vm.createContext({state,FormData,canEditRecords:()=>true,api:async()=>({queued:true}),authPayload:p=>p,journeyExpenseWaiting:r=>r.queued,financialMutationRevision:0});
+ vm.runInContext(between("  async function saveExpenseRow(","  function showDeleteExpenseConfirmation("),c);
+ await c.saveExpenseRow({preventDefault(){},target:{closest:()=>form}});assert.equal(expense.amount,300);assert.equal(expense.label,"Dinner");assert.equal(c.financialMutationRevision,0);
+});
+test("Dashboard and Quick Expense cache the scoped design sheet at the release version",()=>{
+ const version=source.match(/const frontendVersion = "([^"]+)"/)[1];
+ for(const file of ["index.html","quick-expense/index.html","sw.js"]){assert.ok(fs.readFileSync(path.join(__dirname,"..",file),"utf8").includes(`journey.css?v=${version}`),file);}
+ const build=fs.readFileSync(path.join(__dirname,"../tools/build-separate-quick-app.js"),"utf8");assert.ok(build.includes('${main}journey.css?v=${version}'));
+});

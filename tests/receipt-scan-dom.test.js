@@ -89,6 +89,7 @@ test("Cash borrowing supports quick entry, partial returns, corrections, final r
     app.document.querySelector("#previewDemoButton").click(); await tick();
     (app.document.querySelector('[data-open-admin-trip="GOA26"]') || app.document.querySelector("[data-open-admin-trip]")).click(); await tick();
     app.document.querySelector('#mainNav [data-tab="expenses"]').click(); await tick();
+    app.document.querySelector('[data-expense-jump="paid"]').click(); await tick();
     const spending = app.document.querySelector(".spent-card strong").textContent;
     app.document.querySelector("#globalQuickAdd").click(); await tick();
     app.document.querySelector('[data-quick-add="cash"]').click(); await tick(); app.document.querySelector("#modalBody [data-cash-add]").click(); await tick();
@@ -127,6 +128,7 @@ test("A fully settled trip accepts a missed expense and a searched correction wi
     app.document.querySelector("#previewDemoButton").click(); await tick();
     (app.document.querySelector('[data-open-admin-trip="GOA26"]') || app.document.querySelector("[data-open-admin-trip]")).click(); await tick();
     app.document.querySelector('#mainNav [data-tab="expenses"]').click(); await tick();
+    app.document.querySelector('[data-expense-jump="settle"]').click(); await tick();
     const show = app.document.querySelector('[data-settle-toggle="show"]'); if (show) { show.click(); await tick(); }
     for (let index = 0; index < 12; index++) {
       const payment = app.document.querySelector("[data-settle-amount]"); if (!payment) break;
@@ -161,6 +163,7 @@ test("Settlement print button, recorded partial payments and expense/full report
     app.document.querySelector("#previewDemoButton").click(); await tick();
     (app.document.querySelector('[data-open-admin-trip="GOA26"]') || app.document.querySelector("[data-open-admin-trip]")).click(); await tick();
     app.document.querySelector('#mainNav [data-tab="expenses"]').click(); await tick();
+    app.document.querySelector('[data-expense-jump="settle"]').click(); await tick();
     const show = app.document.querySelector('[data-settle-toggle="show"]'); if (show) { show.click(); await tick(); }
     const payment = app.document.querySelector('[data-settle-amount]'); assert.ok(payment);
     payment.click(); await tick();
@@ -172,6 +175,7 @@ test("Settlement print button, recorded partial payments and expense/full report
     for (const text of ["Who owes whom", "PRINT-QA-UTR", "Partial repayment QA", "PENDING", "SETTLED"]) assert.ok(printed[0].text.includes(text));
     const report = app.document.querySelector(".print-settlements"); assert.ok(report);
     assert.equal(report.querySelectorAll("table").length, 3);
+    app.document.querySelector('[data-expense-jump="expenses"]').click(); await tick();
     app.document.querySelector('#view [data-print="expenses"]').click(); await tick();
     app.document.querySelector("[data-xp-go]").click(); await new Promise(resolve => setTimeout(resolve, 120));
     app.document.querySelectorAll("#printArea .print-photo-collage img").forEach(image => image.dispatchEvent(new app.win.Event("load"))); await tick();
@@ -341,29 +345,26 @@ test("Storage-blocked installer retains a direct private shortcut but does not r
     assert.equal(win.document.querySelector("#privateLink").classList.contains("hidden"), false);
   } finally { dom.window.close(); }
 });
-test("Sharing totals and filters work on desktop and mobile without changing trip totals", async () => {
+test("Sharing filters select bills on desktop and phone while whole-trip totals remain fixed", async () => {
  for(const phone of [false,true]){
-  const app=setup();
-  try{
+  const app=setup();try{
    app.win.matchMedia=query=>({matches:phone&&query==='(max-width: 760px)',addEventListener(){},removeEventListener(){},addListener(){}});
    app.document.querySelector('#previewDemoButton').click();await tick();
-   (app.document.querySelector('[data-open-admin-trip="GOA26"]')||app.document.querySelector('[data-open-admin-trip]')).click();await tick();
+   app.document.querySelector('[data-open-admin-trip="GOA26"]').click();await tick();
    app.document.querySelector('#mainNav [data-tab="expenses"]').click();await tick();
-   const view=app.document.querySelector('#view');
-   assert.equal(view.querySelector('[data-sharing-panel]').open,false);
-   view.querySelector('[data-sharing-panel]>summary').click();await tick();
-   assert.equal(view.querySelector('[data-sharing-panel]').open,true);
-   assert.equal(view.querySelectorAll('.sharing-common-card').length,1);
-   assert.equal(view.querySelectorAll('[data-expense-sharing-select]').length,1);
-   assert.equal(view.querySelector('.family-division').open,false);
-   const before=Array.from(view.querySelectorAll('.sharing-common-card strong'),x=>x.textContent);
-   assert.equal(view.querySelector('.expense-share-badge.all').textContent,'All shared');
-   const select=view.querySelector('[data-expense-sharing-select]');select.value='set:A';select.dispatchEvent(new app.win.Event('change',{bubbles:true}));await tick();
-   assert.equal(view.querySelector('[data-expense-sharing-select]').value,'set:A');
-   assert.deepEqual(Array.from(view.querySelectorAll('.sharing-common-card strong'),x=>x.textContent),before);
-   for(const badge of view.querySelectorAll('.expense-share-badge'))assert.ok(badge.classList.contains('one'));
-   const reset=view.querySelector('[data-expense-sharing-select]');reset.value='any';reset.dispatchEvent(new app.win.Event('change',{bubbles:true}));await tick();
-   assert.equal(view.querySelector('.expense-share-badge.all').textContent,'All shared');
+   const before=app.document.querySelector('.spent-card strong').textContent;
+   assert.equal(app.document.querySelectorAll('[data-expense-view]').length,1);
+   assert.equal(app.document.querySelector('.settle-panel'),null);
+   app.document.querySelector('[data-expense-jump="division"]').click();await tick();
+   assert.equal(app.document.querySelector('[data-sharing-panel]').open,false);
+   assert.equal(app.document.querySelector('.family-division').open,false);
+   const select=app.document.querySelector('[data-expense-sharing-select]');select.value='set:A';select.dispatchEvent(new app.win.Event('change',{bubbles:true}));await tick();
+   assert.equal(app.document.querySelector('[data-expense-view]').dataset.expenseView,'expenses');
+   assert.equal(app.document.querySelector('[name="sharing"]').value,'set:A');
+   for(const badge of app.document.querySelectorAll('.expense-share-badge'))assert.ok(badge.classList.contains('one'));
+   assert.equal(app.document.querySelector('.spent-card strong').textContent,before);
+   app.document.querySelector('[data-journey-clear]').click();await tick();
+   assert.ok(app.document.querySelector('.expense-share-badge.all'));
    assert.equal(app.errors.length,0,app.errors.map(e=>e.message).join('\n'));
   }finally{app.dispose();}
  }
@@ -375,8 +376,10 @@ test("Who paid opens its saved bills and sharing rules remain collapsed", async 
     app.document.querySelector("#previewDemoButton").click(); await tick();
     (app.document.querySelector('[data-open-admin-trip="GOA26"]') || app.document.querySelector("[data-open-admin-trip]")).click(); await tick();
     app.document.querySelector('#mainNav [data-tab="expenses"]').click(); await tick();
+    app.document.querySelector('[data-expense-jump="division"]').click(); await tick();
     const guide = app.document.querySelector('.expense-sharing-guide');
     assert.ok(guide && !guide.open);
+    app.document.querySelector('[data-expense-jump="paid"]').click(); await tick();
     const payer = app.document.querySelector('.expense-payer-breakdown');
     assert.ok(payer && payer.querySelectorAll('li').length > 0);
     assert.equal(payer.open, false);

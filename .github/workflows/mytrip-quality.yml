@@ -41,7 +41,7 @@ jobs:
       - name: Expense transparency tests
         id: transparency
         if: always()
-        run: node --test tests/entry-transparency.test.js
+        run: node --test tests/entry-transparency.test.js tests/journey-workspace.test.js
       - name: Settlement print tests
         id: settlement_print
         if: always()
