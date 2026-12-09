@@ -1,4 +1,4 @@
-# MyTrip Journey · FE 4.100.1
+# MyTrip Journey · FE 4.100.2
 
 Expenses previously displayed the register below several full financial panels;
 its four navigation buttons only scrolled down the page. Expenses, Who Paid,

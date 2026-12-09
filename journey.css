@@ -113,7 +113,7 @@ html body.journey-release .journey-expenses .cash-ledger{margin:16px 0!important
  html body.journey-release .dashboard .sidebar{width:224px!important;padding:24px 14px!important}
  html body.journey-release .dashboard .workspace{margin-left:224px!important}
  html body.journey-release .dashboard:not(.hidden) .workspace>.topbar{display:grid!important;grid-template-columns:minmax(0,1fr) auto!important;grid-template-rows:auto auto!important;min-height:88px!important;height:auto!important;overflow:visible!important;padding:12px 24px!important;gap:7px 16px!important;background:#fff!important;border-bottom:1px solid var(--journey-line)!important;box-shadow:none!important}
- html body.journey-release .dashboard:not(.hidden) .workspace>.topbar>.top-trip-summary{display:flex!important;grid-column:1;grid-row:1;min-width:0!important;gap:10px!important}
+ html body.journey-release .dashboard:not(.hidden) .workspace>.topbar>.top-trip-summary{display:flex!important;width:100%!important;max-width:none!important;grid-column:1;grid-row:1;min-width:0!important;gap:10px!important}
  html body.journey-release .dashboard .top-trip-copy{display:flex!important;flex-direction:column!important;min-width:0}
  html body.journey-release .dashboard .top-trip-copy strong{font-size:15px!important}
  html body.journey-release .dashboard .top-trip-copy small{display:block!important;font-size:10px!important;color:var(--journey-muted)!important}

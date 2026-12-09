@@ -1,11 +1,11 @@
 "use strict";
 
-const STATIC_CACHE = "mytrip-static-v4.100.1-journeyarchivecolumns";
+const STATIC_CACHE = "mytrip-static-v4.100.2-journeyarchivecolumns";
 const VERSIONED_ASSETS = [
   "./index.html",
-  "./app.css?v=4.100.1&fix=journey-archive-columns",
-  "./app.js?v=4.100.1",
-  "./journey.css?v=4.100.1",
+  "./app.css?v=4.100.2&fix=journey-archive-columns",
+  "./app.js?v=4.100.2",
+  "./journey.css?v=4.100.2",
   "./favicon.svg", "./manifest.webmanifest", "./apple-touch-icon.png",
   "./icon-192.png", "./icon-512.png", "./icon-maskable-512.png", "./quick-expense-icon.svg", "./quick-expense-icon-192.png", "./quick-expense-icon-512.png", "./quick-expense-install.html", "./quick-expense.webmanifest",
   "./repair.html", "./quick-expense/index.html", "./quick-expense/install.html", "./quick-expense/manifest.webmanifest"
