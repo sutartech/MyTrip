@@ -29,7 +29,11 @@ fs.mkdirSync(output, { recursive: true });
 fs.writeFileSync(path.join(output, "index.html"), html);
 const manifest = { name: "Quick Expense", short_name: "Quick Expense", description: "MyTrip expense entry without account login. Active Administrator-approved shared link required.", id: "./", start_url: "./index.html?quick-expense-home=1", scope: "./", display: "standalone", orientation: "any", background_color: "#F6FBFA", theme_color: "#0E817A", icons: [{ src: "quick-expense-icon-192.png", sizes: "192x192", type: "image/png", purpose: "any" }, { src: "quick-expense-icon-512.png", sizes: "512x512", type: "image/png", purpose: "any" }, { src: "quick-expense-maskable-512.png", sizes: "512x512", type: "image/png", purpose: "maskable" }] };
 fs.writeFileSync(path.join(output, "manifest.webmanifest"), JSON.stringify(manifest, null, 2) + "\n");
-for (const name of ["standalone.js", "standalone.css", "sw.js", "INSTALL.md"]) fs.copyFileSync(path.join(__dirname, "separate-quick-app", name), path.join(output, name));
+for (const name of ["standalone.js", "standalone.css", "sw.js", "INSTALL.md"]) {
+  const sourcePath = path.join(__dirname, "separate-quick-app", name);
+  if (name === "sw.js") fs.writeFileSync(path.join(output, name), fs.readFileSync(sourcePath, "utf8").replace(/v\d+\.\d+\.\d+/g, "v" + version));
+  else fs.copyFileSync(sourcePath, path.join(output, name));
+}
 for (const name of ["quick-expense-icon.svg", "quick-expense-icon-192.png", "quick-expense-icon-512.png"]) fs.copyFileSync(path.join(root, name), path.join(output, name));
 (async () => {
   const sharp = process.env.MYTRIP_BUILD_DEPENDENCIES ? require(path.join(process.env.MYTRIP_BUILD_DEPENDENCIES, "sharp")) : require("sharp");

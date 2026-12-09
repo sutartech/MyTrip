@@ -121,6 +121,16 @@ test("Cash borrowing supports quick entry, partial returns, corrections, final r
     assert.equal(app.errors.length, 0, app.errors.map(error => error.message).join("\n"));
   } finally { app.dispose(); }
 });
+test("Overview opens the actual Settle Up view rather than the expense register", async () => {
+  const app=setup();try{
+    app.document.querySelector('#previewDemoButton').click();await tick();
+    app.document.querySelector('[data-open-admin-trip="GOA26"]').click();await tick();
+    app.document.querySelector('[data-money-view="settle"]').click();await tick();
+    assert.equal(app.document.querySelector('[data-expense-view]').dataset.expenseView,'settle');
+    assert.equal(app.document.querySelector('.expense-record-panel'),null);
+    assert.ok(app.document.querySelector('.journey-repayment-history'));
+  }finally{app.dispose();}
+});
 test("A fully settled trip accepts a missed expense and a searched correction without losing repayments", async () => {
   const app = setup();
   try {
