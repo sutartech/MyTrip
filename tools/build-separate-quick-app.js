@@ -4,7 +4,9 @@ const fs = require("fs"), path = require("path");
 const root = path.resolve(__dirname, "..");
 const output = process.argv[2];
 if (!output || !path.isAbsolute(output)) throw new Error("Pass an absolute destination directory outside the MyTrip runtime folder.");
-const main = process.env.MYTRIP_PREVIEW_MAIN_BASE || "https://sutartech.github.io/MyTrip/";
+const cnameFile = path.join(root, "CNAME");
+const canonicalBase = fs.existsSync(cnameFile) ? "https://" + fs.readFileSync(cnameFile, "utf8").trim() + "/" : "https://sutartech.github.io/MyTrip/";
+const main = new URL(process.env.MYTRIP_PREVIEW_MAIN_BASE || canonicalBase).href;
 const appSource = fs.readFileSync(path.join(root, "app.js"), "utf8");
 const versionMatch = appSource.match(/const frontendVersion = "([^"]+)"/);
 if (!versionMatch) throw new Error("Could not determine the MyTrip frontend version.");
@@ -15,7 +17,7 @@ let html = source
   .replace('href="favicon.svg"', 'href="quick-expense-icon.svg"')
   .replace('href="apple-touch-icon.png"', 'href="quick-expense-icon-192.png"')
   .replace('name="apple-mobile-web-app-title" content="MyTrip"', 'name="apple-mobile-web-app-title" content="Quick Expense"')
-  .replace(/href="app\\.css\\?v=[^"]+"/, `href="${main}app.css?v=${version}"`)
+  .replace(/href="app\.css\?v=[^"]+"/, `href="${main}app.css?v=${version}"`)
   .replace(/href="journey\.css\?v=[^"]+"/, `href="${main}journey.css?v=${version}"`)
   .replace("</head>", `  <link rel="stylesheet" href="standalone.css?v=${version}">\n  <meta name="referrer" content="no-referrer">\n</head>`)
   .replace(/<script defer src="config\.js\?v=[^"]+"><\/script>/, `<script defer src="${main}config.js?v=${version}"></script>`)
@@ -31,7 +33,7 @@ const manifest = { name: "Quick Expense", short_name: "Quick Expense", descripti
 fs.writeFileSync(path.join(output, "manifest.webmanifest"), JSON.stringify(manifest, null, 2) + "\n");
 for (const name of ["standalone.js", "standalone.css", "sw.js", "INSTALL.md"]) {
   const sourcePath = path.join(__dirname, "separate-quick-app", name);
-  if (name === "sw.js") fs.writeFileSync(path.join(output, name), fs.readFileSync(sourcePath, "utf8").replace(/v\d+\.\d+\.\d+/g, "v" + version));
+  if (name === "sw.js") fs.writeFileSync(path.join(output, name), fs.readFileSync(sourcePath, "utf8").replace(/v\d+\.\d+\.\d+/g, "v" + version).replace(/const MAIN = "[^"]+";/, "const MAIN = " + JSON.stringify(main) + ";"));
   else fs.copyFileSync(sourcePath, path.join(output, name));
 }
 for (const name of ["quick-expense-icon.svg", "quick-expense-icon-192.png", "quick-expense-icon-512.png"]) fs.copyFileSync(path.join(root, name), path.join(output, name));
