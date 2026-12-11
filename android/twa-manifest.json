@@ -1,0 +1,43 @@
+{
+  "packageId": "com.sutartech.mytrip",
+  "host": "mytrip.sutartech.com",
+  "name": "MyTrip",
+  "launcherName": "MyTrip",
+  "display": "standalone",
+  "themeColor": "#102B46",
+  "themeColorDark": "#102B46",
+  "navigationColor": "#102B46",
+  "navigationColorDark": "#102B46",
+  "navigationDividerColor": "#102B46",
+  "navigationDividerColorDark": "#102B46",
+  "backgroundColor": "#F2F5F9",
+  "enableNotifications": false,
+  "startUrl": "/index.html?source=android",
+  "iconUrl": "https://mytrip.sutartech.com/icon-512.png",
+  "maskableIconUrl": "https://mytrip.sutartech.com/icon-maskable-512.png",
+  "splashScreenFadeOutDuration": 300,
+  "signingKey": {
+    "path": "mytrip-upload.jks",
+    "alias": "mytrip-upload"
+  },
+  "appVersionCode": 1,
+  "appVersionName": "1.0.0",
+  "appVersion": "1.0.0",
+  "shortcuts": [],
+  "generatorApp": "bubblewrap-cli",
+  "webManifestUrl": "https://mytrip.sutartech.com/manifest.webmanifest",
+  "fallbackType": "customtabs",
+  "features": {},
+  "alphaDependencies": {
+    "enabled": false
+  },
+  "enableSiteSettingsShortcut": true,
+  "isChromeOSOnly": false,
+  "isMetaQuest": false,
+  "fullScopeUrl": "https://mytrip.sutartech.com/",
+  "minSdkVersion": 24,
+  "orientation": "any",
+  "fingerprints": [],
+  "additionalTrustedOrigins": [],
+  "retainedBundles": []
+}

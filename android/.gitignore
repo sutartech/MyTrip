@@ -1,0 +1,12 @@
+*.jks
+*.keystore
+*.p12
+*.apk
+*.aab
+.gradle/
+local.properties
+app/
+build/
+gradle/
+gradlew*
+manifest-checksum.txt

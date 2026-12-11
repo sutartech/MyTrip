@@ -1,0 +1,59 @@
+name: MyTrip Android preview
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'android/**'
+      - '.github/workflows/mytrip-android.yml'
+permissions:
+  contents: read
+jobs:
+  preview:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Install Bubblewrap
+        run: npm install -g @bubblewrap/cli@1.28.1
+      - name: Set up Android SDK
+        run: |
+          sdkmanager "platforms;android-36" "build-tools;36.0.0" "platform-tools"
+          mkdir -p "$HOME/.bubblewrap"
+          bubblewrap updateConfig --jdkPath="$JAVA_HOME" --androidSdkPath="$ANDROID_HOME"
+      - name: Prepare isolated preview project
+        run: |
+          mkdir -p "$RUNNER_TEMP/mytrip-android"
+          node --input-type=module -e 'import fs from "node:fs";const m=JSON.parse(fs.readFileSync("android/twa-manifest.json","utf8"));m.packageId+=".preview";m.name="MyTrip Preview";m.launcherName="MyTrip Preview";fs.writeFileSync(process.env.RUNNER_TEMP+"/mytrip-android/twa-manifest.json",JSON.stringify(m,null,2));'
+      - name: Generate Android project
+        working-directory: ${{ runner.temp }}/mytrip-android
+        run: bubblewrap update --skipVersionUpgrade
+      - name: Build test APK
+        working-directory: ${{ runner.temp }}/mytrip-android
+        run: |
+          chmod +x gradlew
+          ./gradlew --no-daemon assembleDebug
+      - name: Verify APK identity and target SDK
+        run: |
+          apk="$RUNNER_TEMP/mytrip-android/app/build/outputs/apk/debug/app-debug.apk"
+          test -s "$apk"
+          "$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging "$apk" > "$RUNNER_TEMP/mytrip-badging.txt"
+          grep -F "package: name='com.sutartech.mytrip.preview'" "$RUNNER_TEMP/mytrip-badging.txt"
+          grep -F "targetSdkVersion:'36'" "$RUNNER_TEMP/mytrip-badging.txt"
+          mkdir -p "$RUNNER_TEMP/mytrip-preview"
+          cp "$apk" "$RUNNER_TEMP/mytrip-preview/MyTrip-Preview.apk"
+          cp "$RUNNER_TEMP/mytrip-badging.txt" "$RUNNER_TEMP/mytrip-preview/"
+          cp android/README.md "$RUNNER_TEMP/mytrip-preview/"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: MyTrip-Android-Preview
+          path: ${{ runner.temp }}/mytrip-preview/
+          if-no-files-found: error
+          retention-days: 14
