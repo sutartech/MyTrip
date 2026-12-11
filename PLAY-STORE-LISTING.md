@@ -40,7 +40,7 @@ No ads. Your trip data stays private to your group.
 **Category:** Travel & Local
 **Tags:** trip planner, itinerary, group travel, expense splitter
 **Contact email:** your-email@gmail.com
-**Privacy policy URL:** https://YOURNAME.github.io/REPO/privacy.html
+**Privacy policy URL:** https://mytrip.sutartech.com/privacy.html
 
 ## Data safety answers
 - Data collected: Name, Photos, Other user content (itinerary, notes), Financial info → *Other* (expense amounts)

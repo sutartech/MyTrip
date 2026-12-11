@@ -8,7 +8,7 @@
   const legacySavedLoginStorageKey = "mytrip_saved_account_login_v1";
   const obsoleteTabPasswordStorageKey = "mytrip_tab_password_v1";
   const quickExpenseShortcutStorageKey = quickExpenseStandalone ? "mytrip_separate_quick_expense_v1" : "mytrip_quick_expense_shortcut_v1";
-  const frontendVersion = "4.100.2";
+  const frontendVersion = "4.100.3";
   const requiredBackendVersion = "4.32.2";
   const minimumCompatibleBackendVersion = "4.32.1";
   let deferredQuickExpenseInstallPrompt = null;
@@ -1772,11 +1772,20 @@
     wrap.addEventListener("input", calc); wrap.addEventListener("change", calc); calc();
   }
   new MutationObserver(() => { document.querySelectorAll('#modal form[data-form="expense"], #modal form#planPaymentForm').forEach(injectCurrencyBlock); }).observe(document.getElementById("modal") || document.body, { childList: true, subtree: true });
+  // Production invitations use the permanent domain; previews stay local.
+  function mytripPublicLink(params) {
+    const current = new URL(location.href);
+    const production = current.origin === "https://mytrip.sutartech.com" ||
+      (current.origin === "https://sutartech.github.io" && /^\/MyTrip(?:\/|$)/i.test(current.pathname));
+    const url = production ? new URL("https://mytrip.sutartech.com/") : new URL(current.pathname, current.origin);
+    url.search = params.toString();
+    return url.href;
+  }
   async function loadJoinAdmin() {
     const box = document.getElementById("joinAdmin"); if (!box) return;
     let d; try { d = state.demoMode ? { invite: {}, requests: [] } : await api("listJoinRequests", authPayload({})); } catch (error) { box.innerHTML = `<span class="kicker">JOIN BY LINK</span><p class="form-help">Update the backend to v4.22.0 to use join links.</p>`; return; }
     const inv = d.invite || {}; const p = new URLSearchParams({ join: inv.inviteCode || "" }); if (!validApiUrl(config.API_URL) && apiUrlReady()) p.set("api", apiUrl);
-    const link = `${location.origin}${location.pathname}?${p.toString()}`;
+    const link = mytripPublicLink(p);
     const req = (d.requests || []).map((r) => `<li><span><b>${esc(r.name)}</b><small>${esc(r.travellerId)}${r.phone ? " · " + esc(r.phone) : ""}</small></span><button type="button" data-join-ok="${esc(r.id)}">Allow</button><button type="button" class="ghost" data-join-no="${esc(r.id)}" aria-label="Reject">✕</button></li>`).join("");
     box.innerHTML = `<span class="kicker">JOIN BY LINK · NO PASSWORD TO SHARE</span>${inv.inviteCode ? `<div class="copy-field"><input value="${esc(link)}" readonly><button type="button" data-join-copy="${esc(link)}">Copy</button></div><div class="join-row"><a class="join-wa" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(`Join our trip "${state.data.trip.name}" on MyTrip: ${link}`)}">✆ Send on WhatsApp</a><button type="button" data-join-off>Switch off</button></div><small>New people can ${inv.inviteRole === "Viewer" ? "view" : "view and add"} · expires ${esc(String(inv.inviteExpires || "").slice(0, 10) || "—")} · you approve each one</small>` : `<p class="form-help">Create a link anyone can open to request to join. They set their own password; you approve them.</p><div class="join-row"><select id="joinRole"><option value="Editor">Can view + add</option><option value="Viewer">View only</option></select><button type="button" data-join-create>Create link</button></div>`}${req ? `<span class="kicker">WAITING FOR YOU</span><ul class="join-list">${req}</ul>` : ""}`;
   }
@@ -2959,7 +2968,11 @@
   }
 
   function quickExpensePublicLink(token) {
-    const url = new URL(quickExpenseStandalone ? "index.html" : "../QuickExpense/index.html", document.baseURI);
+    const base = new URL(document.baseURI);
+    // Preserve the independently installed Quick Expense app on its established origin.
+    const target = quickExpenseStandalone ? "index.html" :
+      base.origin === "https://mytrip.sutartech.com" ? "https://sutartech.github.io/QuickExpense/index.html" : "../QuickExpense/index.html";
+    const url = new URL(target, base);
     url.searchParams.set("quick-expense", "1");
     if (apiUrlReady()) url.searchParams.set("api", apiUrl);
     return `${url.toString()}#qe=${encodeURIComponent(token)}`;
@@ -6391,7 +6404,7 @@
     if (!isAdmin()) return toast("Global Administrator access required to invite travellers", true);
     const inviteParams = new URLSearchParams({ trip: state.data.trip.tripId });
     if (!validApiUrl(config.API_URL) && apiUrlReady()) inviteParams.set("api", apiUrl);
-    const link = `${location.origin}${location.pathname}?${inviteParams.toString()}`;
+    const link = mytripPublicLink(inviteParams);
     showModal("Invite your travel group", `<div class="join-admin" id="joinAdmin"><span class="kicker">JOIN BY LINK · NO PASSWORD TO SHARE</span><p class="form-help">Loading…</p></div><div class="invite-box"><p>Share this link and only this trip’s Traveller PIN. Never share the global Administrator password/PIN.</p><div class="copy-field"><input id="inviteLink" value="${esc(link)}" readonly><button id="copyInvite">Copy</button></div><div class="pin-box"><span>TRIP CODE<b>${esc(state.data.trip.tripId)}</b></span><span>TRAVELLER PIN<b>••••</b></span></div><small>The Traveller PIN is different for each trip and is not displayed after creation.</small></div><div class="invite-share"><div class="invite-share-head"><span class="kicker">SEND TO YOUR TRAVELLERS</span><button type="button" id="copyInviteMessage" class="ghost-button">📋 Copy message</button></div><div id="inviteShareList" class="invite-share-list"><p class="form-help">Loading travellers…</p></div></div>`);
     $("#copyInvite").addEventListener("click", async () => { try { await navigator.clipboard.writeText(link); } catch {} toast("Invite link copied"); });
     $("#copyInviteMessage").addEventListener("click", async () => { try { await navigator.clipboard.writeText(inviteMessage(link)); } catch {} toast("Message copied — paste it in a group chat or email"); });

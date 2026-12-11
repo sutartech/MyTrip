@@ -26,6 +26,8 @@ jobs:
         run: node tools/sync-quick-expense-entry.js --check
       - name: Verify release
         run: node tools/verify-release.js
+      - name: Custom domain migration tests
+        run: node --test tests/custom-domain.test.js
       - name: Receipt scanner DOM tests
         id: receipt
         env:

@@ -7,7 +7,7 @@
   <meta name="theme-color" content="#0E817A">
   <meta name="referrer" content="no-referrer">
   <title>Add Quick Expense beside MyTrip</title>
-  <link rel="manifest" href="../QuickExpense/manifest.webmanifest">
+  <link rel="manifest" href="./quick-expense/manifest.webmanifest">
   <link rel="icon" href="./quick-expense-icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="./quick-expense-icon-192.png">
   <style>
@@ -55,7 +55,7 @@
       linked = Boolean(activeToken);
       let prompt = null;
       const button = document.getElementById("install"), status = document.getElementById("status"), steps = document.getElementById("steps"), copy = document.getElementById("copyLink"), chrome = document.getElementById("openChrome");
-      const direct = new URL("../QuickExpense/index.html", document.baseURI);
+      const direct = new URL(location.origin === "https://mytrip.sutartech.com" ? "https://sutartech.github.io/QuickExpense/index.html" : "../QuickExpense/index.html", document.baseURI);
       direct.searchParams.set(linked ? "quick-expense" : "quick-expense-home", "1");
       direct.searchParams.set("icon-help", "1");
       if (apiUrl) direct.searchParams.set("api", apiUrl);
