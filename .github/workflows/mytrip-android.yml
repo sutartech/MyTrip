@@ -24,10 +24,16 @@ jobs:
       - name: Install Bubblewrap
         run: npm install -g @bubblewrap/cli@1.28.1
       - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools platforms;android-36 build-tools;36.0.0
+      - name: Configure Bubblewrap non-interactively
         run: |
-          sdkmanager "platforms;android-36" "build-tools;36.0.0" "platform-tools"
+          command -v sdkmanager
+          test -d "$ANDROID_HOME/platforms/android-36"
+          test -x "$JAVA_HOME/bin/java"
           mkdir -p "$HOME/.bubblewrap"
-          bubblewrap updateConfig --jdkPath="$JAVA_HOME" --androidSdkPath="$ANDROID_HOME"
+          node -e 'const fs=require("node:fs");fs.writeFileSync(process.env.HOME+"/.bubblewrap/config.json",JSON.stringify({jdkPath:process.env.JAVA_HOME,androidSdkPath:process.env.ANDROID_HOME}));'
       - name: Prepare isolated preview project
         run: |
           mkdir -p "$RUNNER_TEMP/mytrip-android"
