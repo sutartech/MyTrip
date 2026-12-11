@@ -292,7 +292,7 @@ test("Dedicated Android installer keeps trip link and distinguishes installation
     assert.equal(win.document.querySelectorAll(".two-icons article").length, 2);
     assert.ok(!win.document.querySelector("#status").textContent.includes("Installed successfully"));
     const manifest = win.document.querySelector('link[rel="manifest"]').href;
-    assert.equal(manifest, "https://example.test/QuickExpense/manifest.webmanifest");
+    assert.equal(manifest, "https://example.test/MyTrip/quick-expense/manifest.webmanifest");
     const event = new win.Event("beforeinstallprompt", { cancelable: true }); event.prompt = async () => {}; event.userChoice = Promise.resolve({ outcome: "accepted" });
     win.dispatchEvent(event); win.document.querySelector("#install").click(); await tick();
     assert.match(win.document.querySelector("#status").textContent, /separate Quick Expense app/);
@@ -411,3 +411,20 @@ test("Traveller directory lists profiles below collapsed help and supports searc
  const app=setup();try{app.win.matchMedia=query=>({matches:query==='(max-width: 760px)',addEventListener(){},removeEventListener(){},addListener(){}});app.document.querySelector('#previewDemoButton').click();await tick();app.document.querySelector('#manageTravellerAccounts').click();await tick();const manager=app.document.querySelector('.traveller-manager');assert.ok(manager);const help=manager.querySelector('details.directory-note');assert.ok(help&&!help.open);const cards=[...manager.querySelectorAll('[data-directory-card]')];assert.ok(cards.length>0);assert.ok(cards.every(c=>!c.classList.contains('hidden')));const search=manager.querySelector('#travellerDirectorySearch');search.value='no-such-traveller-xyz';search.dispatchEvent(new app.win.Event('input',{bubbles:true}));assert.ok(cards.every(c=>c.classList.contains('hidden')));assert.equal(manager.querySelector('#travellerDirectoryEmpty').classList.contains('hidden'),false);search.value='';search.dispatchEvent(new app.win.Event('input',{bubbles:true}));assert.ok(cards.every(c=>!c.classList.contains('hidden')));cards[0].querySelector('[data-view-account]').click();await tick();assert.ok(app.document.querySelector('#modalBody .traveller-profile-view'));assert.equal(app.errors.length,0,app.errors.map(e=>e.message).join('\n'));}finally{app.dispose();}
 });
 
+
+// The installer must resolve its own manifest on the custom origin while the
+// separate app continues to receive existing private expense tokens.
+test("Custom-domain Quick Expense installer preserves separate app link and token", () => {
+  const html = fs.readFileSync(path.join(root, "quick-expense/install.html"), "utf8");
+  const token = "a".repeat(43);
+  const dom = new JSDOM(html, { url: "https://mytrip.sutartech.com/quick-expense/install.html#qe=" + token, runScripts: "outside-only" });
+  try {
+    const win = dom.window;
+    [...win.document.scripts].forEach(script => { if (!script.src) win.eval(script.textContent); });
+    assert.equal(win.document.querySelector('link[rel="manifest"]').href, "https://mytrip.sutartech.com/quick-expense/manifest.webmanifest");
+    const launch = new URL(win.document.querySelector("#openExpense").href);
+    assert.equal(launch.origin + launch.pathname, "https://sutartech.github.io/QuickExpense/index.html");
+    assert.equal(launch.searchParams.get("quick-expense"), "1");
+    assert.equal(launch.hash, "#qe=" + token);
+  } finally { dom.window.close(); }
+});
