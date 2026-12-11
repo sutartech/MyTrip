@@ -8,7 +8,7 @@
   const legacySavedLoginStorageKey = "mytrip_saved_account_login_v1";
   const obsoleteTabPasswordStorageKey = "mytrip_tab_password_v1";
   const quickExpenseShortcutStorageKey = quickExpenseStandalone ? "mytrip_separate_quick_expense_v1" : "mytrip_quick_expense_shortcut_v1";
-  const frontendVersion = "4.100.2";
+  const frontendVersion = "4.100.3";
   const requiredBackendVersion = "4.32.2";
   const minimumCompatibleBackendVersion = "4.32.1";
   let deferredQuickExpenseInstallPrompt = null;
@@ -2959,7 +2959,9 @@
   }
 
   function quickExpensePublicLink(token) {
-    const url = new URL(quickExpenseStandalone ? "index.html" : "../QuickExpense/index.html", document.baseURI);
+    // The independently installed app remains on its own origin when MyTrip
+    // moves from a GitHub project path to the root of a custom domain.
+    const url = new URL(quickExpenseStandalone ? "index.html" : (config.QUICK_EXPENSE_APP_URL || "https://sutartech.github.io/QuickExpense/index.html"), document.baseURI);
     url.searchParams.set("quick-expense", "1");
     if (apiUrlReady()) url.searchParams.set("api", apiUrl);
     return `${url.toString()}#qe=${encodeURIComponent(token)}`;

@@ -7,6 +7,7 @@ const root = path.resolve(__dirname, "..");
 const built = process.env.MYTRIP_SEPARATE_PACKAGE;
 if (!built) throw new Error("Set MYTRIP_SEPARATE_PACKAGE to the generated standalone package directory.");
 const source = fs.readFileSync(path.join(root, "app.js"), "utf8"), html = fs.readFileSync(path.join(built, "index.html"), "utf8"), loader = fs.readFileSync(path.join(built, "standalone.js"), "utf8");
+const mainBase = new URL(new JSDOM(html).window.document.querySelector('script[data-main-base]').dataset.mainBase);
 const token = "t".repeat(43), mainKey = "mytrip_quick_expense_shortcut_v1", ownKey = "mytrip_separate_quick_expense_v1";
 const tick = () => new Promise(resolve => setTimeout(resolve, 25));
 function setup({ saved = false, standalone = false, compatible = true, search = "", members = ["Alice", "Bob"], splitMembers = "", recent = [] } = {}) {
@@ -21,7 +22,7 @@ function setup({ saved = false, standalone = false, compatible = true, search = 
   if (saved) win.localStorage.setItem(mainKey, JSON.stringify({ enabled: true, token, tripName: "Mysore", apiUrl: win.MYTRIP_CONFIG.API_URL }));
   const capabilities = Object.fromEntries([...source.matchAll(/\binfo\.(\w+) !== true/g)].map(match => [match[1], true]));
   win.fetch = async (url, options = {}) => {
-    if (String(url).includes("/MyTrip/app.js")) return { ok: true, text: async () => compatible ? source : "/* previous build */" };
+    if (String(url).split("?")[0] === new URL("app.js", mainBase).href) return { ok: true, text: async () => compatible ? source : "/* previous build */" };
     const body = JSON.parse(options.body || "{}"); requests.push(body);
     const data = body.action === "ping" ? { ...capabilities, version: "4.32.2" } : body.action === "getQuickExpenseInfo" ? { trip: { name: "Mysore", tripId: "MYS", startDate: "2026-10-24", endDate: "2026-10-28", currency: "INR", splitMembers }, traveller: { name: "Alice", travellerId: "ALICE" }, pass: { id: "PASS", tripWide: true, allowAnyPayer: true, allowEdit: true, recentLimit: 10 }, members, recent } : {};
     return { ok: true, json: async () => ({ ok: true, data }) };
@@ -32,9 +33,9 @@ function setup({ saved = false, standalone = false, compatible = true, search = 
 }
 test("Separate app has a non-overlapping scope, unique identity and a rupee-badge maskable icon", () => {
   const quick = JSON.parse(fs.readFileSync(path.join(built, "manifest.webmanifest"), "utf8")), main = JSON.parse(fs.readFileSync(path.join(root, "manifest.webmanifest"), "utf8"));
-  const quickManifest = "https://sutartech.github.io/QuickExpense/manifest.webmanifest", mainManifest = "https://sutartech.github.io/MyTrip/manifest.webmanifest";
+  const quickManifest = "https://sutartech.github.io/QuickExpense/manifest.webmanifest", mainManifest = new URL("manifest.webmanifest", mainBase);
   const ownScope = new URL(quick.scope, quickManifest), mainScope = new URL(main.scope, mainManifest);
-  assert.ok(!ownScope.pathname.startsWith(mainScope.pathname) && !mainScope.pathname.startsWith(ownScope.pathname));
+  assert.ok(ownScope.origin !== mainScope.origin || (!ownScope.pathname.startsWith(mainScope.pathname) && !mainScope.pathname.startsWith(ownScope.pathname)));
   assert.notEqual(new URL(quick.id, quickManifest).href, new URL(main.id, mainManifest).href);
   assert.equal(quick.name, "Quick Expense"); assert.equal(quick.display, "standalone");
   assert.ok(quick.icons.some(icon => icon.purpose === "maskable"));
@@ -100,10 +101,10 @@ test("Bill scanner assets in the separate app still load from the existing MyTri
     await app.start();
     app.document.querySelector("#quickExpenseForm [data-scan-bill]").click(); await tick();
     const parserScript = [...app.document.scripts].find(script => script.src.includes("receipt-parser.js"));
-    assert.ok(parserScript); assert.equal(new URL(parserScript.src).pathname, "/MyTrip/receipt-parser.js");
+    assert.ok(parserScript); assert.equal(parserScript.src, new URL("receipt-parser.js?v=" + source.match(/const frontendVersion = "([^"]+)"/)[1], mainBase).href);
     app.win.eval(fs.readFileSync(path.join(root, "receipt-parser.js"), "utf8")); parserScript.dispatchEvent(new app.win.Event("load")); await tick();
     const scannerScript = [...app.document.scripts].find(script => script.src.includes("receipt-scan.js"));
-    assert.ok(scannerScript); assert.equal(new URL(scannerScript.src).pathname, "/MyTrip/receipt-scan.js");
+    assert.ok(scannerScript); assert.equal(scannerScript.src, new URL("receipt-scan.js?v=" + source.match(/const frontendVersion = "([^"]+)"/)[1], mainBase).href);
     Object.defineProperty(app.document, "currentScript", { configurable: true, value: scannerScript });
     app.win.eval(fs.readFileSync(path.join(root, "receipt-scan.js"), "utf8")); scannerScript.dispatchEvent(new app.win.Event("load")); await tick();
     assert.ok(app.document.querySelector(".bill-scan-layer"));

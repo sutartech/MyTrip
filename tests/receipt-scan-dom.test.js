@@ -26,6 +26,21 @@ function loadScanner(win) {
   win.eval(fs.readFileSync(path.join(root, "receipt-scan.js"), "utf8"));
 }
 const billText = "SEA VIEW CAFE\nInvoice No: A-129\nDate 25/10/2026\nSubtotal 1000\nGST 50\nGrand Total INR 1050.00";
+test("Custom-domain root and index entries render every dashboard tab and load bill-parser assets locally",async()=>{
+ for(const address of ["https://mytrip.sutartech.com/","https://mytrip.sutartech.com/index.html"]){
+  const app=setup(address);try{
+   app.document.querySelector('#previewDemoButton').click();await tick();
+   app.document.querySelector('[data-open-admin-trip="GOA26"]').click();await tick();
+   for(const tab of app.document.querySelectorAll('#mainNav [data-tab]')){tab.click();await tick();assert.equal(app.document.querySelector('.crash-card'),null,tab.dataset.tab);}
+   app.document.querySelector('#mainNav [data-tab="expenses"]').click();await tick();
+   app.document.querySelector('#view [data-add="expense"]').click();await tick();
+   app.document.querySelector('#modalBody [data-scan-bill]').click();await tick();
+   const parser=[...app.document.scripts].find(script=>script.src.includes('receipt-parser.js'));
+   assert.ok(parser);assert.equal(new URL(parser.src).origin,'https://mytrip.sutartech.com');assert.equal(new URL(parser.src).pathname,'/receipt-parser.js');
+   assert.equal(app.errors.length,0,app.errors.map(e=>e.message).join('\n'));
+  }finally{app.dispose();}
+ }
+});
 test("Administrator selects up to five available shared header photos and optionally prints the same header in expenses and Trip Book", async () => {
   const app = setup(), printed = []; let photoNumber = 0;
   try {
@@ -292,7 +307,7 @@ test("Dedicated Android installer keeps trip link and distinguishes installation
     assert.equal(win.document.querySelectorAll(".two-icons article").length, 2);
     assert.ok(!win.document.querySelector("#status").textContent.includes("Installed successfully"));
     const manifest = win.document.querySelector('link[rel="manifest"]').href;
-    assert.equal(manifest, "https://example.test/QuickExpense/manifest.webmanifest");
+    assert.equal(manifest, "https://sutartech.github.io/QuickExpense/manifest.webmanifest");
     const event = new win.Event("beforeinstallprompt", { cancelable: true }); event.prompt = async () => {}; event.userChoice = Promise.resolve({ outcome: "accepted" });
     win.dispatchEvent(event); win.document.querySelector("#install").click(); await tick();
     assert.match(win.document.querySelector("#status").textContent, /separate Quick Expense app/);
