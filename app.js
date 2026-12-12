@@ -8,7 +8,7 @@
   const legacySavedLoginStorageKey = "mytrip_saved_account_login_v1";
   const obsoleteTabPasswordStorageKey = "mytrip_tab_password_v1";
   const quickExpenseShortcutStorageKey = quickExpenseStandalone ? "mytrip_separate_quick_expense_v1" : "mytrip_quick_expense_shortcut_v1";
-  const frontendVersion = "4.100.3";
+  const frontendVersion = "4.100.4";
   const requiredBackendVersion = "4.32.2";
   const minimumCompatibleBackendVersion = "4.32.1";
   let deferredQuickExpenseInstallPrompt = null;
@@ -6614,10 +6614,46 @@
     if (images.length) { toast("Preparing photo thumbnails…"); return prepareExpensePrintPhotos(images, { header: target === "full", printing: true }).then(run); }
     run(); }
 
+  let fullTripRefreshRunning = false;
   async function refreshTrip() {
-    if (state.demoMode) return toast("Demo data is already up to date");
-    const refreshRevision = financialMutationRevision, refreshTripId = state.data && state.data.trip.tripId;
-    try { const data = await api("getTrip", authPayload()); if (!state.data || financialMutationRevision !== refreshRevision || state.data.trip.tripId !== refreshTripId) return toast("A recent change was saved. Refresh once more to load its current balance."); state.settlementDataFresh = true; state.data = normalize(data); state.accessRole = data.accessRole; state.permissions = data.permissions || {}; state.plan = data.plan === "pro" ? "pro" : "free"; state.planSource = data.planSource || "free"; state.ratingStatus = data.ratingStatus || {}; state.proEnforced = data.proEnforced === true; renderPlanPill(); cacheTripBundle(data, { name: state.currentUser, role: state.accessRole, travellerId: state.travellerId, loginMode: state.loginMode }); loadStickyNotes(); hydrateShell(); render(); renderStickyNotes(); updatePrintArea(); migrateCompletedStickyNotes(); toast(`Latest trip data loaded · ${(state.data.settlements || []).length} recorded repayment${(state.data.settlements || []).length === 1 ? "" : "s"}`); } catch (error) { toast(error.message, true); }
+    if (state.demoMode) { toast("Demo data is already up to date"); return false; }
+    if (!state.authenticated || !state.data || !apiUrlReady()) return false;
+    if (fullTripRefreshRunning) { toast("Trip refresh already in progress"); return false; }
+    if (navigator.onLine === false) { toast("You're offline. Reconnect to sync your trip.", true); return false; }
+    fullTripRefreshRunning = true;
+    const refreshRevision = financialMutationRevision, refreshTripId = state.data.trip.tripId;
+    const refreshPrincipal = `${state.accessRole}:${state.accountUsername}:${state.travellerId}`, refreshSecret = state.pin;
+    try {
+      const data = await api("getTrip", authPayload());
+      if (!state.authenticated || !state.data || state.pin !== refreshSecret || state.data.trip.tripId !== refreshTripId || refreshPrincipal !== `${state.accessRole}:${state.accountUsername}:${state.travellerId}`) return false;
+      if (financialMutationRevision !== refreshRevision) { toast("A recent change was saved. Refresh once more to load its current balance."); return false; }
+      if (!data?.trip || String(data.trip.tripId) !== String(refreshTripId)) throw new Error("The server returned a different trip. Refresh again.");
+      state.settlementDataFresh = true; state.data = normalize(data); state.accessRole = data.accessRole; state.permissions = data.permissions || {};
+      state.plan = data.plan === "pro" ? "pro" : "free"; state.planSource = data.planSource || "free"; state.ratingStatus = data.ratingStatus || {}; state.proEnforced = data.proEnforced === true;
+      renderPlanPill();
+      cacheTripBundle(data, { name: state.currentUser, role: state.accessRole, travellerId: state.travellerId, loginMode: state.loginMode });
+      saveOfflineTripCache({ data, name: state.currentUser, roleOverride: state.accessRole, travellerId: state.travellerId, loginMode: state.loginMode });
+      loadStickyNotes(); hydrateShell(); render(); renderStickyNotes(); updatePrintArea(); migrateCompletedStickyNotes(); setOfflineState(false);
+      toast(`Latest trip data loaded · ${(state.data.settlements || []).length} recorded repayment${(state.data.settlements || []).length === 1 ? "" : "s"}`);
+      return true;
+    } catch (error) { toast(error.message, true); return false; }
+    finally { fullTripRefreshRunning = false; }
+  }
+
+  async function syncCurrentTrip() {
+    if (!state.authenticated || !state.data || state.demoMode) return;
+    if (navigator.onLine === false) return toast("You're offline. Reconnect to sync your trip.", true);
+    if (state.planRowEditId || state.expenseRowEditId || state.planRowDeleteId || pendingDeletes.size) return toast("Finish or cancel your current edit before syncing.", true);
+    if (activeRequests || flushingQueue || fullTripRefreshRunning) return toast("Another operation is in progress. Try sync again shortly.");
+    if (readOfflineQueue().some(queueEntryForCurrentAccess)) {
+      await flushOfflineQueue();
+      if (readOfflineQueue().some(queueEntryForCurrentAccess)) {
+        renderOfflineBanner();
+        return toast("Some changes still need attention. Open Offline changes to review.", true);
+      }
+      return; // A completed queue flush already refreshes the trip.
+    }
+    await refreshTrip();
   }
 
   function showCreateTrip() {
@@ -6794,7 +6830,14 @@
     const quick = $("#globalQuickAdd"); if (quick) quick.classList.toggle("hidden", !state.data || !["plan", "expense", "place", "experience"].some(canAdd));
     document.body.classList.toggle("mt-has-tabbar", Boolean(state.data));
     const inMore = ["experiences", "photos", "places", "people", "checklist", "documents", "print", "help"].includes(state.tab);
-    bar.querySelector("[data-mt-more]").classList.toggle("active", inMore);
+    bar.querySelectorAll("[data-tab]").forEach(button => {
+      const current = !button.hidden && button.dataset.tab === state.tab;
+      button.classList.toggle("active", current);
+      if (current) button.setAttribute("aria-current", "page"); else button.removeAttribute("aria-current");
+    });
+    const more = bar.querySelector("[data-mt-more]");
+    more.classList.toggle("active", inMore);
+    if (inMore) more.setAttribute("aria-current", "page"); else more.removeAttribute("aria-current");
   }
   function openMoreSheet() {
     const allowed = mtAllowed();
@@ -6802,12 +6845,13 @@
       .filter(([tab]) => allowed[tab] !== false).map(([tab, label]) => `<button type="button" class="mt-more-row" data-mt-go="${tab}">${mtIcon(tab)}<span>${label}</span><em>›</em></button>`).join("");
     const trips = state.travellerId && !isAdmin() ? `<button type="button" class="mt-more-row" data-mt-action="mytrips">${mtIcon("trips")}<span>My trips</span><em>›</em></button>` : (isAdmin() ? `<button type="button" class="mt-more-row" data-mt-action="alltrips">${mtIcon("trips")}<span>All trips</span><em>›</em></button>` : "");
     const size = $("#textSizeValue") ? $("#textSizeValue").textContent : "100%";
-    showModal("More", `<div class="mt-more"><div class="mt-more-group">${items}</div><div class="mt-more-label">SETTINGS</div><div class="mt-more-group">${trips}${nightModeRow()}<div class="mt-more-row mt-more-size"><span>Text size</span><div><button type="button" data-mt-action="size-down">A−</button><b>${esc(size)}</b><button type="button" data-mt-action="size-up">A+</button></div></div><button type="button" class="mt-more-row" data-mt-action="update"><span class="mt-update-ico">↻</span><span>Clear cache &amp; update</span><em>›</em></button><button type="button" class="mt-more-row mt-more-danger" data-mt-action="logout">${mtIcon("logout")}<span>Sign out</span></button></div><p class="mt-more-meta">Trip ID ${esc((state.data && state.data.trip && state.data.trip.tripId) || "")} · FE v${frontendVersion}${typeof backendVersion !== "undefined" && backendVersion ? ` · BE v${esc(backendVersion)}` : ""}</p></div>`);
+    showModal("More", `<div class="mt-more"><div class="mt-more-group">${items}</div><div class="mt-more-label">SETTINGS</div><div class="mt-more-group">${trips}${!state.demoMode ? '<button type="button" class="mt-more-row" data-mt-action="sync"><span class="mt-update-ico" aria-hidden="true">↻</span><span>Sync trip now</span><em>›</em></button>' : ""}${nightModeRow()}<div class="mt-more-row mt-more-size"><span>Text size</span><div><button type="button" data-mt-action="size-down">A−</button><b>${esc(size)}</b><button type="button" data-mt-action="size-up">A+</button></div></div><button type="button" class="mt-more-row" data-mt-action="update"><span class="mt-update-ico">↻</span><span>Clear cache &amp; update</span><em>›</em></button><button type="button" class="mt-more-row mt-more-danger" data-mt-action="logout">${mtIcon("logout")}<span>Sign out</span></button></div><p class="mt-more-meta">Trip ID ${esc((state.data && state.data.trip && state.data.trip.tripId) || "")} · FE v${frontendVersion}${typeof backendVersion !== "undefined" && backendVersion ? ` · BE v${esc(backendVersion)}` : ""}</p></div>`);
     $("#modalBody").querySelectorAll("[data-mt-go]").forEach((b) => b.addEventListener("click", () => { closeModal(); setTab(b.dataset.mtGo); }));
     $("#modalBody").querySelectorAll("[data-mt-action]").forEach((b) => b.addEventListener("click", () => {
       const a = b.dataset.mtAction;
       if (a === "size-down" || a === "size-up") { const t = $(a === "size-down" ? "#textSizeDown" : "#textSizeUp"); if (t) t.click(); const v = b.parentElement.querySelector("b"); if (v && $("#textSizeValue")) v.textContent = $("#textSizeValue").textContent; return; }
       closeModal();
+      if (a === "sync") { syncCurrentTrip(); return; }
       if (a === "update") { clearAppCacheAndReload(); return; }
       if (a === "logout") performLogout();
       if (a === "mytrips") showMyTrips();

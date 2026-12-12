@@ -80,3 +80,41 @@ test("mobile readability stylesheet is loaded last and available offline", () =>
   assert.match(css,/min-height:44px!important/);
   assert.match(css,/font-size:16px!important/);
 });
+
+function refreshHarness() {
+  const state = {authenticated:true,demoMode:false,data:{trip:{tripId:"T1"},settlements:[]},accessRole:"administrator",accountUsername:"owner",travellerId:"",pin:"session-A",currentUser:"Owner",loginMode:"trip"};
+  const notices=[], calls=[], saved=[];
+  let resolve;
+  const context=vm.createContext({state, navigator:{onLine:true}, financialMutationRevision:0, apiUrlReady:()=>true,
+    toast:(s)=>notices.push(s),api:(action)=>{calls.push(action);return new Promise(r=>{resolve=r})},authPayload:()=>({}), normalize:x=>x,
+    cacheTripBundle:()=>{},saveOfflineTripCache:x=>saved.push(x),renderPlanPill:()=>{},loadStickyNotes:()=>{},hydrateShell:()=>{},render:()=>{},renderStickyNotes:()=>{},updatePrintArea:()=>{},migrateCompletedStickyNotes:()=>{},setOfflineState:()=>{},
+    pendingDeletes:new Map(),activeRequests:0,flushingQueue:false,readOfflineQueue:()=>[],queueEntryForCurrentAccess:()=>true,flushOfflineQueue:async()=>{},renderOfflineBanner:()=>{}});
+  const a=source.indexOf("  let fullTripRefreshRunning = false;"), b=source.indexOf("  function showCreateTrip()",a);
+  assert.ok(a>=0&&b>a);
+  vm.runInContext(source.slice(a,b),context);
+  return {state,context,notices,calls,saved,reply:data=>resolve(data)};
+}
+test("mobile sync refreshes the trip and saves an offline snapshot",async()=>{
+  const h=refreshHarness();const result=h.context.syncCurrentTrip();
+  h.reply({trip:{tripId:"T1"},accessRole:"administrator",settlements:[{id:"S1"}]});
+  await result;assert.equal(h.state.data.settlements.length,1);assert.equal(h.saved.length,1);assert.equal(h.saved[0].roleOverride,"administrator");assert.deepEqual(h.calls,["getTrip"]);
+});
+test("a stale refresh cannot cross account or session changes",async()=>{
+  const h=refreshHarness();const result=h.context.refreshTrip();h.state.pin="session-B";
+  h.reply({trip:{tripId:"T1"},accessRole:"administrator",settlements:[{id:"S1"}]});
+  assert.equal(await result,false);assert.equal(h.saved.length,0);assert.equal(h.state.data.settlements.length,0);
+});
+test("offline and active edit block manual sync without discarding work",async()=>{
+  const h=refreshHarness();h.context.navigator.onLine=false;await h.context.syncCurrentTrip();
+  h.context.navigator.onLine=true;h.state.expenseRowEditId="E1";await h.context.syncCurrentTrip();
+  assert.equal(h.calls.length,0);assert.match(h.notices[0],/offline/i);assert.match(h.notices[1],/edit/i);
+});
+test("overlapping full refreshes are suppressed",async()=>{
+  const h=refreshHarness();const first=h.context.refreshTrip();assert.equal(await h.context.refreshTrip(),false);
+  h.reply({trip:{tripId:"T1"},accessRole:"administrator",settlements:[]});assert.equal(await first,true);assert.equal(h.calls.length,1);
+});
+test("mobile More menu exposes the existing trip sync operation",()=>{
+  assert.match(source,/data-mt-action="sync"/);
+  assert.match(source,/if \(a === "sync"\) \{ syncCurrentTrip\(\); return; \}/);
+  assert.match(source,/more.setAttribute\("aria-current", "page"\)/);
+});
