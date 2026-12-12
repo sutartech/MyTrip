@@ -41,16 +41,16 @@ html body .tester-start small{font-size:12px!important;line-height:1.35!importan
 }
 
 /* Neutral accessible five-star feedback */
-html body #testerFeedbackForm .tester-rating{min-width:0;margin:0;padding:10px;border:1px solid #c8d9d6;border-radius:12px}
-html body #testerFeedbackForm .tester-rating legend{font-weight:700;padding:0 6px}
-html body #testerFeedbackForm .tester-stars{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px}
-html body #testerFeedbackForm .tester-stars>label{position:relative;display:flex!important;align-items:center;justify-content:center;flex-direction:column;min-height:54px;gap:1px;border:1px solid #ccd7d5;border-radius:8px;padding:4px;cursor:pointer;color:#60716f;background:#fff}
-html body #testerFeedbackForm .tester-stars>label>input{position:absolute;inset:0;opacity:0;width:100%;height:100%;margin:0;cursor:pointer}
-html body #testerFeedbackForm .tester-stars>label>span[aria-hidden]{font-size:26px;line-height:1.1}
-html body #testerFeedbackForm .tester-stars>label:has(input:checked){border-color:#08685e;background:#e5f5f0;color:#986500;outline:2px solid #08685e;outline-offset:-2px}
-html body #testerFeedbackForm .tester-stars>label:focus-within{outline:2px solid #1768d5;outline-offset:2px}
-html body #testerFeedbackForm .tester-rating-labels{display:flex;justify-content:space-between;margin-top:6px}
-html body #testerFeedbackForm .tester-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+html body :is(#testerFeedbackForm,#testerFeedbackDirect) .tester-rating{min-width:0;margin:0;padding:10px;border:1px solid #c8d9d6;border-radius:12px}
+html body :is(#testerFeedbackForm,#testerFeedbackDirect) .tester-rating legend{font-weight:700;padding:0 6px}
+html body :is(#testerFeedbackForm,#testerFeedbackDirect) .tester-stars{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px}
+html body :is(#testerFeedbackForm,#testerFeedbackDirect) .tester-stars>label{position:relative;display:flex!important;align-items:center;justify-content:center;flex-direction:column;min-height:54px;gap:1px;border:1px solid #ccd7d5;border-radius:8px;padding:4px;cursor:pointer;color:#60716f;background:#fff}
+html body :is(#testerFeedbackForm,#testerFeedbackDirect) .tester-stars>label>input{position:absolute;inset:0;opacity:0;width:100%;height:100%;margin:0;cursor:pointer}
+html body :is(#testerFeedbackForm,#testerFeedbackDirect) .tester-stars>label>span[aria-hidden]{font-size:26px;line-height:1.1}
+html body :is(#testerFeedbackForm,#testerFeedbackDirect) .tester-stars>label:has(input:checked){border-color:#08685e;background:#e5f5f0;color:#986500;outline:2px solid #08685e;outline-offset:-2px}
+html body :is(#testerFeedbackForm,#testerFeedbackDirect) .tester-stars>label:focus-within{outline:2px solid #1768d5;outline-offset:2px}
+html body :is(#testerFeedbackForm,#testerFeedbackDirect) .tester-rating-labels{display:flex;justify-content:space-between;margin-top:6px}
+html body :is(#testerFeedbackForm,#testerFeedbackDirect) .tester-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 
 /* Visible feedback in demo library and every demo feature, without covering content. */
 html body .demo-feedback-bar:not([hidden]){display:flex!important;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;padding:8px 12px;margin:8px 0 12px;border:1px solid #b5d8d3;border-radius:10px;background:#edf8f5;color:#164b48}
@@ -58,12 +58,35 @@ html body .demo-feedback-bar[hidden]{display:none!important}
 html body #demoHubFeedback:not([hidden]){margin:12px 16px}
 html body .demo-feedback-bar>span{font-size:13px!important;font-weight:700;line-height:1.35}
 html body .demo-feedback-bar>button{min-height:44px!important;padding:8px 12px!important;border:0!important;border-radius:9px!important;background:#08685e!important;color:#fff!important;font-size:13px!important;font-weight:700!important;white-space:normal!important}
-html body #testerFeedbackForm select{min-height:44px!important;width:100%!important}
+html body :is(#testerFeedbackForm,#testerFeedbackDirect) select{min-height:44px!important;width:100%!important}
 @media screen and (max-width:760px){
-  html body #modal:has(#testerFeedbackForm)>section>header{display:grid!important;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:6px 10px;padding:12px 16px!important}
-  html body #modal:has(#testerFeedbackForm)>section>header>div{grid-column:1;grid-row:1;min-width:0}
-  html body #modal:has(#testerFeedbackForm) #closeModal{grid-column:2;grid-row:1}
-  html body #modal:has(#testerFeedbackForm) .modal-text-size{grid-column:1 / -1;grid-row:2;justify-self:start;margin:0!important}
-  html body #modal:has(#testerFeedbackForm) #modalTitle{font-size:19px!important;line-height:1.25!important}
+  html body #modal:has(:is(#testerFeedbackForm,#testerFeedbackDirect))>section>header{display:grid!important;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:6px 10px;padding:12px 16px!important}
+  html body #modal:has(:is(#testerFeedbackForm,#testerFeedbackDirect))>section>header>div{grid-column:1;grid-row:1;min-width:0}
+  html body #modal:has(:is(#testerFeedbackForm,#testerFeedbackDirect)) #closeModal{grid-column:2;grid-row:1}
+  html body #modal:has(:is(#testerFeedbackForm,#testerFeedbackDirect)) .modal-text-size{grid-column:1 / -1;grid-row:2;justify-self:start;margin:0!important}
+  html body #modal:has(:is(#testerFeedbackForm,#testerFeedbackDirect)) #modalTitle{font-size:19px!important;line-height:1.25!important}
 }
 @media print{.demo-feedback-bar{display:none!important}}
+
+/* Compact email-based feedback; isolate from generic large modal controls. */
+html body #testerFeedbackDirect{display:grid!important;gap:9px!important}
+html body #testerFeedbackDirect>label{margin:0!important;gap:4px!important}
+html body #testerFeedbackDirect>p.form-help{margin:0!important;font-size:12px!important;line-height:1.4!important}
+html body #testerFeedbackDirect #testerDirectStatus:empty{display:none!important}
+html body #testerFeedbackDirect .tester-rating{padding:6px 8px!important}
+html body #testerFeedbackDirect .tester-stars{display:grid!important;grid-template-columns:repeat(5,minmax(0,1fr))!important;gap:5px!important}
+html body #testerFeedbackDirect .tester-stars>label{min-width:0!important;min-height:48px!important;padding:3px!important;margin:0!important;gap:0!important}
+html body #testerFeedbackDirect .tester-stars>label>input{position:absolute!important;inset:0!important;opacity:0!important;width:100%!important;height:100%!important;min-height:0!important;margin:0!important;padding:0!important}
+html body #testerFeedbackDirect .tester-stars>label>span[aria-hidden]{font-size:24px!important;line-height:1!important}
+html body #testerFeedbackDirect .tester-stars>label>small{font-size:11px!important;line-height:1.2!important}
+html body #testerFeedbackDirect .tester-rating-labels{margin-top:3px!important}
+html body #testerFeedbackDirect textarea{min-height:60px!important;max-height:100px;resize:vertical}
+html body #testerFeedbackDirect .form-actions{position:static!important;margin:2px 0 0!important;padding:4px 0!important;gap:8px!important}
+html body #testerFeedbackDirect details{font-size:12px!important;margin:0!important}
+@media(max-width:760px){
+  html body #modal:has(#testerFeedbackDirect) #modalBody{padding:10px 14px 14px!important}
+  html body #modal:has(#testerFeedbackDirect)>section>header{grid-template-columns:minmax(0,1fr) auto auto!important;gap:6px!important;padding:10px 14px!important}
+  html body #modal:has(#testerFeedbackDirect) #modalTitle{font-size:18px!important}
+  html body #modal:has(#testerFeedbackDirect) .modal-text-size{grid-column:2!important;grid-row:1!important;justify-self:end!important}
+  html body #modal:has(#testerFeedbackDirect) #closeModal{grid-column:3!important;grid-row:1!important}
+}
