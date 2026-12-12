@@ -1854,15 +1854,30 @@
     // A previously saved tester link can supply the deployment URL, not the private token.
     if (!endpoint) try { const u = new URL(localStorage.getItem("mytrip.testing.feedback.link.v1") || ""); endpoint = u.origin + u.pathname; } catch (_) {}
     if (!/^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/.test(endpoint)) endpoint = "";
+    const emailKey = "mytrip.testing.feedback.email.v1";
+    let savedEmail = "";
+    try { savedEmail = localStorage.getItem(emailKey) || ""; } catch (_) {}
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(savedEmail)) savedEmail = "";
     const requestId = crypto.randomUUID ? crypto.randomUUID() : Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2,"0")).join("");
-    showModal("Quick feedback", `<form id="testerFeedbackDirect" class="modal-form"><p class="form-help">Enter your testing email and share your actual experience. No personal link, password or Play Store review needed.</p><label>Email used for testing<input name="email" type="email" autocomplete="email" required maxlength="150" placeholder="you@example.com"></label><label>Feature tested<select name="area" required>${categories.map(c=>`<option value="${esc(c)}"${c===initialCategory?" selected":""}>${esc(c)}</option>`).join("")}</select></label><fieldset class="tester-rating"><legend>Overall rating</legend><div class="tester-stars">${[1,2,3,4,5].map(n=>`<label><input type="radio" name="rating" value="${n}" required ${String(initialRating)===String(n)?"checked":""}><span aria-hidden="true">★</span><small>${n}</small><span class="tester-sr">Rate ${n} out of 5</span></label>`).join("")}</div><div class="tester-rating-labels"><small>Poor</small><small>Excellent</small></div></fieldset><label>Feedback (optional)<textarea name="comment" maxlength="600" rows="3" placeholder="What worked well or needs improvement?">${esc(initialComment)}</textarea></label><p class="form-help">Your email and feedback will be stored privately for the testing coordinator. Do not enter passwords or private trip details. This is not Google Play opt-in verification.</p><p id="testerDirectStatus" role="status" aria-live="polite" class="form-help">${endpoint?"":"Direct submission is not connected yet. Contact your testing coordinator."}</p><div class="form-actions"><button type="button" data-cancel>Cancel</button><button type="submit"${endpoint?"":" disabled"}>Submit feedback</button></div><details><summary>Alternative</summary><button type="button" id="testerEmailAlternative">Send feedback by email</button></details></form>`);
+    showModal("Quick feedback", `<form id="testerFeedbackDirect" class="modal-form"><p class="form-help">Use your testing email. No login required.</p><label>Email used for testing<input name="email" type="email" autocomplete="email" required maxlength="150" placeholder="you@example.com" value="${esc(savedEmail)}"></label><label class="tester-remember-email"><input name="rememberEmail" type="checkbox" ${savedEmail?"checked":""}> Remember email on this device</label><label>Feature tested<select name="area" required>${categories.map(c=>`<option value="${esc(c)}"${c===initialCategory?" selected":""}>${esc(c)}</option>`).join("")}</select></label><fieldset class="tester-rating"><legend>Overall rating</legend><div class="tester-stars">${[1,2,3,4,5].map(n=>`<label><input type="radio" name="rating" value="${n}" required ${String(initialRating)===String(n)?"checked":""}><span aria-hidden="true">★</span><small>${n}</small><span class="tester-sr">Rate ${n} out of 5</span></label>`).join("")}</div><div class="tester-rating-labels"><small>Poor</small><small>Excellent</small></div></fieldset><label>Feedback (optional)<textarea name="comment" maxlength="600" rows="3" placeholder="What worked well or needs improvement?">${esc(initialComment)}</textarea></label><p class="form-help">Feedback is private to the testing coordinator. Do not include passwords or private trip data.</p><p id="testerDirectStatus" role="status" aria-live="polite" class="form-help">${endpoint?"":"Direct submission is not connected yet. Contact your testing coordinator."}</p><div class="form-actions"><button type="button" data-cancel>Cancel</button><button type="submit"${endpoint?"":" disabled"}>Submit feedback</button></div><details><summary>Alternative</summary><button type="button" id="testerEmailAlternative">Send feedback by email</button></details></form>`);
     const form = $("#testerFeedbackDirect"), status = $("#testerDirectStatus"), submit = form.querySelector('[type="submit"]');
+    const remember = form.elements.rememberEmail, emailInput = form.elements.email;
+    function rememberTestingEmail() {
+      try {
+        if (!remember.checked) localStorage.removeItem(emailKey);
+        else if (emailInput.value.trim() && emailInput.validity.valid) localStorage.setItem(emailKey,emailInput.value.trim());
+        else localStorage.removeItem(emailKey);
+      } catch (_) {}
+    }
+    remember.addEventListener("change", rememberTestingEmail);
+    emailInput.addEventListener("change", rememberTestingEmail);
     form.querySelector("[data-cancel]").addEventListener("click", closeModal);
     $("#testerEmailAlternative").addEventListener("click", () => {const d=new FormData(form);openTesterEmailFeedback(d.get("rating")||"",d.get("comment")||"",d.get("area")||initialCategory)});
     form.addEventListener("submit", async event => {
       event.preventDefault();if(!endpoint)return;
       const d = new FormData(form),rating=Number(d.get("rating")),email=String(d.get("email")||"").trim(),area=String(d.get("area")||""),comment=String(d.get("comment")||"").trim();
       if(!email||!Number.isInteger(rating)||rating<1||rating>5||!categories.includes(area))return;
+      rememberTestingEmail();
       submit.disabled=true;submit.textContent="Submitting…";status.textContent="";
       try {
         const response = await fetch(endpoint,{method:"POST",headers:{"Content-Type":"text/plain;charset=UTF-8"},body:JSON.stringify({action:"mytripPublicFeedback",requestId,email,rating,area,comment,version:frontendVersion}),credentials:"omit",redirect:"follow"});
