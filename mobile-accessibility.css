@@ -90,3 +90,6 @@ html body #testerFeedbackDirect details{font-size:12px!important;margin:0!import
   html body #modal:has(#testerFeedbackDirect) .modal-text-size{grid-column:2!important;grid-row:1!important;justify-self:end!important}
   html body #modal:has(#testerFeedbackDirect) #closeModal{grid-column:3!important;grid-row:1!important}
 }
+
+html body #testerFeedbackDirect .tester-remember-email{display:flex!important;align-items:center!important;flex-direction:row!important;gap:7px!important;font-size:12px!important;line-height:1.35!important}
+html body #testerFeedbackDirect .tester-remember-email input{width:18px!important;height:18px!important;min-height:0!important;margin:0!important;padding:0!important;flex:0 0 18px!important;accent-color:#08685e}
