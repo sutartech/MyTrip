@@ -1,0 +1,158 @@
+name: MyTrip Android signed release
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: 'Choose release only after configuring your upload key secrets'
+        type: choice
+        options: [verify, release]
+        default: verify
+      version_code:
+        description: 'Positive Android version code; increase after each Play upload'
+        required: true
+        default: '1'
+      version_name:
+        description: 'User-visible version'
+        required: true
+        default: '1.0.0'
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/mytrip-android-signed.yml'
+permissions:
+  contents: read
+concurrency:
+  group: mytrip-android-signing
+  cancel-in-progress: false
+jobs:
+  build:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - run: npm install -g @bubblewrap/cli@1.28.1
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools platforms;android-36 build-tools;36.0.0
+      - name: Configure Bubblewrap
+        run: |
+          mkdir -p "$HOME/.bubblewrap" "$RUNNER_TEMP/mytrip-production" "$RUNNER_TEMP/mytrip-output"
+          node -e 'require("node:fs").writeFileSync(process.env.HOME+"/.bubblewrap/config.json",JSON.stringify({jdkPath:process.env.JAVA_HOME,androidSdkPath:process.env.ANDROID_HOME}));'
+          cp android/twa-manifest.json "$RUNNER_TEMP/mytrip-production/"
+      - name: Apply validated release version
+        env:
+          VERSION_CODE: ${{ inputs.version_code || '1' }}
+          VERSION_NAME: ${{ inputs.version_name || '1.0.0' }}
+        run: |
+          node -e 'const fs=require("node:fs"),p=process.env.RUNNER_TEMP+"/mytrip-production/twa-manifest.json",m=JSON.parse(fs.readFileSync(p)),c=process.env.VERSION_CODE,n=process.env.VERSION_NAME;if(!/^[1-9][0-9]{0,9}$/.test(c)||Number(c)>2100000000||!/^\d+\.\d+\.\d+(?:[-.][A-Za-z0-9]+)*$/.test(n)||n.length>60)throw Error("Invalid version");m.appVersionCode=Number(c);m.appVersionName=n;m.appVersion=n;fs.writeFileSync(p,JSON.stringify(m,null,2));'
+      - name: Generate production Android Studio project
+        working-directory: ${{ runner.temp }}/mytrip-production
+        run: |
+          bubblewrap update --skipVersionUpgrade
+          chmod +x gradlew
+          test -f app/build.gradle
+          test -f app/src/main/AndroidManifest.xml
+
+      - name: Compile unsigned Android outputs
+        working-directory: ${{ runner.temp }}/mytrip-production
+        run: ./gradlew --no-daemon assembleRelease bundleRelease
+      - name: Verify and stage unsigned files
+        run: |
+          apk="$RUNNER_TEMP/mytrip-production/app/build/outputs/apk/release/app-release-unsigned.apk"
+          aab="$RUNNER_TEMP/mytrip-production/app/build/outputs/bundle/release/app-release.aab"
+          test -s "$apk"
+          test -s "$aab"
+          "$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging "$apk" > "$RUNNER_TEMP/mytrip-output/package-info.txt"
+          grep -F "package: name='com.sutartech.mytrip'" "$RUNNER_TEMP/mytrip-output/package-info.txt"
+          grep -F "targetSdkVersion:'36'" "$RUNNER_TEMP/mytrip-output/package-info.txt"
+          cp "$apk" "$RUNNER_TEMP/mytrip-output/unsigned.apk"
+          cp "$aab" "$RUNNER_TEMP/mytrip-output/unsigned.aab"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: unsigned-signing-input
+          path: ${{ runner.temp }}/mytrip-output/
+          retention-days: 1
+          if-no-files-found: error
+  sign:
+    needs: build
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools build-tools;36.0.0
+      - uses: actions/download-artifact@v4
+        with:
+          name: unsigned-signing-input
+          path: ${{ runner.temp }}/unsigned
+      - name: Sign and verify in isolated step
+        env:
+          MODE: ${{ inputs.mode || 'verify' }}
+          UPLOAD_KEY_B64: ${{ inputs.mode == 'release' && secrets.MYTRIP_UPLOAD_KEY_BASE64 || '' }}
+          UPLOAD_PASSWORD: ${{ inputs.mode == 'release' && secrets.MYTRIP_UPLOAD_PASSWORD || '' }}
+          EXPECTED_SHA256: ${{ inputs.mode == 'release' && secrets.MYTRIP_UPLOAD_SHA256 || '' }}
+        run: |
+          set -euo pipefail
+          umask 077
+          key="$(mktemp "$RUNNER_TEMP/mytrip-key.XXXXXX")"
+          trap 'rm -f "$key"' EXIT
+          alias=mytrip-upload
+          if [ "$MODE" = release ]; then
+            : "${UPLOAD_KEY_B64:?Configure MYTRIP_UPLOAD_KEY_BASE64}"
+            : "${UPLOAD_PASSWORD:?Configure MYTRIP_UPLOAD_PASSWORD}"
+            : "${EXPECTED_SHA256:?Configure MYTRIP_UPLOAD_SHA256}"
+            printf '%s' "$UPLOAD_KEY_B64" | base64 --decode > "$key"
+          else
+            rm -f "$key"
+            export UPLOAD_PASSWORD="$(openssl rand -hex 24)"
+            echo "::add-mask::$UPLOAD_PASSWORD"
+            keytool -genkeypair -keystore "$key" -storetype PKCS12 -alias "$alias" -keyalg RSA -keysize 2048 -validity 30 -dname "CN=Disposable signing test" -storepass:env UPLOAD_PASSWORD -keypass:env UPLOAD_PASSWORD >/dev/null 2>&1
+          fi
+          fingerprint="$(keytool -exportcert -alias "$alias" -keystore "$key" -storepass:env UPLOAD_PASSWORD | sha256sum | cut -d' ' -f1)"
+          if [ "$MODE" = release ]; then
+            expected="$(printf '%s' "$EXPECTED_SHA256" | tr -d ':' | tr '[:upper:]' '[:lower:]')"
+            [[ "$expected" =~ ^[0-9a-f]{64}$ ]]
+            test "$fingerprint" = "$expected" || { echo "Upload certificate does not match expected fingerprint"; exit 1; }
+          fi
+          unset UPLOAD_KEY_B64 EXPECTED_SHA256
+          out="$RUNNER_TEMP/signed"
+          mkdir -p "$out"
+          tools="$ANDROID_HOME/build-tools/36.0.0"
+          "$tools/zipalign" -P 16 -f 4 "$RUNNER_TEMP/unsigned/unsigned.apk" "$RUNNER_TEMP/aligned.apk"
+          "$tools/apksigner" sign --ks "$key" --ks-key-alias "$alias" --ks-pass env:UPLOAD_PASSWORD --key-pass env:UPLOAD_PASSWORD --out "$out/MyTrip-signed.apk" "$RUNNER_TEMP/aligned.apk"
+          "$tools/apksigner" verify --verbose --print-certs "$out/MyTrip-signed.apk" > "$out/apk-signature.txt"
+          grep -Fi "certificate SHA-256 digest: $fingerprint" "$out/apk-signature.txt"
+          jarsigner -keystore "$key" -storepass:env UPLOAD_PASSWORD -keypass:env UPLOAD_PASSWORD -signedjar "$out/MyTrip-signed.aab" "$RUNNER_TEMP/unsigned/unsigned.aab" "$alias"
+          jarsigner -verify "$out/MyTrip-signed.aab"
+          keytool -printcert -jarfile "$out/MyTrip-signed.aab" > "$RUNNER_TEMP/aab-cert.txt"
+          aab_fp="$(awk '/SHA256:/{print $2;exit}' "$RUNNER_TEMP/aab-cert.txt" | tr -d ':' | tr '[:upper:]' '[:lower:]')"
+          test "$aab_fp" = "$fingerprint"
+          if [ "$MODE" = release ]; then
+            keytool -exportcert -rfc -alias "$alias" -keystore "$key" -storepass:env UPLOAD_PASSWORD > "$out/upload-certificate.pem"
+            printf '%s\n' "$fingerprint" > "$out/upload-certificate-sha256.txt"
+            cp "$RUNNER_TEMP/unsigned/package-info.txt" "$out/"
+            (cd "$out" && sha256sum *.apk *.aab > SHA256SUMS.txt)
+          else
+            rm -rf "$out"
+            echo "Disposable signing self-test passed. No test-signed production package published."
+          fi
+      - uses: actions/upload-artifact@v4
+        if: inputs.mode == 'release'
+        with:
+          name: MyTrip-SIGNED-RELEASE
+          path: ${{ runner.temp }}/signed/
+          retention-days: 30
+          if-no-files-found: error
