@@ -28,6 +28,8 @@ jobs:
         run: node tools/verify-release.js
       - name: Custom domain migration tests
         run: node --test tests/custom-domain.test.js
+      - name: Offline navigation isolation tests
+        run: node --test tests/offline-navigation.test.js
       - name: Receipt scanner DOM tests
         id: receipt
         env:

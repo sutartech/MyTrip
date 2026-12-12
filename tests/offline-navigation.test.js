@@ -1,0 +1,57 @@
+"use strict";
+const {test} = require("node:test");
+const assert = require("node:assert/strict");
+const vm = require("node:vm");
+const fs = require("node:fs");
+const path = require("node:path");
+function setup(file, scope) {
+  const handlers = {}, store = new Map();
+  let online = true, body = "main", status = 200, redirected = false;
+  const abs = key => new URL(typeof key === "string" ? key : key.url, scope).href;
+  const cache = {match: async key => store.get(abs(key))?.clone(), put: async (key,response) => {store.set(abs(key),response.clone());}};
+  const self = {location:new URL("sw.js", scope),registration:{scope},addEventListener:(name,fn)=>handlers[name]=fn};
+  const fetch = async () => {
+    if (!online) throw Error("offline");
+    const response = new Response(body,{status,headers:{"content-type":"text/html"}});
+    if (redirected) Object.defineProperty(response,"redirected",{value:true});
+    return response;
+  };
+  vm.runInNewContext(fs.readFileSync(path.join(__dirname,"..",file),"utf8"),{self,URL,Response,fetch,caches:{open:async()=>cache},setTimeout,clearTimeout});
+  return {
+    state(next) {({online=online,body=body,status=status,redirected=redirected}=next);},
+    async navigate(route) {
+      let pending; const background=[];
+      handlers.fetch({request:{url:new URL(route,scope).href,method:"GET",mode:"navigate"},respondWith:p=>pending=p,waitUntil:p=>background.push(p)});
+      if (!pending) return null;
+      const response=await pending; await Promise.all(background);
+      return {body:await response.text(),status:response.status};
+    }
+  };
+}
+for(const scope of ["https://mytrip.sutartech.com/","https://sutartech.github.io/MyTrip/"]) {
+  test("main and privacy remain isolated: "+scope,async()=>{
+    const w=setup("sw.js",scope);
+    w.state({body:"dashboard"}); await w.navigate("index.html?source=android");
+    w.state({body:"privacy"}); await w.navigate("privacy.html");
+    w.state({online:false});
+    assert.equal((await w.navigate("")).body,"dashboard");
+    assert.equal((await w.navigate("privacy.html")).body,"privacy");
+    assert.equal(await w.navigate("unknown.html"),null);
+  });
+  test("failed or redirected navigation does not replace saved main screen: "+scope,async()=>{
+    const w=setup("sw.js",scope);
+    w.state({body:"dashboard"}); await w.navigate("");
+    w.state({body:"not found",status:404}); assert.equal((await w.navigate("")).status,404);
+    w.state({body:"redirected",status:200,redirected:true}); await w.navigate("");
+    w.state({online:false}); assert.equal((await w.navigate("")).body,"dashboard");
+  });
+  test("Quick Expense installer is isolated: "+scope,async()=>{
+    const w=setup("quick-expense/sw.js",scope+"quick-expense/");
+    w.state({body:"expense"}); await w.navigate("index.html?quick-expense-home=1");
+    w.state({body:"installer"}); await w.navigate("install.html");
+    w.state({online:false});
+    assert.equal((await w.navigate("")).body,"expense");
+    assert.equal((await w.navigate("install.html")).body,"installer");
+    assert.equal(await w.navigate("unknown.html"),null);
+  });
+}

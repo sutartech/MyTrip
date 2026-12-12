@@ -1,6 +1,6 @@
 "use strict";
 
-const STATIC_CACHE = "mytrip-static-v4.100.3-journeyarchivecolumns";
+const STATIC_CACHE = "mytrip-static-v4.100.3-offline-route-isolation";
 const VERSIONED_ASSETS = [
   "./index.html",
   "./app.css?v=4.100.3&fix=journey-archive-columns",
@@ -8,7 +8,7 @@ const VERSIONED_ASSETS = [
   "./journey.css?v=4.100.3",
   "./favicon.svg", "./manifest.webmanifest", "./apple-touch-icon.png",
   "./icon-192.png", "./icon-512.png", "./icon-maskable-512.png", "./quick-expense-icon.svg", "./quick-expense-icon-192.png", "./quick-expense-icon-512.png", "./quick-expense-install.html", "./quick-expense.webmanifest",
-  "./repair.html", "./quick-expense/index.html", "./quick-expense/install.html", "./quick-expense/manifest.webmanifest"
+  "./repair.html", "./privacy.html", "./quick-expense/index.html", "./quick-expense/install.html", "./quick-expense/manifest.webmanifest"
 ];
 
 self.addEventListener("install", (event) => {
@@ -19,29 +19,45 @@ self.addEventListener("activate", (event) => {
   event.waitUntil(caches.keys().then((keys) => Promise.all(keys.filter((key) => key.startsWith("mytrip-static-") && key !== STATIC_CACHE).map((key) => caches.delete(key)))).then(() => self.clients.claim()));
 });
 
-async function navigationResponse(event) {
+// Only known application pages can share an offline cache key.
+function navigationKey(url) {
+  const scope = new URL(self.registration.scope);
+  if (url.origin !== scope.origin || !url.pathname.startsWith(scope.pathname)) return null;
+  const path = url.pathname.slice(scope.pathname.length);
+  const routes = {
+    "": "./index.html", "index.html": "./index.html",
+    "privacy.html": "./privacy.html", "repair.html": "./repair.html",
+    "quick-expense-install.html": "./quick-expense-install.html",
+    "quick-expense/": "./quick-expense/index.html",
+    "quick-expense/index.html": "./quick-expense/index.html",
+    "quick-expense/install.html": "./quick-expense/install.html"
+  };
+  return Object.hasOwn(routes, path) ? routes[path] : null;
+}
+
+async function navigationResponse(event, key) {
   const request = event.request;
   const cache = await caches.open(STATIC_CACHE);
-  const pathname = new URL(request.url).pathname;
-  const key = pathname.endsWith('/quick-expense/install.html') ? './quick-expense/install.html' : pathname.endsWith('/quick-expense/index.html') || pathname.endsWith('/quick-expense/') ? './quick-expense/index.html' : pathname.endsWith('/quick-expense-install.html') ? './quick-expense-install.html' : pathname.endsWith('/repair.html') ? './repair.html' : './index.html';
   const cached = await cache.match(key);
-
-  /* Network-first navigation prevents an installed PWA from repeatedly
-     rendering an old dashboard shell after a GitHub Pages release. Keep the
-     last verified shell as an offline/timeout fallback. */
+  let timer;
   try {
     const response = await Promise.race([
       fetch(request),
-      new Promise((_, reject) => setTimeout(() => reject(new Error("navigation timeout")), 8000))
+      new Promise((_, reject) => { timer = setTimeout(() => reject(new Error("navigation timeout")), 8000); })
     ]);
     if (response && response.ok) {
-      await cache.put(key, response.clone());
+      // Do not store redirected pages or non-HTML responses as the application shell.
+      if (!response.redirected && /^text\/html\b/i.test(response.headers.get("content-type") || "")) {
+        await cache.put(key, response.clone()).catch(() => {});
+      }
       return response;
     }
-    if (cached) return cached;
-    return response || Response.error();
+    if (response && response.status < 500) return response;
+    return cached || response || Response.error();
   } catch {
     return cached || Response.error();
+  } finally {
+    clearTimeout(timer);
   }
 }
 
@@ -68,7 +84,8 @@ self.addEventListener("fetch", (event) => {
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
   if (request.mode === "navigate") {
-    event.respondWith(navigationResponse(event));
+    const key = navigationKey(url);
+    if (key) event.respondWith(navigationResponse(event, key));
     return;
   }
   if (url.pathname.endsWith("/config.js")) return;

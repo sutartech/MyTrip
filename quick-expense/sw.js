@@ -1,9 +1,9 @@
 "use strict";
 // This app owns only its sibling /quick-expense/ scope and its own cache.
-const CACHE = "mytrip-quick-separate-v4.100.3";
+const CACHE = "mytrip-quick-separate-v4.100.3-route-isolation";
 const ROOT = new URL("./", self.location.href);
 const MAIN = new URL("../", ROOT).href;
-const LOCAL = ["index.html", "standalone.js?v=4.100.3", "standalone.css?v=4.100.3", "manifest.webmanifest", "quick-expense-icon.svg", "quick-expense-icon-192.png", "quick-expense-icon-512.png", "quick-expense-maskable-512.png"];
+const LOCAL = ["index.html", "install.html", "standalone.js?v=4.100.3", "standalone.css?v=4.100.3", "manifest.webmanifest", "quick-expense-icon.svg", "quick-expense-icon-192.png", "quick-expense-icon-512.png", "quick-expense-maskable-512.png"];
 const SHARED = ["app.js?v=4.100.3", "app.css?v=4.100.3", "journey.css?v=4.100.3"].map(path => new URL(path, MAIN).href);
 self.addEventListener("install", event => {
   event.waitUntil(caches.open(CACHE).then(cache => Promise.all([...LOCAL.map(path => new URL(path, ROOT).href), ...SHARED].map(url => cache.add(url).catch(() => {})))).then(() => self.skipWaiting()));
@@ -19,10 +19,13 @@ self.addEventListener("fetch", event => {
   const shared = SHARED.some(item => new URL(item).pathname === url.pathname && new URL(item).origin === url.origin);
   if (!own && !shared || /\/config\.js$/.test(url.pathname)) return;
   if (request.mode === "navigate" && own) {
+    const path = url.pathname.slice(ROOT.pathname.length);
+    const page = path === "" || path === "index.html" ? "index.html" : path === "install.html" ? "install.html" : null;
+    if (!page) return;
     event.respondWith((async () => {
-      const cache = await caches.open(CACHE), key = new URL("index.html", ROOT).href;
+      const cache = await caches.open(CACHE), key = new URL(page, ROOT).href;
       const cached = await cache.match(key);
-      const fresh = fetch(request).then(async response => { if (response.ok) await cache.put(key, response.clone()); return response; });
+      const fresh = fetch(request).then(async response => { if (response.ok && !response.redirected && /^text\/html\b/i.test(response.headers.get("content-type") || "")) await cache.put(key, response.clone()).catch(() => {}); return response; });
       if (cached) { event.waitUntil(fresh.catch(() => {})); return cached; }
       try { return await fresh; } catch { return Response.error(); }
     })());
