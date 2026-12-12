@@ -7,7 +7,9 @@
       "namespace": "android_app",
       "package_name": "com.sutartech.mytrip",
       "sha256_cert_fingerprints": [
-        "7B:DA:00:AA:7C:48:B0:72:A5:73:84:85:07:B1:42:F8:6F:3C:88:C7:6A:DF:C9:F6:27:C1:37:8B:3E:B6:78:74"
+        "7B:DA:00:AA:7C:48:B0:72:A5:73:84:85:07:B1:42:F8:6F:3C:88:C7:6A:DF:C9:F6:27:C1:37:8B:3E:B6:78:74",
+        "C8:FC:05:BA:D5:2F:13:BC:4C:EA:31:B2:EC:CC:6C:2F:9C:6E:1E:18:89:53:75:EC:79:CB:8C:2F:93:5F:0A:94",
+        "1D:46:EE:07:14:3A:7C:4C:05:25:54:0A:C1:D6:78:EB:72:81:3D:4B:9B:D8:19:E3:FB:1F:81:BE:45:2F:68:60"
       ]
     }
   }

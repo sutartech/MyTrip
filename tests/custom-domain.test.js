@@ -46,7 +46,7 @@ test("PWA scope and canonical link work on the new origin", () => {
   assert.match(read("quick-expense/install.html"), /href="\.\/quick-expense\/manifest\.webmanifest"/);
 });
 
-test("Digital Asset Links authorize the MyTrip Play signing certificate only", () => {
+test("Digital Asset Links authorize exactly the supplied MyTrip Play signing certificates", () => {
   const manifest = JSON.parse(read("android/twa-manifest.json"));
   const statements = JSON.parse(read(".well-known/assetlinks.json"));
   assert.equal(manifest.host, "mytrip.sutartech.com");
@@ -57,7 +57,11 @@ test("Digital Asset Links authorize the MyTrip Play signing certificate only", (
   assert.equal(statement.target.namespace, "android_app");
   assert.equal(statement.target.package_name, manifest.packageId);
   const fingerprints = statement.target.sha256_cert_fingerprints;
-  assert.ok(fingerprints.includes("7B:DA:00:AA:7C:48:B0:72:A5:73:84:85:07:B1:42:F8:6F:3C:88:C7:6A:DF:C9:F6:27:C1:37:8B:3E:B6:78:74"));
+  assert.deepEqual(fingerprints, [
+    "7B:DA:00:AA:7C:48:B0:72:A5:73:84:85:07:B1:42:F8:6F:3C:88:C7:6A:DF:C9:F6:27:C1:37:8B:3E:B6:78:74",
+    "C8:FC:05:BA:D5:2F:13:BC:4C:EA:31:B2:EC:CC:6C:2F:9C:6E:1E:18:89:53:75:EC:79:CB:8C:2F:93:5F:0A:94",
+    "1D:46:EE:07:14:3A:7C:4C:05:25:54:0A:C1:D6:78:EB:72:81:3D:4B:9B:D8:19:E3:FB:1F:81:BE:45:2F:68:60"
+  ]);
   assert.ok(fingerprints.every(f => /^(?:[0-9A-F]{2}:){31}[0-9A-F]{2}$/.test(f)));
   assert.equal(new Set(fingerprints).size, fingerprints.length);
 });
