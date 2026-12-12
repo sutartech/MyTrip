@@ -6,22 +6,23 @@ const fs = require("node:fs");
 const path = require("node:path");
 function setup(file, scope) {
   const handlers = {}, store = new Map();
-  let online = true, body = "main", status = 200, redirected = false;
+  let online = true, body = "main", status = 200, redirected = false, type = "text/html", failWrite = false, calls = 0;
   const abs = key => new URL(typeof key === "string" ? key : key.url, scope).href;
-  const cache = {match: async key => store.get(abs(key))?.clone(), put: async (key,response) => {store.set(abs(key),response.clone());}};
+  const cache = {match: async key => store.get(abs(key))?.clone(), put: async (key,response) => {if(failWrite) throw Error("cache write failed"); store.set(abs(key),response.clone());}};
   const self = {location:new URL("sw.js", scope),registration:{scope},addEventListener:(name,fn)=>handlers[name]=fn};
   const fetch = async () => {
-    if (!online) throw Error("offline");
-    const response = new Response(body,{status,headers:{"content-type":"text/html"}});
+    calls++; if (!online) throw Error("offline");
+    const response = new Response(body,{status,headers:{"content-type":type}});
     if (redirected) Object.defineProperty(response,"redirected",{value:true});
     return response;
   };
   vm.runInNewContext(fs.readFileSync(path.join(__dirname,"..",file),"utf8"),{self,URL,Response,fetch,caches:{open:async()=>cache},setTimeout,clearTimeout});
   return {
-    state(next) {({online=online,body=body,status=status,redirected=redirected}=next);},
-    async navigate(route) {
+    state(next) {({online=online,body=body,status=status,redirected=redirected,type=type,failWrite=failWrite}=next);},
+    get calls(){return calls;},
+    async navigate(route, mode="navigate") {
       let pending; const background=[];
-      handlers.fetch({request:{url:new URL(route,scope).href,method:"GET",mode:"navigate"},respondWith:p=>pending=p,waitUntil:p=>background.push(p)});
+      handlers.fetch({request:{url:new URL(route,scope).href,method:"GET",mode},respondWith:p=>pending=p,waitUntil:p=>background.push(p)});
       if (!pending) return null;
       const response=await pending; await Promise.all(background);
       return {body:await response.text(),status:response.status};
@@ -55,3 +56,40 @@ for(const scope of ["https://mytrip.sutartech.com/","https://sutartech.github.io
     assert.equal(await w.navigate("unknown.html"),null);
   });
 }
+
+test("failed static refresh retains last valid JavaScript",async()=>{
+  const w=setup("sw.js","https://mytrip.sutartech.com/");
+  w.state({body:"valid js",type:"application/javascript"});
+  assert.equal((await w.navigate("app.js","cors")).body,"valid js");
+  w.state({body:"server error",status:503,type:"text/html"});
+  assert.equal((await w.navigate("app.js","cors")).body,"valid js");
+  w.state({online:false});
+  assert.equal((await w.navigate("app.js","cors")).body,"valid js");
+});
+test("HTML or redirected response cannot poison cached stylesheet",async()=>{
+  const w=setup("sw.js","https://mytrip.sutartech.com/");
+  w.state({body:"valid css",type:"text/css"});
+  await w.navigate("app.css?v=1","cors");
+  w.state({body:"login html",type:"text/html"});
+  assert.equal((await w.navigate("app.css?v=1","cors")).body,"valid css");
+  w.state({body:"redirected css",type:"text/css",redirected:true});
+  await w.navigate("app.css?v=1","cors");
+  w.state({online:false});
+  assert.equal((await w.navigate("app.css?v=1","cors")).body,"valid css");
+});
+test("versioned asset refreshes in background, tolerates cache write failure",async()=>{
+  const w=setup("sw.js","https://mytrip.sutartech.com/");
+  w.state({body:"old",type:"text/css"});
+  await w.navigate("app.css?v=1","cors");
+  w.state({body:"new"});
+  assert.equal((await w.navigate("app.css?v=1","cors")).body,"old");
+  w.state({online:false});
+  assert.equal((await w.navigate("app.css?v=1","cors")).body,"new");
+  w.state({online:true,body:"fresh uncached",failWrite:true});
+  assert.equal((await w.navigate("other.css","cors")).body,"fresh uncached");
+});
+test("missing uncached static asset preserves HTTP status",async()=>{
+  const w=setup("sw.js","https://mytrip.sutartech.com/");
+  w.state({body:"not found",status:404});
+  assert.equal((await w.navigate("missing.css","cors")).status,404);
+});

@@ -1,6 +1,6 @@
 "use strict";
 
-const STATIC_CACHE = "mytrip-static-v4.100.3-offline-route-isolation-mobile1";
+const STATIC_CACHE = "mytrip-static-v4.100.3-offline-route-isolation-mobile1-cache2";
 const VERSIONED_ASSETS = [
   "./index.html",
   "./app.css?v=4.100.3&fix=journey-archive-columns",
@@ -65,18 +65,43 @@ async function navigationResponse(event, key) {
 /* app.js and app\\.css are fetched fresh first: a stale copy on a slow mobile
    link used to keep the old build running for days. Everything else stays
    cache-first for speed. */
+// Only cache successful, non-redirected files with the expected content type.
+// In particular, a login/error HTML response must never replace a script.
+function validStaticResponse(url, response) {
+  if (!response || !response.ok || response.redirected) return false;
+  const type = response.headers.get("content-type") || "";
+  const path = url.pathname;
+  if (/\.js$/.test(path)) return /^(?:text|application)\/(?:javascript|ecmascript|x-javascript)\b/i.test(type);
+  if (/\.css$/.test(path)) return /^text\/css\b/i.test(type);
+  if (/\.html$/.test(path)) return /^text\/html\b/i.test(type);
+  if (/\.(?:svg|png|webp)$/.test(path)) return /^image\//i.test(type);
+  if (/\.wasm$/.test(path)) return /^application\/wasm\b/i.test(type);
+  return !/^text\/html\b/i.test(type);
+}
+
 async function staticResponse(event, freshFirst) {
   const request = event.request;
+  const url = new URL(request.url);
   const cache = await caches.open(STATIC_CACHE);
-  const cached = await cache.match(request);
-  const fresh = fetch(request).then((response) => {
-    if (response && response.ok) cache.put(request, response.clone());
-    return response;
-  }).catch(() => cached);
-  // Versioned assets are immutable by URL: render the cached build immediately.
-  if (cached && new URL(request.url).searchParams.has("v")) { event.waitUntil(fresh); return cached; }
-  if (freshFirst) return (await fresh) || cached || Response.error();
-  return cached || fresh;
+  const entry = await cache.match(request);
+  const cached = validStaticResponse(url, entry) ? entry : null;
+  const fresh = (async () => {
+    try {
+      const response = await fetch(request);
+      if (validStaticResponse(url, response)) {
+        await cache.put(request, response.clone()).catch(() => {});
+        return response;
+      }
+      // Keep the last usable asset when a deployment or network fails.
+      // Preserve the actual response if no valid cached asset exists.
+      return cached || response;
+    } catch { return cached || Response.error(); }
+  })();
+  if (cached && (url.searchParams.has("v") || !freshFirst)) {
+    event.waitUntil(fresh);
+    return cached;
+  }
+  return fresh;
 }
 
 self.addEventListener("fetch", (event) => {
