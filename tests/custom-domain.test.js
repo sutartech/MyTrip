@@ -89,7 +89,7 @@ function refreshHarness() {
     toast:(s)=>notices.push(s),api:(action)=>{calls.push(action);return new Promise(r=>{resolve=r})},authPayload:()=>({}), normalize:x=>x,
     cacheTripBundle:()=>{},saveOfflineTripCache:x=>saved.push(x),renderPlanPill:()=>{},loadStickyNotes:()=>{},hydrateShell:()=>{},render:()=>{},renderStickyNotes:()=>{},updatePrintArea:()=>{},migrateCompletedStickyNotes:()=>{},setOfflineState:()=>{},
     pendingDeletes:new Map(),activeRequests:0,flushingQueue:false,readOfflineQueue:()=>[],queueEntryForCurrentAccess:()=>true,flushOfflineQueue:async()=>{},renderOfflineBanner:()=>{}});
-  const a=source.indexOf("  let fullTripRefreshRunning = false;"), b=source.indexOf("  function showCreateTrip()",a);
+  const a=source.indexOf("  let fullTripRefreshRunning = false;"), b=source.indexOf("  function showCreateTrip(",a);
   assert.ok(a>=0&&b>a);
   vm.runInContext(source.slice(a,b),context);
   return {state,context,notices,calls,saved,reply:data=>resolve(data)};
