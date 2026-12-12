@@ -8,7 +8,7 @@
   const legacySavedLoginStorageKey = "mytrip_saved_account_login_v1";
   const obsoleteTabPasswordStorageKey = "mytrip_tab_password_v1";
   const quickExpenseShortcutStorageKey = quickExpenseStandalone ? "mytrip_separate_quick_expense_v1" : "mytrip_quick_expense_shortcut_v1";
-  const frontendVersion = "4.100.4";
+  const frontendVersion = "4.100.5";
   const requiredBackendVersion = "4.32.2";
   const minimumCompatibleBackendVersion = "4.32.1";
   let deferredQuickExpenseInstallPrompt = null;
@@ -642,12 +642,22 @@
       sessionStorage.setItem(sessionKey, JSON.stringify(record));
     } catch {}
   }
-  function offlineTripCacheKey(tripId) { return "mytrip_cache_v1_" + String(tripId || ""); }
+  function offlineTripCacheKey(tripId) { return "mytrip_cache_v2_" + String(tripId || ""); }
+  function cacheOwner() { return String(state.accountUsername || "").trim().toLowerCase(); }
   function saveOfflineTripCache(record) {
-    try { if (record && record.data && record.data.trip) localStorage.setItem(offlineTripCacheKey(record.data.trip.tripId), JSON.stringify({ savedAt: Date.now(), ...record })); } catch {}
+    try { if (cacheOwner() && record?.data?.trip) sessionStorage.setItem(offlineTripCacheKey(record.data.trip.tripId), JSON.stringify({ ...record, owner: cacheOwner(), savedAt: Date.now() })); } catch {}
   }
-  function readOfflineTripCache(tripId) { try { return JSON.parse(localStorage.getItem(offlineTripCacheKey(tripId)) || "null"); } catch { return null; } }
-  function clearOfflineTripCaches() { try { Object.keys(localStorage).filter((k) => k.startsWith("mytrip_cache_v1_")).forEach((k) => localStorage.removeItem(k)); } catch {} }
+  function readOfflineTripCache(tripId) { try { const r = JSON.parse(sessionStorage.getItem(offlineTripCacheKey(tripId)) || "null"); return cacheOwner() && r?.owner === cacheOwner() && String(r.data?.trip?.tripId) === String(tripId) ? r : null; } catch { return null; } }
+  function clearOfflineTripCaches() {
+    for (const store of [localStorage, sessionStorage]) {
+      try { Object.keys(store).filter(k => /^mytrip_cache_v[12]_/.test(k) || /^mytrip_last_trip_v[12]$/.test(k)).forEach(k => store.removeItem(k)); } catch {}
+    }
+  }
+  // Old persistent snapshots have no trustworthy account ownership metadata.
+  function removeLegacyTripCaches() {
+    try { Object.keys(localStorage).filter(k => /^mytrip_cache_v[12]_/.test(k) || /^mytrip_last_trip_v[12]$/.test(k)).forEach(k => localStorage.removeItem(k)); } catch {}
+  }
+  removeLegacyTripCaches();
   function clearSession() { try { localStorage.removeItem(sessionKey); sessionStorage.removeItem(sessionKey); } catch {} sessionSavedAt = 0; }
   function readSession() {
     try {
@@ -710,6 +720,8 @@
     }
     try { hideTabbar(); } catch (error) {}
     clearSession(); clearOfflineTripCaches();
+    profilePhotos = {}; thumbMem = null;
+    try { localStorage.removeItem(thumbKey); } catch {}
     stopIdleTimer();
     state.data = null; state.pin = ""; state.accountUsername = ""; state.accountProfile = {}; state.authenticated = false; state.travellerId = ""; state.loginMode = "trip"; state.expenseRowEditId = "";
     state.demoMode = false; state.currentUser = "Traveller"; state.accessRole = "traveller"; state.permissions = {};
@@ -753,13 +765,14 @@
   async function clearAppCacheAndReload() {
     const button = null;
     if (button) { button.disabled = true; button.textContent = "Clearing…"; }
-    toast("Clearing cache and loading the latest version…");
+    if (pendingDeletes.size || activeRequests || flushingQueue) return toast("Finish pending operations before updating the app.", true);
+    toast("Clearing cache and loading the latest version… Unsynced changes are kept.");
     try {
       if ("caches" in window) { const keys = await caches.keys(); await Promise.all(keys.map((key) => caches.delete(key))); }
       if ("serviceWorker" in navigator) { const regs = await navigator.serviceWorker.getRegistrations(); await Promise.all(regs.map((r) => r.unregister())); }
       try {
         const keep = new Set([savedUsernameStorageKey, textSizeKey, themeKey, planColumnKey, planViewKey, printWidthKey, printWrapKey, printLayoutKey, printAlignKey, "mytrip.welcomed.v1", "mytrip_photo_original"]);
-        Object.keys(localStorage).forEach((key) => { if (/^mytrip/i.test(key) && !keep.has(key)) localStorage.removeItem(key); });
+        Object.keys(localStorage).forEach((key) => { if (/^mytrip/i.test(key) && key !== offlineQueueKey && !keep.has(key)) localStorage.removeItem(key); });
       } catch {}
       try { sessionStorage.clear(); } catch {}
       const url = new URL(location.href);
@@ -974,14 +987,14 @@
     closeModal(); updateVersionLabels(); startIdleTimer();
   }
 
-  const tripCacheKey = "mytrip_last_trip_v1";
+  const tripCacheKey = "mytrip_last_trip_v2";
   function cacheTripBundle(data, meta) {
-    try { const bundle = { ...data, permissions: data.permissions || state.permissions, accessRole: data.accessRole || state.accessRole }; localStorage.setItem(tripCacheKey, JSON.stringify({ savedAt: Date.now(), meta, data: bundle })); } catch {}
+    try { const bundle = { ...data, permissions: data.permissions || state.permissions, accessRole: data.accessRole || state.accessRole }; if (cacheOwner()) sessionStorage.setItem(tripCacheKey, JSON.stringify({ savedAt: Date.now(), owner: cacheOwner(), meta, data: bundle })); } catch {}
   }
   function readCachedTrip(tripId) {
     try {
-      const cached = JSON.parse(localStorage.getItem(tripCacheKey) || "null");
-      if (!cached || !cached.data || !cached.data.trip) return null;
+      const cached = JSON.parse(sessionStorage.getItem(tripCacheKey) || "null");
+      if (!cacheOwner() || cached?.owner !== cacheOwner() || !cached.data?.trip) return null;
       if (tripId && String(cached.data.trip.tripId) !== String(tripId)) return null;
       return cached;
     } catch { return null; }
@@ -989,7 +1002,6 @@
 
   async function openTrip(data, pin, demoMode, name, roleOverride, travellerId = "", loginMode = "trip") {
     if (!data || !data.trip) throw new Error("This trip could not be opened. Please pick it again from the list.");
-    if (!demoMode) saveOfflineTripCache({ data, name, roleOverride, travellerId, loginMode });
     state.cashLedgerAvailable = data.cashBorrowing === true;
     state.settlementDataFresh = data._settlementSnapshotCached !== true;
     state.data = normalize(clone(data)); state.pin = pin; state.demoMode = demoMode;
@@ -1004,6 +1016,7 @@
     state.planSource = data.planSource || "free";
     state.ratingStatus = data.ratingStatus || {};
     state.proEnforced = data.proEnforced === true; renderPlanPill();
+    if (!demoMode) saveOfflineTripCache({ data, name, roleOverride, travellerId, loginMode });
     const openedAt = Date.now(); state.sectionLoadedAt = { overview: openedAt, itinerary: openedAt, experiences: openedAt, photos: openedAt, places: openedAt, expenses: openedAt, people: openedAt, checklist: openedAt, print: openedAt };
     $("#accessScreen").classList.add("hidden"); $("#accountHub").classList.add("hidden"); $("#dashboard").classList.remove("hidden");
     loadStickyNotes(); setStickyControlsVisible(true); applyPrintPlanSettings(); applyTextScale(); startIdleTimer();
@@ -6845,7 +6858,7 @@
       .filter(([tab]) => allowed[tab] !== false).map(([tab, label]) => `<button type="button" class="mt-more-row" data-mt-go="${tab}">${mtIcon(tab)}<span>${label}</span><em>›</em></button>`).join("");
     const trips = state.travellerId && !isAdmin() ? `<button type="button" class="mt-more-row" data-mt-action="mytrips">${mtIcon("trips")}<span>My trips</span><em>›</em></button>` : (isAdmin() ? `<button type="button" class="mt-more-row" data-mt-action="alltrips">${mtIcon("trips")}<span>All trips</span><em>›</em></button>` : "");
     const size = $("#textSizeValue") ? $("#textSizeValue").textContent : "100%";
-    showModal("More", `<div class="mt-more"><div class="mt-more-group">${items}</div><div class="mt-more-label">SETTINGS</div><div class="mt-more-group">${trips}${!state.demoMode ? '<button type="button" class="mt-more-row" data-mt-action="sync"><span class="mt-update-ico" aria-hidden="true">↻</span><span>Sync trip now</span><em>›</em></button>' : ""}${nightModeRow()}<div class="mt-more-row mt-more-size"><span>Text size</span><div><button type="button" data-mt-action="size-down">A−</button><b>${esc(size)}</b><button type="button" data-mt-action="size-up">A+</button></div></div><button type="button" class="mt-more-row" data-mt-action="update"><span class="mt-update-ico">↻</span><span>Clear cache &amp; update</span><em>›</em></button><button type="button" class="mt-more-row mt-more-danger" data-mt-action="logout">${mtIcon("logout")}<span>Sign out</span></button></div><p class="mt-more-meta">Trip ID ${esc((state.data && state.data.trip && state.data.trip.tripId) || "")} · FE v${frontendVersion}${typeof backendVersion !== "undefined" && backendVersion ? ` · BE v${esc(backendVersion)}` : ""}</p></div>`);
+    showModal("More", `<div class="mt-more"><div class="mt-more-group">${items}</div><div class="mt-more-label">SETTINGS</div><div class="mt-more-group">${trips}${!state.demoMode ? '<button type="button" class="mt-more-row" data-mt-action="sync"><span class="mt-update-ico" aria-hidden="true">↻</span><span>Sync trip now</span><em>›</em></button>' : ""}${nightModeRow()}<a class="mt-more-row" href="./privacy.html" target="_blank" rel="noopener"><span>Privacy policy</span><em>›</em></a><div class="mt-more-row mt-more-size"><span>Text size</span><div><button type="button" data-mt-action="size-down">A−</button><b>${esc(size)}</b><button type="button" data-mt-action="size-up">A+</button></div></div><button type="button" class="mt-more-row" data-mt-action="update"><span class="mt-update-ico">↻</span><span>Clear cache &amp; update</span><em>›</em></button><button type="button" class="mt-more-row mt-more-danger" data-mt-action="logout">${mtIcon("logout")}<span>Sign out</span></button></div><p class="mt-more-meta">Trip ID ${esc((state.data && state.data.trip && state.data.trip.tripId) || "")} · FE v${frontendVersion}${typeof backendVersion !== "undefined" && backendVersion ? ` · BE v${esc(backendVersion)}` : ""}</p></div>`);
     $("#modalBody").querySelectorAll("[data-mt-go]").forEach((b) => b.addEventListener("click", () => { closeModal(); setTab(b.dataset.mtGo); }));
     $("#modalBody").querySelectorAll("[data-mt-action]").forEach((b) => b.addEventListener("click", () => {
       const a = b.dataset.mtAction;

@@ -1,11 +1,11 @@
 "use strict";
 
-const STATIC_CACHE = "mytrip-static-v4.100.4-offline-route-isolation-mobile1-cache2";
+const STATIC_CACHE = "mytrip-static-v4.100.5-offline-route-isolation-mobile1-cache2";
 const VERSIONED_ASSETS = [
   "./index.html",
-  "./app.css?v=4.100.4&fix=journey-archive-columns",
-  "./app.js?v=4.100.4",
-  "./journey.css?v=4.100.4",
+  "./app.css?v=4.100.5&fix=journey-archive-columns",
+  "./app.js?v=4.100.5",
+  "./journey.css?v=4.100.5",
   "./mobile-accessibility.css?v=1",
   "./favicon.svg", "./manifest.webmanifest", "./apple-touch-icon.png",
   "./icon-192.png", "./icon-512.png", "./icon-maskable-512.png", "./quick-expense-icon.svg", "./quick-expense-icon-192.png", "./quick-expense-icon-512.png", "./quick-expense-install.html", "./quick-expense.webmanifest",

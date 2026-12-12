@@ -118,3 +118,33 @@ test("mobile More menu exposes the existing trip sync operation",()=>{
   assert.match(source,/if \(a === "sync"\) \{ syncCurrentTrip\(\); return; \}/);
   assert.match(source,/more.setAttribute\("aria-current", "page"\)/);
 });
+
+test("trip snapshots are scoped to the signed-in account and browser session",()=>{
+  const storage=()=>Object.assign(Object.create(null),{setItem(k,v){this[k]=String(v)},getItem(k){return this[k]||null},removeItem(k){delete this[k]}});
+  const localStorage=storage(),sessionStorage=storage();
+  const state={accountUsername:"Owner"};
+  localStorage.setItem("mytrip_cache_v1_T1","old private data");
+  localStorage.setItem("mytrip_last_trip_v1","old private data");
+  localStorage.setItem("mytrip_offline_queue_v1","pending");
+  const c=vm.createContext({localStorage,sessionStorage,state});
+  vm.runInContext(extract("offlineTripCacheKey","  function clearSession()"),c);
+  assert.equal(localStorage.getItem("mytrip_cache_v1_T1"),null);
+  assert.equal(localStorage.getItem("mytrip_last_trip_v1"),null);
+  c.saveOfflineTripCache({data:{trip:{tripId:"T1"}},name:"Owner"});
+  assert.equal(c.readOfflineTripCache("T1").owner,"owner");
+  assert.equal(localStorage.getItem("mytrip_cache_v2_T1"),null);
+  state.accountUsername="Other";
+  assert.equal(c.readOfflineTripCache("T1"),null);
+  state.accountUsername="Owner";c.clearOfflineTripCaches();
+  assert.equal(c.readOfflineTripCache("T1"),null);
+  assert.equal(localStorage.getItem("mytrip_offline_queue_v1"),"pending");
+});
+test("both repair paths preserve unsynchronised entries",()=>{
+  assert.match(source,/key !== offlineQueueKey && !keep.has\(key\)/);
+  assert.match(read("repair.html"),/var KEEP = \[[^\]]*"mytrip_offline_queue_v1"/);
+  assert.match(source,/pendingDeletes.size \|\| activeRequests \|\| flushingQueue/);
+});
+test("privacy policy is discoverable on the sign-in and mobile menu",()=>{
+  assert.match(read("index.html"),/href="\.\/privacy.html"/);
+  assert.match(source,/href="\.\/privacy.html"[^>]*><span>Privacy policy/);
+});

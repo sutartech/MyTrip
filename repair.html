@@ -26,6 +26,7 @@
     <ul>
       <li>Removes old app copies and the old backend address</li>
       <li>Keeps your trips, sheets, photos, username, theme and text size</li>
+      <li>Unsynchronised queued changes are preserved on this device</li>
       <li>You will need to sign in again</li>
     </ul>
     <button id="repair" type="button">↻ Clear cache &amp; open latest</button>
@@ -34,7 +35,7 @@
   </main>
   <script>
     (function () {
-      var KEEP = ["mytrip_saved_username_v2", "mytrip_text_scale_v1", "mytrip.theme", "mytrip_plan_columns_v2", "mytrip_plan_view_v1", "mytrip_print_plan_scale_v1", "mytrip_print_plan_wrap_v1", "mytrip_print_plan_layout_v1", "mytrip_print_plan_align_v1", "mytrip.welcomed.v1", "mytrip_photo_original"];
+      var KEEP = ["mytrip_saved_username_v2", "mytrip_text_scale_v1", "mytrip.theme", "mytrip_plan_columns_v2", "mytrip_plan_view_v1", "mytrip_print_plan_scale_v1", "mytrip_print_plan_wrap_v1", "mytrip_print_plan_layout_v1", "mytrip_print_plan_align_v1", "mytrip.welcomed.v1", "mytrip_photo_original", "mytrip_offline_queue_v1"];
       async function run(btn) {
         var status = document.getElementById("status");
         if (btn) { btn.disabled = true; btn.textContent = "Clearing…"; }
