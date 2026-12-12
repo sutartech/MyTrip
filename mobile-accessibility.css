@@ -23,3 +23,19 @@
   html body #view>.trip-announcement .announcement-copy[aria-hidden=true]{display:none!important}
   html body #view>.trip-announcement .announcement-window{mask-image:none!important;-webkit-mask-image:none!important}
 }
+
+/* Compact first-run entry; keep sign-in and private invitation separate. */
+html body .access-card .tester-start{display:grid;gap:8px;margin:12px 0 16px;padding:12px;border:1px solid #bfd9d6;border-radius:12px;background:#f1f9f8;color:#173e40}
+html body .tester-start h3{font-size:15px!important;line-height:1.3!important;margin:0!important;color:#173e40!important}
+html body .tester-start button{min-height:44px!important;white-space:normal!important;line-height:1.25!important;font-size:13px!important;padding:8px!important;width:100%!important}
+html body .tester-start>.primary{background:#08685e!important;color:white!important}
+html body .tester-start .tester-start-options{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+html body .tester-start .secondary{background:white!important;color:#075b54!important;border:1px solid #a8ceca!important}
+html body .tester-start small{font-size:12px!important;line-height:1.35!important;color:#395a5d!important}
+@media screen and (max-width:760px){
+  html body .access-shell>.access-art{display:none!important}
+  html body .access-shell .access-card{padding-top:14px!important}
+  html body .access-shell .access-card .mobile-logo{display:flex!important;color:#102b46!important}
+  html body .access-shell .access-card h2{font-size:28px!important;line-height:1.15!important;margin-top:6px!important;margin-bottom:6px!important}
+  html body .access-shell .access-card>p:first-of-type{font-size:14px!important;line-height:1.4!important}
+}

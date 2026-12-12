@@ -34,3 +34,5 @@ Official references:
 - Generate a trip-specific Editor invitation, share privately with eligible Play testers; each requests a new account with their own password and accepts guidelines. Approve individually. Existing users can sign in normally.
 - Backend invitation, expiry, duplicate handling, approval, cross-trip authorization and actual registration require real-account testing. Frontend acceptance is not server-enforced consent.
 - Do not share global admin credentials, shared trip passwords or actual personal records. Disable invitation after onboarding.
+
+- v4.100.9: prominently exposes invitation registration, no-login demo and email feedback before sign-in. Demo feedback prepares an email instead of falsely claiming server submission. Signed-in Help & Feedback retains the existing backend workflow. The tester must send the email; no unauthenticated backend write endpoint has been added.

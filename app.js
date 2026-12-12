@@ -8,7 +8,7 @@
   const legacySavedLoginStorageKey = "mytrip_saved_account_login_v1";
   const obsoleteTabPasswordStorageKey = "mytrip_tab_password_v1";
   const quickExpenseShortcutStorageKey = quickExpenseStandalone ? "mytrip_separate_quick_expense_v1" : "mytrip_quick_expense_shortcut_v1";
-  const frontendVersion = "4.100.8";
+  const frontendVersion = "4.100.9";
   const requiredBackendVersion = "4.32.2";
   const minimumCompatibleBackendVersion = "4.32.1";
   let deferredQuickExpenseInstallPrompt = null;
@@ -1825,6 +1825,24 @@
       return String(u.searchParams.get("join") || "").trim();
     } catch { return ""; }
   }
+  function testerFeedbackMailto(rating, area, comment) {
+    const body = ["Overall experience: " + rating + "/5", "Area: " + area, "Frontend: " + frontendVersion, "", "Feedback:", comment].join("\n");
+    return "mailto:mytrip@sutartech.com?subject=" + encodeURIComponent("MyTrip closed testing feedback") + "&body=" + encodeURIComponent(body);
+  }
+  function openTesterFeedback(initialRating = "", initialComment = "") {
+    showModal("Share tester feedback", `<form id="testerFeedbackForm" class="modal-form"><p class="form-help">No MyTrip login needed. Tell us what worked and what could be improved. Your email app will open a draft; review it and tap Send. Please do not include passwords, OTPs, private trip records or personal documents.</p><label>Overall experience<select name="rating" required><option value="">Choose a rating</option>${[[5,"Excellent"],[4,"Good"],[3,"Okay"],[2,"Needs improvement"],[1,"Poor"]].map(([n,label])=>`<option value="${n}" ${String(initialRating) === String(n) ? "selected" : ""}>${n} / 5 — ${label}</option>`).join("")}</select></label><label>What did you test?<select name="area"><option>Overall / general</option><option>Registration and login</option><option>Trip planning</option><option>Expenses and settlements</option><option>Photos and receipts</option><option>Navigation and performance</option><option>Sync and offline access</option><option>Other</option></select></label><label>Feedback or issue<textarea name="comment" rows="3" maxlength="600" placeholder="What happened? What should improve?">${esc(initialComment)}</textarea></label><div class="form-actions"><button type="button" data-cancel>Cancel</button><button type="submit">Prepare feedback email</button></div></form>`);
+    const form = $("#testerFeedbackForm");
+    form.querySelector("[data-cancel]").addEventListener("click", closeModal);
+    form.addEventListener("submit", event => {
+      event.preventDefault();
+      const fd = new FormData(form), rating = String(fd.get("rating") || ""), area = String(fd.get("area") || ""), comment = String(fd.get("comment") || "").trim();
+      if (!/^[1-5]$/.test(rating)) return toast("Choose an overall rating.", true);
+      const href = testerFeedbackMailto(rating, area, comment);
+      showModal("Feedback ready", `<div class="modal-form"><p>Your feedback has not been sent yet. Open your email draft and tap Send.</p><p><a class="primary" href="${esc(href)}">Open email draft</a></p><p class="form-help">Or email mytrip@sutartech.com. No login is required.</p><div class="form-actions"><button type="button" data-cancel>Close</button></div></div>`);
+      $("#modalBody [data-cancel]").addEventListener("click", closeModal);
+    });
+  }
+
   function openTesterInvitation() {
     if (state.authenticated) return toast("Sign out before joining with a new tester account.", true);
     showModal("Join a test trip", `<form class="modal-form" id="testerLinkForm"><p class="form-help">Installing MyTrip from Google Play does not create a MyTrip account. Paste the private trip invitation sent by your organiser to choose your own username and password.</p><label>Private invitation link<input name="link" type="url" required autocomplete="off" placeholder="https://mytrip.sutartech.com/?join=…"></label><p class="form-help">Already registered? Cancel and sign in using your existing MyTrip account. No shared password is needed for a new invitation.</p><div class="form-actions"><button type="button" data-cancel>Cancel</button><button type="submit">Continue</button></div></form>`);
@@ -3442,6 +3460,7 @@
     d.suggestion = ($("#fbSuggestion") || {}).value || "";
     if (state.ratingStatus && state.ratingStatus.required && state.ratingStatus.completed && !Number(d.ratings.overall)) return toast("Please select an Overall star rating to complete the required trip rating", true);
     if (!Object.keys(d.ratings).length && !d.suggestion.trim()) return toast("Tap some stars or write a suggestion first", true);
+    if (state.demoMode) return openTesterFeedback(d.ratings.overall || "", d.suggestion);
     const btn = $("[data-fb-send]"); if (btn) { btn.disabled = true; btn.textContent = "Sending…"; }
     try {
       let saved = null;
@@ -6886,6 +6905,7 @@
   $("#toggleLoginPassword").addEventListener("click", () => setLoginPasswordVisible($("#loginPassword").type === "password"));
   $("#rememberLogin").addEventListener("change", (event) => { if (!event.currentTarget.checked) clearSavedAccountLogin(); });
   $("#joinTesterButton")?.addEventListener("click", openTesterInvitation);
+  $("#testerFeedbackButton")?.addEventListener("click", () => openTesterFeedback());
   $("#previewDemoButton").addEventListener("click", () => { state.accountUsername = "administrator"; state.pin = "654321"; state.demoMode = true; state.authenticated = true; state.accessRole = "administrator"; renderAllTrips(demoTrips, state.pin, true); });
   $("#showCreateButton").addEventListener("click", async () => {
     if (!apiUrlReady()) return showBackendSetup(() => $("#showCreateButton").click());
@@ -6943,12 +6963,13 @@
       .filter(([tab]) => allowed[tab] !== false).map(([tab, label]) => `<button type="button" class="mt-more-row" data-mt-go="${tab}">${mtIcon(tab)}<span>${label}</span><em>›</em></button>`).join("");
     const trips = state.travellerId && !isAdmin() ? `<button type="button" class="mt-more-row" data-mt-action="mytrips">${mtIcon("trips")}<span>My trips</span><em>›</em></button>` : (isAdmin() ? `<button type="button" class="mt-more-row" data-mt-action="alltrips">${mtIcon("trips")}<span>All trips</span><em>›</em></button>` : "");
     const size = $("#textSizeValue") ? $("#textSizeValue").textContent : "100%";
-    showModal("More", `<div class="mt-more"><div class="mt-more-group">${items}</div><div class="mt-more-label">SETTINGS</div><div class="mt-more-group">${trips}${!state.demoMode ? '<button type="button" class="mt-more-row" data-mt-action="sync"><span class="mt-update-ico" aria-hidden="true">↻</span><span>Sync trip now</span><em>›</em></button>' : ""}${nightModeRow()}<a class="mt-more-row" href="./privacy.html" target="_blank" rel="noopener"><span>Privacy policy</span><em>›</em></a><a class="mt-more-row" href="./account-deletion.html" target="_blank" rel="noopener"><span>Request account deletion</span><em>›</em></a><button type="button" class="mt-more-row" data-mt-action="safety"><span>Report a safety concern</span><em>›</em></button><a class="mt-more-row" href="./community-guidelines.html" target="_blank" rel="noopener"><span>Community guidelines</span><em>›</em></a><div class="mt-more-row mt-more-size"><span>Text size</span><div><button type="button" data-mt-action="size-down">A−</button><b>${esc(size)}</b><button type="button" data-mt-action="size-up">A+</button></div></div><button type="button" class="mt-more-row" data-mt-action="update"><span class="mt-update-ico">↻</span><span>Clear cache &amp; update</span><em>›</em></button><button type="button" class="mt-more-row mt-more-danger" data-mt-action="logout">${mtIcon("logout")}<span>Sign out</span></button></div><p class="mt-more-meta">Trip ID ${esc((state.data && state.data.trip && state.data.trip.tripId) || "")} · FE v${frontendVersion}${typeof backendVersion !== "undefined" && backendVersion ? ` · BE v${esc(backendVersion)}` : ""}</p></div>`);
+    showModal("More", `<div class="mt-more"><div class="mt-more-group">${items}</div><div class="mt-more-group"><button type="button" class="mt-more-row" data-mt-action="tester-feedback"><span>★</span><span>Quick tester feedback</span><em>›</em></button></div><div class="mt-more-label">SETTINGS</div><div class="mt-more-group">${trips}${!state.demoMode ? '<button type="button" class="mt-more-row" data-mt-action="sync"><span class="mt-update-ico" aria-hidden="true">↻</span><span>Sync trip now</span><em>›</em></button>' : ""}${nightModeRow()}<a class="mt-more-row" href="./privacy.html" target="_blank" rel="noopener"><span>Privacy policy</span><em>›</em></a><a class="mt-more-row" href="./account-deletion.html" target="_blank" rel="noopener"><span>Request account deletion</span><em>›</em></a><button type="button" class="mt-more-row" data-mt-action="safety"><span>Report a safety concern</span><em>›</em></button><a class="mt-more-row" href="./community-guidelines.html" target="_blank" rel="noopener"><span>Community guidelines</span><em>›</em></a><div class="mt-more-row mt-more-size"><span>Text size</span><div><button type="button" data-mt-action="size-down">A−</button><b>${esc(size)}</b><button type="button" data-mt-action="size-up">A+</button></div></div><button type="button" class="mt-more-row" data-mt-action="update"><span class="mt-update-ico">↻</span><span>Clear cache &amp; update</span><em>›</em></button><button type="button" class="mt-more-row mt-more-danger" data-mt-action="logout">${mtIcon("logout")}<span>Sign out</span></button></div><p class="mt-more-meta">Trip ID ${esc((state.data && state.data.trip && state.data.trip.tripId) || "")} · FE v${frontendVersion}${typeof backendVersion !== "undefined" && backendVersion ? ` · BE v${esc(backendVersion)}` : ""}</p></div>`);
     $("#modalBody").querySelectorAll("[data-mt-go]").forEach((b) => b.addEventListener("click", () => { closeModal(); setTab(b.dataset.mtGo); }));
     $("#modalBody").querySelectorAll("[data-mt-action]").forEach((b) => b.addEventListener("click", () => {
       const a = b.dataset.mtAction;
       if (a === "size-down" || a === "size-up") { const t = $(a === "size-down" ? "#textSizeDown" : "#textSizeUp"); if (t) t.click(); const v = b.parentElement.querySelector("b"); if (v && $("#textSizeValue")) v.textContent = $("#textSizeValue").textContent; return; }
       closeModal();
+      if (a === "tester-feedback") { openTesterFeedback(); return; }
       if (a === "safety") { openSafetyReport(); return; }
       if (a === "sync") { syncCurrentTrip(); return; }
       if (a === "update") { clearAppCacheAndReload(); return; }
