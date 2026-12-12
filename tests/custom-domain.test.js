@@ -203,7 +203,7 @@ test("tester shortcuts appear before sign-in; existing buttons occur only once",
   assert.match(read("mobile-accessibility.css"),/\.access-shell>\.access-art\{display:none!important\}/);
 });
 test("tester feedback email encodes content and does not claim submission",()=>{
-  const c=vm.createContext({encodeURIComponent,frontendVersion:"4.100.10"});
+  const c=vm.createContext({encodeURIComponent,frontendVersion:"4.100.11"});
   vm.runInContext(extract("testerFeedbackMailto","  function openTesterFeedback("),c);
   const u=new URL(c.testerFeedbackMailto("4","Sync & offline","A & B?"));
   assert.equal(u.pathname,"mytrip@sutartech.com");
@@ -224,4 +224,29 @@ test("quick tester feedback has five neutral rating options and a private Play r
   assert.match(body,/location.href = href/);
   assert.match(body,/play.google.com\/store\/apps\/details\?id=com.sutartech.mytrip/);
   assert.match(body,/Public reviews are not required/);
+});
+
+test("feedback category follows current feature and remains editable",()=>{
+  const c=vm.createContext({});
+  vm.runInContext(extract("testerFeedbackCategory","  function currentTesterCategory("),c);
+  assert.equal(c.testerFeedbackCategory("itinerary"),"Trip planning");
+  assert.equal(c.testerFeedbackCategory("expenses","settle"),"Settlements");
+  assert.equal(c.testerFeedbackCategory("expenses","expenses"),"Expenses and splitting");
+  assert.equal(c.testerFeedbackCategory("hub"),"Demo and navigation");
+  assert.equal(c.testerFeedbackCategory("unknown"),"Overall / general");
+  assert.match(source,/select name="area" required/);
+  assert.match(source,/testerFeedbackMailto\(rating, area, comment\)/);
+  assert.match(source,/categories.includes\(area\)/);
+});
+test("demo feedback is available in hub and trip screens without real account writes",()=>{
+  for(const p of ["index.html","quick-expense/index.html"]){
+    const h=read(p);
+    assert.match(h,/id="demoHubFeedback" class="demo-feedback-bar" hidden/);
+    assert.match(h,/id="demoTripFeedback" class="demo-feedback-bar" hidden/);
+  }
+  assert.match(source,/bar.hidden = !state.demoMode/);
+  assert.match(source,/if \(!state.demoMode\) return;\s*openTesterFeedback/);
+  assert.match(source,/demo-feedback-end/);
+  assert.match(source,/updateDemoFeedbackBars\(\);\s*loadStickyNotes/);
+  assert.match(source,/updateDemoFeedbackBars\(\);\s*closeModal\(\); updateVersionLabels/);
 });

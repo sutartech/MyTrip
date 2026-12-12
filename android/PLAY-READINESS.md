@@ -35,6 +35,8 @@ Official references:
 - Backend invitation, expiry, duplicate handling, approval, cross-trip authorization and actual registration require real-account testing. Frontend acceptance is not server-enforced consent.
 - Do not share global admin credentials, shared trip passwords or actual personal records. Disable invitation after onboarding.
 
-- v4.100.10: prominently exposes invitation registration, no-login demo and email feedback before sign-in. Demo feedback prepares an email instead of falsely claiming server submission. Signed-in Help & Feedback retains the existing backend workflow. The tester must send the email; no unauthenticated backend write endpoint has been added.
+- v4.100.11: prominently exposes invitation registration, no-login demo and email feedback before sign-in. Demo feedback prepares an email instead of falsely claiming server submission. Signed-in Help & Feedback retains the existing backend workflow. The tester must send the email; no unauthenticated backend write endpoint has been added.
 
-- v4.100.10: five-star rating without default, optional comment, direct email draft launch and Google Play private feedback link. No automatic delivery or public review submission.
+- v4.100.11: five-star rating without default, optional comment, direct email draft launch and Google Play private feedback link. No automatic delivery or public review submission.
+
+- v4.100.11: demo hub and every demo feature display a visible feedback shortcut, with an additional button after the feature content. Feedback automatically suggests the current feature, allows changing it, and includes the selected category in the email. No sign-in or backend change is needed. Users still must send the email themselves.

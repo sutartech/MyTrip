@@ -8,7 +8,7 @@
   const legacySavedLoginStorageKey = "mytrip_saved_account_login_v1";
   const obsoleteTabPasswordStorageKey = "mytrip_tab_password_v1";
   const quickExpenseShortcutStorageKey = quickExpenseStandalone ? "mytrip_separate_quick_expense_v1" : "mytrip_quick_expense_shortcut_v1";
-  const frontendVersion = "4.100.10";
+  const frontendVersion = "4.100.11";
   const requiredBackendVersion = "4.32.2";
   const minimumCompatibleBackendVersion = "4.32.1";
   let deferredQuickExpenseInstallPrompt = null;
@@ -725,6 +725,7 @@
     stopIdleTimer();
     state.data = null; state.pin = ""; state.accountUsername = ""; state.accountProfile = {}; state.authenticated = false; state.travellerId = ""; state.loginMode = "trip"; state.expenseRowEditId = "";
     state.demoMode = false; state.currentUser = "Traveller"; state.accessRole = "traveller"; state.permissions = {};
+    updateDemoFeedbackBars();
     stickyNotes = [];
     closeStickyPanel(); closeQuickFind(); setStickyControlsVisible(false); closeModal();
     $("#floatingStickyLayer").innerHTML = ""; $("#floatingStickyLayer").classList.add("hidden");
@@ -984,6 +985,7 @@
     state.authenticated = true; state.accessRole = role; state.demoMode = Boolean(state.demoMode);
     $("#accessScreen").classList.add("hidden"); $("#dashboard").classList.add("hidden"); $("#accountHub").classList.remove("hidden");
     $("#hubAccountLabel").textContent = accountLabel;
+    updateDemoFeedbackBars();
     closeModal(); updateVersionLabels(); startIdleTimer();
   }
 
@@ -1019,6 +1021,7 @@
     if (!demoMode) saveOfflineTripCache({ data, name, roleOverride, travellerId, loginMode });
     const openedAt = Date.now(); state.sectionLoadedAt = { overview: openedAt, itinerary: openedAt, experiences: openedAt, photos: openedAt, places: openedAt, expenses: openedAt, people: openedAt, checklist: openedAt, print: openedAt };
     $("#accessScreen").classList.add("hidden"); $("#accountHub").classList.add("hidden"); $("#dashboard").classList.remove("hidden");
+    updateDemoFeedbackBars();
     loadStickyNotes(); setStickyControlsVisible(true); applyPrintPlanSettings(); applyTextScale(); startIdleTimer();
     setTab("overview"); hydrateShell(); updatePrintArea();
     migrateCompletedStickyNotes();
@@ -1825,19 +1828,42 @@
       return String(u.searchParams.get("join") || "").trim();
     } catch { return ""; }
   }
+  function testerFeedbackCategory(tab, expenseView) {
+    if (tab === "expenses" && expenseView === "settle") return "Settlements";
+    return ({ login: "Registration and login", hub: "Demo and navigation", overview: "Demo and navigation", itinerary: "Trip planning", expenses: "Expenses and splitting", photos: "Photos and receipts", experiences: "Travel experiences", people: "Travellers and permissions", places: "Places and maps", checklist: "Checklists", documents: "Documents", print: "Reports and export" })[tab] || "Overall / general";
+  }
+  function currentTesterCategory() {
+    if (!$("#dashboard").classList.contains("hidden")) return testerFeedbackCategory(state.tab, state.expenseView);
+    if (!$("#accountHub").classList.contains("hidden")) return testerFeedbackCategory("hub");
+    return "Overall / general";
+  }
+  function updateDemoFeedbackBars() {
+    for (const id of ["demoHubFeedback", "demoTripFeedback"]) {
+      const bar = document.getElementById(id);
+      if (bar) bar.hidden = !state.demoMode;
+    }
+  }
+  document.addEventListener("click", event => {
+    if (!event.target.closest("[data-demo-feedback]")) return;
+    if (!state.demoMode) return;
+    openTesterFeedback("", "", currentTesterCategory());
+  });
+
   function testerFeedbackMailto(rating, area, comment) {
     const body = ["Overall experience: " + rating + "/5", "Area: " + area, "Frontend: " + frontendVersion, "", "Feedback:", comment].join("\n");
     return "mailto:mytrip@sutartech.com?subject=" + encodeURIComponent("MyTrip closed testing feedback") + "&body=" + encodeURIComponent(body);
   }
-  function openTesterFeedback(initialRating = "", initialComment = "") {
-    showModal("Quick tester feedback", `<form id="testerFeedbackForm" class="modal-form"><p class="form-help">How was your experience? Give an honest rating. No MyTrip login is needed.</p><fieldset class="tester-rating"><legend>Overall rating</legend><div class="tester-stars">${[1,2,3,4,5].map(n=>`<label><input type="radio" name="rating" value="${n}" required ${String(initialRating)===String(n)?"checked":""}><span aria-hidden="true">★</span><small>${n}</small><span class="tester-sr">Rate ${n} out of 5</span></label>`).join("")}</div><div class="tester-rating-labels"><small>Poor</small><small>Excellent</small></div></fieldset><label>Anything to improve? <small>(optional)</small><textarea name="comment" rows="3" maxlength="600" placeholder="What worked well, or what needs fixing?">${esc(initialComment)}</textarea></label><p class="form-help">Do not include passwords, OTPs or private trip data.</p><div class="form-actions"><button type="button" data-cancel>Cancel</button><button type="submit">Send via email</button></div><p class="form-help">Alternatively, <a href="https://play.google.com/store/apps/details?id=com.sutartech.mytrip" target="_blank" rel="noopener">open MyTrip on Google Play</a> and use private tester feedback if available. Public reviews are not required.</p></form>`);
+  function openTesterFeedback(initialRating = "", initialComment = "", initialCategory = currentTesterCategory()) {
+    const categories = ["Overall / general", "Demo and navigation", "Registration and login", "Trip planning", "Expenses and splitting", "Settlements", "Photos and receipts", "Travel experiences", "Travellers and permissions", "Places and maps", "Checklists", "Documents", "Reports and export", "Design and usability", "Performance and sync", "Other"];
+    showModal("Quick tester feedback", `<form id="testerFeedbackForm" class="modal-form"><p class="form-help">Choose the feature you tested and give an honest rating. No login needed.</p><label>Feature tested<select name="area" required>${categories.map(category => `<option value="${esc(category)}"${category === initialCategory ? " selected" : ""}>${esc(category)}</option>`).join("")}</select></label><fieldset class="tester-rating"><legend>Overall rating</legend><div class="tester-stars">${[1,2,3,4,5].map(n=>`<label><input type="radio" name="rating" value="${n}" required ${String(initialRating)===String(n)?"checked":""}><span aria-hidden="true">★</span><small>${n}</small><span class="tester-sr">Rate ${n} out of 5</span></label>`).join("")}</div><div class="tester-rating-labels"><small>Poor</small><small>Excellent</small></div></fieldset><label>Anything to improve? <small>(optional)</small><textarea name="comment" rows="3" maxlength="600" placeholder="What worked well, or what needs fixing?">${esc(initialComment)}</textarea></label><p class="form-help">Do not include passwords, OTPs or private trip data.</p><div class="form-actions"><button type="button" data-cancel>Cancel</button><button type="submit">Send via email</button></div><p class="form-help">Alternatively, <a href="https://play.google.com/store/apps/details?id=com.sutartech.mytrip" target="_blank" rel="noopener">open MyTrip on Google Play</a> and use private tester feedback if available. Public reviews are not required.</p></form>`);
     const form = $("#testerFeedbackForm");
     form.querySelector("[data-cancel]").addEventListener("click", closeModal);
     form.addEventListener("submit", event => {
       event.preventDefault();
-      const fd = new FormData(form), rating = String(fd.get("rating") || ""), comment = String(fd.get("comment") || "").trim();
+      const fd = new FormData(form), rating = String(fd.get("rating") || ""), area = String(fd.get("area") || ""), comment = String(fd.get("comment") || "").trim();
       if (!/^[1-5]$/.test(rating)) return toast("Choose a star rating.", true);
-      const href = testerFeedbackMailto(rating, "Overall / general", comment);
+      if (!categories.includes(area)) return toast("Choose the feature you tested.", true);
+      const href = testerFeedbackMailto(rating, area, comment);
       showModal("Send your feedback", `<div class="modal-form"><p>Your email draft should open. Tap Send in your email app to submit your feedback.</p><p class="form-help">Feedback is not sent automatically. If the email app did not open, <a href="${esc(href)}">open the email draft again</a> or contact mytrip@sutartech.com.</p><div class="form-actions"><button type="button" data-cancel>Close</button></div></div>`);
       $("#modalBody [data-cancel]").addEventListener("click", closeModal);
       location.href = href;
@@ -4180,7 +4206,7 @@
     if (!state.data) { try { hideTabbar(); } catch (error) {} return; }
     updateTripHeaderCollage();
     const renderers = { overview: renderOverview, itinerary: renderItinerary, documents: renderDocuments, experiences: renderExperiences, photos: renderPhotos, places: renderPlaces, expenses: renderExpenses, people: renderPeople, checklist: renderChecklist, print: renderPrint, help: renderHelp };
-    $("#view").innerHTML = accessNotice() + tripAnnouncementTicker() + (state.tab === "overview" ? greetingStrip() + rateReminder() + weatherSlot() : "") + renderers[state.tab]();
+    $("#view").innerHTML = accessNotice() + tripAnnouncementTicker() + (state.tab === "overview" ? greetingStrip() + rateReminder() + weatherSlot() : "") + renderers[state.tab]() + (state.demoMode ? '<div class="demo-feedback-bar demo-feedback-end"><span>Finished testing this feature?</span><button type="button" data-demo-feedback>★ Rate &amp; feedback</button></div>' : "");
     maybeWelcome(); if (state.tab === "overview") loadWeather();
     if (state.tab === "itinerary" && planMapOpen()) { try { initPlanMap(); } catch (error) {} }
     if (state.tab === "places") { try { initPlacesMap(); } catch (error) {} }
