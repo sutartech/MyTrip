@@ -17,6 +17,7 @@ let html = source
   .replace('name="apple-mobile-web-app-title" content="MyTrip"', 'name="apple-mobile-web-app-title" content="Quick Expense"')
   .replace(/href="app\\.css\\?v=[^"]+"/, `href="${main}app.css?v=${version}"`)
   .replace(/href="journey\.css\?v=[^"]+"/, `href="${main}journey.css?v=${version}"`)
+  .replace(/href="mobile-accessibility\.css\?v=1"/, `href="${main}mobile-accessibility.css?v=1"`)
   .replace("</head>", `  <link rel="stylesheet" href="standalone.css?v=${version}">\n  <meta name="referrer" content="no-referrer">\n</head>`)
   .replace(/<script defer src="config\.js\?v=[^"]+"><\/script>/, `<script defer src="${main}config.js?v=${version}"></script>`)
   .replace(`<script defer src="app.js?v=${version}"></script>`, `<script defer src="standalone.js?v=${version}" data-main-base="${main}" data-version="${version}"></script>`)

@@ -65,3 +65,18 @@ test("Digital Asset Links authorize exactly the supplied MyTrip Play signing cer
   assert.ok(fingerprints.every(f => /^(?:[0-9A-F]{2}:){31}[0-9A-F]{2}$/.test(f)));
   assert.equal(new Set(fingerprints).size, fingerprints.length);
 });
+
+test("mobile readability stylesheet is loaded last and available offline", () => {
+  for (const file of ["index.html", "quick-expense/index.html"]) {
+    const html = read(file);
+    const mobile = html.indexOf('href="mobile-accessibility.css?v=1"');
+    assert.ok(mobile > html.indexOf('href="journey.css?v='));
+    assert.ok(mobile < html.indexOf("</head>"));
+  }
+  for (const file of ["sw.js","quick-expense/sw.js","tools/separate-quick-app/sw.js","tools/build-separate-quick-app.js"]) assert.ok(read(file).includes("mobile-accessibility.css?v=1"));
+  const css = read("mobile-accessibility.css");
+  assert.match(css,/prefers-reduced-motion:reduce/);
+  assert.match(css,/animation:none!important/);
+  assert.match(css,/min-height:44px!important/);
+  assert.match(css,/font-size:16px!important/);
+});
