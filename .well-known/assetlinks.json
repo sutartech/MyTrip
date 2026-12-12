@@ -1,0 +1,14 @@
+[
+  {
+    "relation": [
+      "delegate_permission/common.handle_all_urls"
+    ],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.sutartech.mytrip",
+      "sha256_cert_fingerprints": [
+        "7B:DA:00:AA:7C:48:B0:72:A5:73:84:85:07:B1:42:F8:6F:3C:88:C7:6A:DF:C9:F6:27:C1:37:8B:3E:B6:78:74"
+      ]
+    }
+  }
+]
