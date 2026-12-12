@@ -93,3 +93,12 @@ test("missing uncached static asset preserves HTTP status",async()=>{
   w.state({body:"not found",status:404});
   assert.equal((await w.navigate("missing.css","cors")).status,404);
 });
+
+test("public deletion page never replaces the offline dashboard",async()=>{
+  const w=setup("sw.js","https://mytrip.sutartech.com/");
+  w.state({body:"dashboard"});await w.navigate("");
+  w.state({body:"deletion instructions"});await w.navigate("account-deletion.html");
+  w.state({online:false});
+  assert.equal((await w.navigate("")).body,"dashboard");
+  assert.equal((await w.navigate("account-deletion.html")).body,"deletion instructions");
+});

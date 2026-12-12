@@ -6,11 +6,11 @@ Status: internal testing operational; public release NOT approved by this checkl
 - Package com.sutartech.mytrip; TWA domain and three supplied signing fingerprints configured.
 - Owner-bound, session-scoped trip snapshots; legacy persistent trip caches removed. Sign-out clears trip snapshots, in-memory profile photos and thumbnail cache.
 - Repair preserves offline queue; verify queue integrity with test entries.
-- Privacy page linked on login and mobile More menu.
+- Privacy and account deletion request pages linked on login and mobile More menu; email request intake is not automatic deletion.
 
 ## Release blockers — resolve before inviting external testers with personal data
-- Public privacy policy contains a placeholder support email. Confirm a monitored business mailbox. Review the actual backend and data lifecycle before publishing policy changes. Existing password hashing, private Drive sharing, retention and deletion claims have not been verified.
-- Account deletion: the frontend has an admin duplicate-traveller deletion operation; it is not evidence of a complete user-request deletion process. Provide an in-app and external request path, verified identity, deletion of associated data and justified retention disclosure. Do not claim compliance before end-to-end testing. Never request passwords or OTPs by email.
+- Support addresses configured and reported working by owner; policy and public deletion request page now use privacy@sutartech.com and mytrip@sutartech.com. Review actual backend data lifecycle, storage, retention periods and security before production.
+- Account deletion: the frontend has an admin duplicate-traveller deletion operation; it is not evidence of a complete user-request deletion process. In-app and external email request paths now exist; establish identity verification, actual deletion of associated data and justified retention disclosure. Do not claim compliance before end-to-end testing. Never request passwords or OTPs by email.
 - Backend Apps Script source is not present in this repository. Review authentication, authorization per trip and record, shared access, Drive permissions, token expiration/revocation, rate limits, audit logs, backup and deletion. Run negative tests using two independent test accounts, never real customer data.
 - Data Safety: inventory email, phone, identifiers, photos/receipts, notes, expenses, device/browser/timezone/language/screen/session audit metadata, optional feedback, map/weather providers and offline storage. Determine actual collection/sharing/purpose/retention/encryption with backend evidence; no speculative form answers.
 - Remaining real-device checks: bottom navigation, weak connection, desktop/mobile sync. Session-scoped offline snapshots may be lost if Android destroys the browser session; do not promise fully offline sign-in.

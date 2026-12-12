@@ -148,3 +148,14 @@ test("privacy policy is discoverable on the sign-in and mobile menu",()=>{
   assert.match(read("index.html"),/href="\.\/privacy.html"/);
   assert.match(source,/href="\.\/privacy.html"[^>]*><span>Privacy policy/);
 });
+
+test("public deletion request page and privacy contacts are reachable from app",()=>{
+  const policy=read("privacy.html"), deletion=read("account-deletion.html");
+  assert.doesNotMatch(policy,/your-email@gmail\.com/);
+  for(const email of ["privacy@sutartech.com","mytrip@sutartech.com","support@sutartech.com"]) assert.ok(policy.includes(email));
+  assert.match(deletion,/mailto:privacy@sutartech\.com\?subject=/);
+  assert.match(deletion,/does not itself delete an account/);
+  assert.match(read("index.html"),/href="\.\/account-deletion.html"/);
+  assert.match(source,/href="\.\/account-deletion.html"/);
+  assert.match(read("sw.js"),/"account-deletion.html": "\.\/account-deletion.html"/);
+});
