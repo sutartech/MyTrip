@@ -39,3 +39,15 @@ html body .tester-start small{font-size:12px!important;line-height:1.35!importan
   html body .access-shell .access-card h2{font-size:28px!important;line-height:1.15!important;margin-top:6px!important;margin-bottom:6px!important}
   html body .access-shell .access-card>p:first-of-type{font-size:14px!important;line-height:1.4!important}
 }
+
+/* Neutral accessible five-star feedback */
+html body #testerFeedbackForm .tester-rating{min-width:0;margin:0;padding:10px;border:1px solid #c8d9d6;border-radius:12px}
+html body #testerFeedbackForm .tester-rating legend{font-weight:700;padding:0 6px}
+html body #testerFeedbackForm .tester-stars{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px}
+html body #testerFeedbackForm .tester-stars>label{position:relative;display:flex!important;align-items:center;justify-content:center;flex-direction:column;min-height:54px;gap:1px;border:1px solid #ccd7d5;border-radius:8px;padding:4px;cursor:pointer;color:#60716f;background:#fff}
+html body #testerFeedbackForm .tester-stars>label>input{position:absolute;inset:0;opacity:0;width:100%;height:100%;margin:0;cursor:pointer}
+html body #testerFeedbackForm .tester-stars>label>span[aria-hidden]{font-size:26px;line-height:1.1}
+html body #testerFeedbackForm .tester-stars>label:has(input:checked){border-color:#08685e;background:#e5f5f0;color:#986500;outline:2px solid #08685e;outline-offset:-2px}
+html body #testerFeedbackForm .tester-stars>label:focus-within{outline:2px solid #1768d5;outline-offset:2px}
+html body #testerFeedbackForm .tester-rating-labels{display:flex;justify-content:space-between;margin-top:6px}
+html body #testerFeedbackForm .tester-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}

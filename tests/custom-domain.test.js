@@ -69,11 +69,11 @@ test("Digital Asset Links authorize exactly the supplied MyTrip Play signing cer
 test("mobile readability stylesheet is loaded last and available offline", () => {
   for (const file of ["index.html", "quick-expense/index.html"]) {
     const html = read(file);
-    const mobile = html.indexOf('href="mobile-accessibility.css?v=2"');
+    const mobile = html.indexOf('href="mobile-accessibility.css?v=3"');
     assert.ok(mobile > html.indexOf('href="journey.css?v='));
     assert.ok(mobile < html.indexOf("</head>"));
   }
-  for (const file of ["sw.js","quick-expense/sw.js","tools/separate-quick-app/sw.js","tools/build-separate-quick-app.js"]) assert.ok(read(file).includes("mobile-accessibility.css?v=2"));
+  for (const file of ["sw.js","quick-expense/sw.js","tools/separate-quick-app/sw.js","tools/build-separate-quick-app.js"]) assert.ok(read(file).includes("mobile-accessibility.css?v=3"));
   const css = read("mobile-accessibility.css");
   assert.match(css,/prefers-reduced-motion:reduce/);
   assert.match(css,/animation:none!important/);
@@ -203,12 +203,25 @@ test("tester shortcuts appear before sign-in; existing buttons occur only once",
   assert.match(read("mobile-accessibility.css"),/\.access-shell>\.access-art\{display:none!important\}/);
 });
 test("tester feedback email encodes content and does not claim submission",()=>{
-  const c=vm.createContext({encodeURIComponent,frontendVersion:"4.100.9"});
+  const c=vm.createContext({encodeURIComponent,frontendVersion:"4.100.10"});
   vm.runInContext(extract("testerFeedbackMailto","  function openTesterFeedback("),c);
   const u=new URL(c.testerFeedbackMailto("4","Sync & offline","A & B?"));
   assert.equal(u.pathname,"mytrip@sutartech.com");
   assert.match(u.searchParams.get("body"),/4\/5/);
   assert.match(u.searchParams.get("body"),/A & B\?/);
-  assert.match(source,/Your feedback has not been sent yet/);
+  assert.match(source,/Feedback is not sent automatically/);
   assert.match(source,/if \(state.demoMode\) return openTesterFeedback/);
+});
+
+test("quick tester feedback has five neutral rating options and a private Play route",()=>{
+  const start=source.indexOf("  function openTesterFeedback(");
+  const end=source.indexOf("  function openTesterInvitation(",start);
+  const body=source.slice(start,end);
+  assert.match(body,/\[1,2,3,4,5\]/);
+  assert.match(body,/initialRating = ""/);
+  assert.match(body,/name="rating"/);
+  assert.match(body,/Send via email/);
+  assert.match(body,/location.href = href/);
+  assert.match(body,/play.google.com\/store\/apps\/details\?id=com.sutartech.mytrip/);
+  assert.match(body,/Public reviews are not required/);
 });

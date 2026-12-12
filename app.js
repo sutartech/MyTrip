@@ -8,7 +8,7 @@
   const legacySavedLoginStorageKey = "mytrip_saved_account_login_v1";
   const obsoleteTabPasswordStorageKey = "mytrip_tab_password_v1";
   const quickExpenseShortcutStorageKey = quickExpenseStandalone ? "mytrip_separate_quick_expense_v1" : "mytrip_quick_expense_shortcut_v1";
-  const frontendVersion = "4.100.9";
+  const frontendVersion = "4.100.10";
   const requiredBackendVersion = "4.32.2";
   const minimumCompatibleBackendVersion = "4.32.1";
   let deferredQuickExpenseInstallPrompt = null;
@@ -1830,16 +1830,17 @@
     return "mailto:mytrip@sutartech.com?subject=" + encodeURIComponent("MyTrip closed testing feedback") + "&body=" + encodeURIComponent(body);
   }
   function openTesterFeedback(initialRating = "", initialComment = "") {
-    showModal("Share tester feedback", `<form id="testerFeedbackForm" class="modal-form"><p class="form-help">No MyTrip login needed. Tell us what worked and what could be improved. Your email app will open a draft; review it and tap Send. Please do not include passwords, OTPs, private trip records or personal documents.</p><label>Overall experience<select name="rating" required><option value="">Choose a rating</option>${[[5,"Excellent"],[4,"Good"],[3,"Okay"],[2,"Needs improvement"],[1,"Poor"]].map(([n,label])=>`<option value="${n}" ${String(initialRating) === String(n) ? "selected" : ""}>${n} / 5 — ${label}</option>`).join("")}</select></label><label>What did you test?<select name="area"><option>Overall / general</option><option>Registration and login</option><option>Trip planning</option><option>Expenses and settlements</option><option>Photos and receipts</option><option>Navigation and performance</option><option>Sync and offline access</option><option>Other</option></select></label><label>Feedback or issue<textarea name="comment" rows="3" maxlength="600" placeholder="What happened? What should improve?">${esc(initialComment)}</textarea></label><div class="form-actions"><button type="button" data-cancel>Cancel</button><button type="submit">Prepare feedback email</button></div></form>`);
+    showModal("Quick tester feedback", `<form id="testerFeedbackForm" class="modal-form"><p class="form-help">How was your experience? Give an honest rating. No MyTrip login is needed.</p><fieldset class="tester-rating"><legend>Overall rating</legend><div class="tester-stars">${[1,2,3,4,5].map(n=>`<label><input type="radio" name="rating" value="${n}" required ${String(initialRating)===String(n)?"checked":""}><span aria-hidden="true">★</span><small>${n}</small><span class="tester-sr">Rate ${n} out of 5</span></label>`).join("")}</div><div class="tester-rating-labels"><small>Poor</small><small>Excellent</small></div></fieldset><label>Anything to improve? <small>(optional)</small><textarea name="comment" rows="3" maxlength="600" placeholder="What worked well, or what needs fixing?">${esc(initialComment)}</textarea></label><p class="form-help">Do not include passwords, OTPs or private trip data.</p><div class="form-actions"><button type="button" data-cancel>Cancel</button><button type="submit">Send via email</button></div><p class="form-help">Alternatively, <a href="https://play.google.com/store/apps/details?id=com.sutartech.mytrip" target="_blank" rel="noopener">open MyTrip on Google Play</a> and use private tester feedback if available. Public reviews are not required.</p></form>`);
     const form = $("#testerFeedbackForm");
     form.querySelector("[data-cancel]").addEventListener("click", closeModal);
     form.addEventListener("submit", event => {
       event.preventDefault();
-      const fd = new FormData(form), rating = String(fd.get("rating") || ""), area = String(fd.get("area") || ""), comment = String(fd.get("comment") || "").trim();
-      if (!/^[1-5]$/.test(rating)) return toast("Choose an overall rating.", true);
-      const href = testerFeedbackMailto(rating, area, comment);
-      showModal("Feedback ready", `<div class="modal-form"><p>Your feedback has not been sent yet. Open your email draft and tap Send.</p><p><a class="primary" href="${esc(href)}">Open email draft</a></p><p class="form-help">Or email mytrip@sutartech.com. No login is required.</p><div class="form-actions"><button type="button" data-cancel>Close</button></div></div>`);
+      const fd = new FormData(form), rating = String(fd.get("rating") || ""), comment = String(fd.get("comment") || "").trim();
+      if (!/^[1-5]$/.test(rating)) return toast("Choose a star rating.", true);
+      const href = testerFeedbackMailto(rating, "Overall / general", comment);
+      showModal("Send your feedback", `<div class="modal-form"><p>Your email draft should open. Tap Send in your email app to submit your feedback.</p><p class="form-help">Feedback is not sent automatically. If the email app did not open, <a href="${esc(href)}">open the email draft again</a> or contact mytrip@sutartech.com.</p><div class="form-actions"><button type="button" data-cancel>Close</button></div></div>`);
       $("#modalBody [data-cancel]").addEventListener("click", closeModal);
+      location.href = href;
     });
   }
 
