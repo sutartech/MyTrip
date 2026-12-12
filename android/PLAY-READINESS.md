@@ -22,3 +22,9 @@ Official references:
 - https://support.google.com/googleplay/android-developer/answer/13327111
 - https://support.google.com/googleplay/android-developer/answer/14151465
 - https://support.google.com/googleplay/android-developer/answer/9859455
+
+## User-generated content readiness
+- Community guidelines and contextual email-draft reporting added to photo, experience, traveller and general help screens.
+- Existing administrator removal controls remain available. No server-side reporting queue, individual blocking, or mandatory terms acceptance has been implemented.
+- Before public release: implement and test in-app report submission and moderation, appropriate user/content blocking, mandatory acceptance before creating or uploading user content, and a documented response procedure. Do not declare unimplemented safety capabilities in Play Console.
+- Official policy: https://support.google.com/googleplay/android-developer/answer/9876937

@@ -1,15 +1,15 @@
 "use strict";
 
-const STATIC_CACHE = "mytrip-static-v4.100.6-offline-route-isolation-mobile1-cache2";
+const STATIC_CACHE = "mytrip-static-v4.100.7-offline-route-isolation-mobile1-cache2";
 const VERSIONED_ASSETS = [
   "./index.html",
-  "./app.css?v=4.100.6&fix=journey-archive-columns",
-  "./app.js?v=4.100.6",
-  "./journey.css?v=4.100.6",
+  "./app.css?v=4.100.7&fix=journey-archive-columns",
+  "./app.js?v=4.100.7",
+  "./journey.css?v=4.100.7",
   "./mobile-accessibility.css?v=1",
   "./favicon.svg", "./manifest.webmanifest", "./apple-touch-icon.png",
   "./icon-192.png", "./icon-512.png", "./icon-maskable-512.png", "./quick-expense-icon.svg", "./quick-expense-icon-192.png", "./quick-expense-icon-512.png", "./quick-expense-install.html", "./quick-expense.webmanifest",
-  "./repair.html", "./privacy.html", "./account-deletion.html", "./quick-expense/index.html", "./quick-expense/install.html", "./quick-expense/manifest.webmanifest"
+  "./repair.html", "./privacy.html", "./account-deletion.html", "./community-guidelines.html", "./quick-expense/index.html", "./quick-expense/install.html", "./quick-expense/manifest.webmanifest"
 ];
 
 self.addEventListener("install", (event) => {
@@ -27,7 +27,7 @@ function navigationKey(url) {
   const path = url.pathname.slice(scope.pathname.length);
   const routes = {
     "": "./index.html", "index.html": "./index.html",
-    "privacy.html": "./privacy.html", "account-deletion.html": "./account-deletion.html", "repair.html": "./repair.html",
+    "privacy.html": "./privacy.html", "account-deletion.html": "./account-deletion.html", "community-guidelines.html": "./community-guidelines.html", "repair.html": "./repair.html",
     "quick-expense-install.html": "./quick-expense-install.html",
     "quick-expense/": "./quick-expense/index.html",
     "quick-expense/index.html": "./quick-expense/index.html",

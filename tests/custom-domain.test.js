@@ -159,3 +159,18 @@ test("public deletion request page and privacy contacts are reachable from app",
   assert.match(source,/href="\.\/account-deletion.html"/);
   assert.match(read("sw.js"),/"account-deletion.html": "\.\/account-deletion.html"/);
 });
+
+test("safety reporting prepares an encoded email without credentials",()=>{
+  const context=vm.createContext({encodeURIComponent});
+  vm.runInContext(extract("safetyReportMailto","  function openSafetyReport("),context);
+  const url=new URL(context.safetyReportMailto("Photo","P&1","T1","Spam or fraud","A & B?"));
+  assert.equal(url.protocol,"mailto:");
+  assert.equal(url.pathname,"mytrip@sutartech.com");
+  assert.equal(url.searchParams.get("subject"),"MyTrip safety report");
+  assert.match(url.searchParams.get("body"),/Record ID: P&1/);
+  assert.match(url.searchParams.get("body"),/A & B\?/);
+  for(const kind of ["Photo","Experience","Traveller","Other"]) assert.ok(source.includes('data-safety-kind="'+kind+'"'));
+  assert.match(source,/No report is submitted automatically/);
+  assert.match(read("index.html"),/community-guidelines\.html/);
+  assert.match(read("community-guidelines.html"),/Personal blocking and centralised report tracking are not yet available/);
+});

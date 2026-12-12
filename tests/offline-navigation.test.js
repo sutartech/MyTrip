@@ -102,3 +102,12 @@ test("public deletion page never replaces the offline dashboard",async()=>{
   assert.equal((await w.navigate("")).body,"dashboard");
   assert.equal((await w.navigate("account-deletion.html")).body,"deletion instructions");
 });
+
+test("community guidelines have an isolated offline route",async()=>{
+  const w=setup("sw.js","https://mytrip.sutartech.com/");
+  w.state({body:"dashboard"});await w.navigate("");
+  w.state({body:"guidelines"});await w.navigate("community-guidelines.html");
+  w.state({online:false});
+  assert.equal((await w.navigate("")).body,"dashboard");
+  assert.equal((await w.navigate("community-guidelines.html")).body,"guidelines");
+});
