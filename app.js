@@ -1843,11 +1843,6 @@
       if (bar) bar.hidden = !state.demoMode;
     }
   }
-  document.addEventListener("click", event => {
-    if (!event.target.closest("[data-demo-feedback]")) return;
-    if (!state.demoMode) return;
-    openTesterFeedback("", "", currentTesterCategory());
-  });
 
   function testerFeedbackMailto(rating, area, comment) {
     const body = ["Overall experience: " + rating + "/5", "Area: " + area, "Frontend: " + frontendVersion, "", "Feedback:", comment].join("\n");
@@ -6933,6 +6928,12 @@
   $("#rememberLogin").addEventListener("change", (event) => { if (!event.currentTarget.checked) clearSavedAccountLogin(); });
   $("#joinTesterButton")?.addEventListener("click", openTesterInvitation);
   $("#testerFeedbackButton")?.addEventListener("click", () => openTesterFeedback());
+  document.addEventListener("click", event => {
+    if (!event.target.closest("[data-demo-feedback]")) return;
+    if (!state.demoMode) return;
+    openTesterFeedback("", "", currentTesterCategory());
+  });
+
   $("#previewDemoButton").addEventListener("click", () => { state.accountUsername = "administrator"; state.pin = "654321"; state.demoMode = true; state.authenticated = true; state.accessRole = "administrator"; renderAllTrips(demoTrips, state.pin, true); });
   $("#showCreateButton").addEventListener("click", async () => {
     if (!apiUrlReady()) return showBackendSetup(() => $("#showCreateButton").click());
