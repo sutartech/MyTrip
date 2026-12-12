@@ -1848,32 +1848,30 @@
     const body = ["Overall experience: " + rating + "/5", "Area: " + area, "Frontend: " + frontendVersion, "", "Feedback:", comment].join("\n");
     return "mailto:mytrip@sutartech.com?subject=" + encodeURIComponent("MyTrip closed testing feedback") + "&body=" + encodeURIComponent(body);
   }
-  function validTesterFeedbackLink(value) {
-    try {
-      const u = new URL(String(value || "").trim());
-      return u.protocol === "https:" && u.hostname === "script.google.com" &&
-        /^\/macros\/s\/[A-Za-z0-9_-]+\/exec$/.test(u.pathname) &&
-        /^[a-f0-9]{64}$/.test(u.searchParams.get("t") || "") &&
-        [...u.searchParams.keys()].length === 1 && !u.hash && !u.username && !u.password ? u.href : "";
-    } catch (_) { return ""; }
-  }
   function openTesterFeedback(initialRating = "", initialComment = "", initialCategory = currentTesterCategory()) {
-    const key = "mytrip.testing.feedback.link.v1";
-    let saved = "";
-    try { saved = validTesterFeedbackLink(localStorage.getItem(key)); } catch (_) {}
-    showModal("Testing feedback", `<div class="modal-form"><p>Submit your daily testing check-in or detailed review to the testing coordinator. No MyTrip account or Play Store review is needed.</p>${saved ? '<div class="form-actions"><a class="primary" style="display:block;text-align:center;padding:12px;border-radius:12px;text-decoration:none" id="openTesterRegister" href="' + esc(saved) + '" target="_blank" rel="noopener noreferrer">Submit testing feedback</a></div><button type="button" id="changeTesterLink">Change / remove personal link</button>' : '<form id="testerRegisterLinkForm"><label>Personal testing link (first time only)<input name="link" type="url" autocomplete="off" placeholder="Paste the link sent by your coordinator" required></label><p class="form-help">Paste your personal App Testing Manager link once. It will be remembered on this device if storage is available. Keep the link private.</p><div class="form-actions"><button class="primary" type="submit">Open testing form</button></div></form>'}<p class="form-help">Only the testing form can confirm receipt. This check-in is separate from Google Play opt-in.</p><details><summary>Other feedback options</summary><p><button type="button" id="testerEmailAlternative">Send feedback by email</button></p><p><a href="https://play.google.com/store/apps/details?id=com.sutartech.mytrip" target="_blank" rel="noopener noreferrer">Open Google Play listing</a></p></details><button type="button" id="testerFeedbackClose">Continue testing</button></div>`);
-    $("#testerEmailAlternative").addEventListener("click", () => openTesterEmailFeedback(initialRating, initialComment, initialCategory));
-    $("#testerFeedbackClose").addEventListener("click", closeModal);
-    $("#changeTesterLink")?.addEventListener("click", () => {
-      try { localStorage.removeItem(key); } catch (_) {}
-      openTesterFeedback(initialRating, initialComment, initialCategory);
-    });
-    $("#testerRegisterLinkForm")?.addEventListener("submit", event => {
-      event.preventDefault();
-      const link = validTesterFeedbackLink(new FormData(event.currentTarget).get("link"));
-      if (!link) return toast("Paste the complete personal testing link from your coordinator.", true);
-      try { localStorage.setItem(key, link); } catch (_) {}
-      window.location.assign(link);
+    const categories = ["Overall / general", "Demo and navigation", "Registration and login", "Trip planning", "Expenses and splitting", "Settlements", "Photos and receipts", "Travel experiences", "Travellers and permissions", "Places and maps", "Checklists", "Documents", "Reports and export", "Design and usability", "Performance and sync", "Other"];
+    let endpoint = String(window.MYTRIP_CONFIG?.TESTING_FEEDBACK_URL || "").trim();
+    // A previously saved tester link can supply the deployment URL, not the private token.
+    if (!endpoint) try { const u = new URL(localStorage.getItem("mytrip.testing.feedback.link.v1") || ""); endpoint = u.origin + u.pathname; } catch (_) {}
+    if (!/^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/.test(endpoint)) endpoint = "";
+    const requestId = crypto.randomUUID ? crypto.randomUUID() : Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2,"0")).join("");
+    showModal("Quick feedback", `<form id="testerFeedbackDirect" class="modal-form"><p class="form-help">Enter your testing email and share your actual experience. No personal link, password or Play Store review needed.</p><label>Email used for testing<input name="email" type="email" autocomplete="email" required maxlength="150" placeholder="you@example.com"></label><label>Feature tested<select name="area" required>${categories.map(c=>`<option value="${esc(c)}"${c===initialCategory?" selected":""}>${esc(c)}</option>`).join("")}</select></label><fieldset class="tester-rating"><legend>Overall rating</legend><div class="tester-stars">${[1,2,3,4,5].map(n=>`<label><input type="radio" name="rating" value="${n}" required ${String(initialRating)===String(n)?"checked":""}><span aria-hidden="true">★</span><small>${n}</small><span class="tester-sr">Rate ${n} out of 5</span></label>`).join("")}</div><div class="tester-rating-labels"><small>Poor</small><small>Excellent</small></div></fieldset><label>Feedback (optional)<textarea name="comment" maxlength="600" rows="3" placeholder="What worked well or needs improvement?">${esc(initialComment)}</textarea></label><p class="form-help">Your email and feedback will be stored privately for the testing coordinator. Do not enter passwords or private trip details. This is not Google Play opt-in verification.</p><p id="testerDirectStatus" role="status" aria-live="polite" class="form-help">${endpoint?"":"Direct submission is not connected yet. Contact your testing coordinator."}</p><div class="form-actions"><button type="button" data-cancel>Cancel</button><button type="submit"${endpoint?"":" disabled"}>Submit feedback</button></div><details><summary>Alternative</summary><button type="button" id="testerEmailAlternative">Send feedback by email</button></details></form>`);
+    const form = $("#testerFeedbackDirect"), status = $("#testerDirectStatus"), submit = form.querySelector('[type="submit"]');
+    form.querySelector("[data-cancel]").addEventListener("click", closeModal);
+    $("#testerEmailAlternative").addEventListener("click", () => {const d=new FormData(form);openTesterEmailFeedback(d.get("rating")||"",d.get("comment")||"",d.get("area")||initialCategory)});
+    form.addEventListener("submit", async event => {
+      event.preventDefault();if(!endpoint)return;
+      const d = new FormData(form),rating=Number(d.get("rating")),email=String(d.get("email")||"").trim(),area=String(d.get("area")||""),comment=String(d.get("comment")||"").trim();
+      if(!email||!Number.isInteger(rating)||rating<1||rating>5||!categories.includes(area))return;
+      submit.disabled=true;submit.textContent="Submitting…";status.textContent="";
+      try {
+        const response = await fetch(endpoint,{method:"POST",headers:{"Content-Type":"text/plain;charset=UTF-8"},body:JSON.stringify({action:"mytripPublicFeedback",requestId,email,rating,area,comment,version:frontendVersion}),credentials:"omit",redirect:"follow"});
+        if(!response.ok)throw Error("Server unavailable.");
+        const result=await response.json();
+        if(result.ok!==true)throw Error(result.error||"Feedback not saved.");
+        showModal("Thank you",'<div class="modal-form"><p>Your feedback has been received successfully.</p><div class="form-actions"><button type="button" id="testerDirectDone">Continue testing</button></div></div>');
+        $("#testerDirectDone").addEventListener("click",closeModal);
+      }catch(error){status.textContent="Feedback was not confirmed. Please try again. "+String(error.message||"");submit.disabled=false;submit.textContent="Submit feedback";}
     });
   }
   function openTesterEmailFeedback(initialRating = "", initialComment = "", initialCategory = currentTesterCategory()) {
