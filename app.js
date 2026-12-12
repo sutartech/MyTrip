@@ -1848,11 +1848,33 @@
     const body = ["Overall experience: " + rating + "/5", "Area: " + area, "Frontend: " + frontendVersion, "", "Feedback:", comment].join("\n");
     return "mailto:mytrip@sutartech.com?subject=" + encodeURIComponent("MyTrip closed testing feedback") + "&body=" + encodeURIComponent(body);
   }
+  function validTesterFeedbackLink(value) {
+    try {
+      const u = new URL(String(value || "").trim());
+      return u.protocol === "https:" && u.hostname === "script.google.com" &&
+        /^\/macros\/s\/[A-Za-z0-9_-]+\/exec$/.test(u.pathname) &&
+        /^[a-f0-9]{64}$/.test(u.searchParams.get("t") || "") &&
+        [...u.searchParams.keys()].length === 1 && !u.hash && !u.username && !u.password ? u.href : "";
+    } catch (_) { return ""; }
+  }
   function openTesterFeedback(initialRating = "", initialComment = "", initialCategory = currentTesterCategory()) {
-    const categories = ["Overall / general", "Demo and navigation", "Registration and login", "Trip planning", "Expenses and splitting", "Settlements", "Photos and receipts", "Travel experiences", "Travellers and permissions", "Places and maps", "Checklists", "Documents", "Reports and export", "Design and usability", "Performance and sync", "Other"];
-    showModal("Quick tester feedback", `<div class="modal-form"><p><b>Recommended for Google Play closed testers</b></p><p>Open MyTrip on Google Play using the same Google account you joined the test with. Under Private feedback to developer, tap Write feedback, enter your honest rating and comments, then tap Post. Return to MyTrip to continue testing.</p><div class="form-actions"><a class="primary" style="display:block;text-align:center;padding:12px;border-radius:12px;text-decoration:none" href="https://play.google.com/store/apps/details?id=com.sutartech.mytrip" target="_blank" rel="noopener">Open Google Play feedback</a></div><p class="form-help">No MyTrip login is needed. Your 14-day opt-in is separate from feedback. If private feedback is unavailable, use the email option below.</p><button type="button" id="testerEmailAlternative">Send feedback by email instead</button><button type="button" id="testerFeedbackClose">Continue testing</button></div>`);
+    const key = "mytrip.testing.feedback.link.v1";
+    let saved = "";
+    try { saved = validTesterFeedbackLink(localStorage.getItem(key)); } catch (_) {}
+    showModal("Testing feedback", `<div class="modal-form"><p>Submit your daily testing check-in or detailed review to the testing coordinator. No MyTrip account or Play Store review is needed.</p>${saved ? '<div class="form-actions"><a class="primary" style="display:block;text-align:center;padding:12px;border-radius:12px;text-decoration:none" id="openTesterRegister" href="' + esc(saved) + '" target="_blank" rel="noopener noreferrer">Submit testing feedback</a></div><button type="button" id="changeTesterLink">Change / remove personal link</button>' : '<form id="testerRegisterLinkForm"><label>Personal testing link (first time only)<input name="link" type="url" autocomplete="off" placeholder="Paste the link sent by your coordinator" required></label><p class="form-help">Paste your personal App Testing Manager link once. It will be remembered on this device if storage is available. Keep the link private.</p><div class="form-actions"><button class="primary" type="submit">Open testing form</button></div></form>'}<p class="form-help">Only the testing form can confirm receipt. This check-in is separate from Google Play opt-in.</p><details><summary>Other feedback options</summary><p><button type="button" id="testerEmailAlternative">Send feedback by email</button></p><p><a href="https://play.google.com/store/apps/details?id=com.sutartech.mytrip" target="_blank" rel="noopener noreferrer">Open Google Play listing</a></p></details><button type="button" id="testerFeedbackClose">Continue testing</button></div>`);
     $("#testerEmailAlternative").addEventListener("click", () => openTesterEmailFeedback(initialRating, initialComment, initialCategory));
     $("#testerFeedbackClose").addEventListener("click", closeModal);
+    $("#changeTesterLink")?.addEventListener("click", () => {
+      try { localStorage.removeItem(key); } catch (_) {}
+      openTesterFeedback(initialRating, initialComment, initialCategory);
+    });
+    $("#testerRegisterLinkForm")?.addEventListener("submit", event => {
+      event.preventDefault();
+      const link = validTesterFeedbackLink(new FormData(event.currentTarget).get("link"));
+      if (!link) return toast("Paste the complete personal testing link from your coordinator.", true);
+      try { localStorage.setItem(key, link); } catch (_) {}
+      window.location.assign(link);
+    });
   }
   function openTesterEmailFeedback(initialRating = "", initialComment = "", initialCategory = currentTesterCategory()) {
     const categories = ["Overall / general", "Demo and navigation", "Registration and login", "Trip planning", "Expenses and splitting", "Settlements", "Photos and receipts", "Travel experiences", "Travellers and permissions", "Places and maps", "Checklists", "Documents", "Reports and export", "Design and usability", "Performance and sync", "Other"];
