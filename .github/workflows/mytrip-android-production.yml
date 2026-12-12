@@ -1,0 +1,67 @@
+name: MyTrip Android production candidate
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'android/twa-manifest.json'
+      - '.github/workflows/mytrip-android-production.yml'
+permissions:
+  contents: read
+jobs:
+  candidate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - run: npm install -g @bubblewrap/cli@1.28.1
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools platforms;android-36 build-tools;36.0.0
+      - name: Configure Bubblewrap
+        run: |
+          mkdir -p "$HOME/.bubblewrap" "$RUNNER_TEMP/mytrip-production" "$RUNNER_TEMP/mytrip-output"
+          node -e 'require("node:fs").writeFileSync(process.env.HOME+"/.bubblewrap/config.json",JSON.stringify({jdkPath:process.env.JAVA_HOME,androidSdkPath:process.env.ANDROID_HOME}));'
+          cp android/twa-manifest.json "$RUNNER_TEMP/mytrip-production/"
+      - name: Generate production Android Studio project
+        working-directory: ${{ runner.temp }}/mytrip-production
+        run: |
+          bubblewrap update --skipVersionUpgrade
+          chmod +x gradlew
+          test -f app/build.gradle
+          test -f app/src/main/AndroidManifest.xml
+      - name: Package source project
+        working-directory: ${{ runner.temp }}/mytrip-production
+        run: |
+          tar --exclude='./.gradle' --exclude='./local.properties' --exclude='./app/build' --exclude='./build' --exclude='*.jks' --exclude='*.keystore' -czf "$RUNNER_TEMP/mytrip-output/MyTrip-Android-Studio-Source.tar.gz" .
+      - name: Compile unsigned production APK and AAB
+        working-directory: ${{ runner.temp }}/mytrip-production
+        run: ./gradlew --no-daemon assembleRelease bundleRelease
+      - name: Validate release outputs
+        run: |
+          apk="$RUNNER_TEMP/mytrip-production/app/build/outputs/apk/release/app-release-unsigned.apk"
+          aab="$RUNNER_TEMP/mytrip-production/app/build/outputs/bundle/release/app-release.aab"
+          test -s "$apk"
+          test -s "$aab"
+          "$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging "$apk" > "$RUNNER_TEMP/mytrip-output/package-info.txt"
+          grep -F "package: name='com.sutartech.mytrip'" "$RUNNER_TEMP/mytrip-output/package-info.txt"
+          grep -F "targetSdkVersion:'36'" "$RUNNER_TEMP/mytrip-output/package-info.txt"
+          unzip -t "$aab"
+          cp "$apk" "$RUNNER_TEMP/mytrip-output/MyTrip-Production-UNSIGNED.apk"
+          cp "$aab" "$RUNNER_TEMP/mytrip-output/MyTrip-Production-UNSIGNED.aab"
+          cp android/PRODUCTION-RELEASE.md "$RUNNER_TEMP/mytrip-output/"
+          cd "$RUNNER_TEMP/mytrip-output"
+          sha256sum *.apk *.aab *.tar.gz > SHA256SUMS.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: MyTrip-Production-Candidate-UNSIGNED
+          path: ${{ runner.temp }}/mytrip-output/
+          if-no-files-found: error
+          retention-days: 30

@@ -23,7 +23,14 @@
   "appVersionCode": 1,
   "appVersionName": "1.0.0",
   "appVersion": "1.0.0",
-  "shortcuts": [],
+  "shortcuts": [
+    {
+      "name": "Quick Expense",
+      "shortName": "Add expense",
+      "url": "https://mytrip.sutartech.com/quick-expense/index.html?quick-expense-home=1",
+      "chosenIconUrl": "https://mytrip.sutartech.com/quick-expense-icon-192.png"
+    }
+  ],
   "generatorApp": "bubblewrap-cli",
   "webManifestUrl": "https://mytrip.sutartech.com/manifest.webmanifest",
   "fallbackType": "customtabs",
