@@ -1,8 +1,9 @@
 "use strict";
 
-const STATIC_CACHE = "mytrip-static-v4.100.11-offline-route-isolation-mobile1-cache2";
+const STATIC_CACHE = "mytrip-static-v4.100.11-brand-banner-cache3";
 const VERSIONED_ASSETS = [
   "./index.html",
+  "./02-MyTrip-Feature-Graphic-1024x500.png",
   "./app.css?v=4.100.11&fix=journey-archive-columns",
   "./app.js?v=4.100.11",
   "./journey.css?v=4.100.11",
@@ -43,7 +44,7 @@ async function navigationResponse(event, key) {
   let timer;
   try {
     const response = await Promise.race([
-      fetch(request),
+      fetch(request, { cache: "reload" }),
       new Promise((_, reject) => { timer = setTimeout(() => reject(new Error("navigation timeout")), 8000); })
     ]);
     if (response && response.ok) {
