@@ -8,7 +8,7 @@
   const legacySavedLoginStorageKey = "mytrip_saved_account_login_v1";
   const obsoleteTabPasswordStorageKey = "mytrip_tab_password_v1";
   const quickExpenseShortcutStorageKey = quickExpenseStandalone ? "mytrip_separate_quick_expense_v1" : "mytrip_quick_expense_shortcut_v1";
-  const frontendVersion = "4.100.7";
+  const frontendVersion = "4.100.8";
   const requiredBackendVersion = "4.32.2";
   const minimumCompatibleBackendVersion = "4.32.1";
   let deferredQuickExpenseInstallPrompt = null;
@@ -1816,17 +1816,58 @@
       loadJoinAdmin();
     } catch (error) { toast(error.message, true); }
   }, true);
+  function inviteCodeFromLink(value) {
+    try {
+      const u = new URL(String(value || "").trim());
+      const canonical = u.origin === "https://mytrip.sutartech.com" && /^\/(?:index\.html)?$/.test(u.pathname);
+      const legacy = u.origin === "https://sutartech.github.io" && /^\/MyTrip\/(?:index\.html)?$/i.test(u.pathname);
+      if ((!canonical && !legacy) || u.username || u.password) return "";
+      return String(u.searchParams.get("join") || "").trim();
+    } catch { return ""; }
+  }
+  function openTesterInvitation() {
+    if (state.authenticated) return toast("Sign out before joining with a new tester account.", true);
+    showModal("Join a test trip", `<form class="modal-form" id="testerLinkForm"><p class="form-help">Installing MyTrip from Google Play does not create a MyTrip account. Paste the private trip invitation sent by your organiser to choose your own username and password.</p><label>Private invitation link<input name="link" type="url" required autocomplete="off" placeholder="https://mytrip.sutartech.com/?join=…"></label><p class="form-help">Already registered? Cancel and sign in using your existing MyTrip account. No shared password is needed for a new invitation.</p><div class="form-actions"><button type="button" data-cancel>Cancel</button><button type="submit">Continue</button></div></form>`);
+    const form = $("#testerLinkForm");
+    form.querySelector("[data-cancel]").addEventListener("click", closeModal);
+    form.addEventListener("submit", event => {
+      event.preventDefault();
+      const code = inviteCodeFromLink(new FormData(form).get("link"));
+      if (!code) return toast("Paste the complete private MyTrip join link, not the Google Play link.", true);
+      showJoinByInvite(code);
+    });
+  }
+  let inviteLookupRunning = false;
   async function showJoinByInvite(code) {
-    let info; try { info = await api("getInviteInfo", { code }); } catch (error) { return toast(error.message, true); }
-    showModal(`Join ${info.tripName || "this trip"}`, `<form class="modal-form" id="joinForm"><p class="form-help">${esc(info.destination || "")}${info.startDate ? " · " + esc(displayDate(info.startDate)) : ""}. Fill this once. The Administrator will approve you, then sign in with your username and password.</p><label>Your name<input name="name" required maxlength="80" autocomplete="name"></label><label>Username <small>(optional — we'll make one)</small><input name="username" maxlength="40" pattern="[A-Za-z0-9][A-Za-z0-9._-]{2,39}" autocomplete="username"></label><label>Phone <small>(optional)</small><input name="phone" type="tel" maxlength="30" autocomplete="tel"></label>${pwField("p1", "Choose a password")}${pwField("p2", "Repeat password")}<div class="form-actions"><button type="button" data-cancel>Cancel</button><button type="submit">Request to join</button></div></form>`);
-    const c = document.querySelector("#joinForm [data-cancel]"); if (c) c.addEventListener("click", closeModal);
-    $("#joinForm").addEventListener("submit", async (ev) => { ev.preventDefault(); const fd = new FormData(ev.target); const p = String(fd.get("p1") || "");
-      if (p.length < 6) return toast("Password must be at least 6 characters.", true); if (p !== String(fd.get("p2") || "")) return toast("The two passwords do not match.", true);
-      const btn = ev.target.querySelector("button[type=submit]"); btn.disabled = true; btn.textContent = "Sending…";
-      try { const r = await api("joinTripByInvite", { code, name: fd.get("name"), username: fd.get("username"), phone: fd.get("phone"), password: p });
-        showModal("Request sent ✓", `<div class="modal-form"><p>Your username is <b>${esc(r.travellerId)}</b>. Please note it down.</p><p class="form-help">You can sign in after the Administrator approves you for <b>${esc(r.tripName || "the trip")}</b>.</p><div class="form-actions"><button type="button" data-cancel>OK</button></div></div>`); const ok = document.querySelector("#modal [data-cancel]"); if (ok) ok.addEventListener("click", closeModal);
-        history.replaceState(null, "", location.pathname);
-      } catch (error) { btn.disabled = false; btn.textContent = "Request to join"; toast(error.message, true); } });
+    if (state.authenticated) return toast("Sign out before requesting a new traveller account.", true);
+    if (!String(code || "").trim() || inviteLookupRunning) return;
+    inviteLookupRunning = true;
+    let info;
+    try { info = await api("getInviteInfo", { code }); }
+    catch (error) { toast(error.message, true); return; }
+    finally { inviteLookupRunning = false; }
+    if (state.authenticated) return;
+    showModal(`Join ${info.tripName || "this trip"}`, `<form class="modal-form" id="inviteRegistrationForm"><p class="form-help">${esc(info.destination || "")}${info.startDate ? " · " + esc(displayDate(info.startDate)) : ""}. Create your own account. The trip administrator must approve your request before you sign in.</p><label>Your name<input name="name" required maxlength="80" autocomplete="name"></label><label>Username <small>(optional — we'll make one)</small><input name="username" maxlength="40" pattern="[A-Za-z0-9][A-Za-z0-9._-]{2,39}" autocomplete="username"></label><label>Phone <small>(optional)</small><input name="phone" type="tel" maxlength="30" autocomplete="tel"></label><label>Choose a password<input name="p1" type="password" minlength="8" maxlength="64" required autocomplete="new-password"></label><label>Repeat password<input name="p2" type="password" minlength="8" maxlength="64" required autocomplete="new-password"></label><label><span><input name="acceptGuidelines" type="checkbox" required> I agree to the <a href="./community-guidelines.html" target="_blank" rel="noopener">community guidelines</a> and acknowledge the <a href="./privacy.html" target="_blank" rel="noopener">privacy policy</a>.</span></label><div class="form-actions"><button type="button" data-cancel>Cancel</button><button type="submit">Request to join</button></div></form>`);
+    const form = $("#inviteRegistrationForm");
+    form.querySelector("[data-cancel]").addEventListener("click", closeModal);
+    form.addEventListener("submit", async ev => {
+      ev.preventDefault();
+      if (state.authenticated || form.dataset.submitting === "true") return;
+      const fd = new FormData(form), p = String(fd.get("p1") || "");
+      if (p.length < 8 || p.length > 64) return toast("Choose a password of 8–64 characters.", true);
+      if (p !== String(fd.get("p2") || "")) return toast("The two passwords do not match.", true);
+      if (!fd.has("acceptGuidelines")) return toast("Please accept the community guidelines first.", true);
+      const btn = form.querySelector("button[type=submit]"); form.dataset.submitting = "true"; btn.disabled = true; btn.textContent = "Sending…";
+      try {
+        const r = await api("joinTripByInvite", { code, name: fd.get("name"), username: fd.get("username"), phone: fd.get("phone"), password: p });
+        const username = String(r.travellerId || "");
+        form.reset();
+        if (!form.isConnected || state.authenticated) return;
+        showModal("Request sent", `<div class="modal-form"><p>Your username: <b>${esc(username)}</b>. Keep it safely.</p><p class="form-help">Your request is awaiting administrator approval for <b>${esc(r.tripName || "the trip")}</b>. Once approved, open MyTrip and sign in with your new username and password. Please do not submit another request.</p><div class="form-actions"><button type="button" data-cancel>Back to sign in</button></div></div>`);
+        $("#modalBody [data-cancel]").addEventListener("click", () => { closeModal(); $("#loginUsername").value = username; $("#loginPassword").focus(); });
+        const url = new URL(location.href); url.searchParams.delete("join"); history.replaceState(null, "", url.pathname + url.search + url.hash);
+      } catch (error) { form.dataset.submitting = "false"; btn.disabled = false; btn.textContent = "Request to join"; toast(error.message, true); }
+    });
   }
   /* ---- v4.51.0: change history + backups (admin) ---- */
   function agoText(iso) { const s = (Date.now() - new Date(iso).getTime()) / 1000; if (!(s >= 0)) return ""; if (s < 60) return "just now"; if (s < 3600) return Math.floor(s / 60) + " min ago"; if (s < 86400) return Math.floor(s / 3600) + " h ago"; return displayDate(String(iso).slice(0, 10), { day: "numeric", month: "short" }) + " " + new Date(iso).toTimeString().slice(0, 5); }
@@ -5212,7 +5253,7 @@
     const intelligencePanel = `<section class="trip-intelligence" aria-label="Trip intelligence dashboard"><header><div><span>TRAVEL ANALYTICS</span><h2>Trip intelligence</h2><p>A consolidated view of trip activity, budget and upcoming travel</p></div><span class="trip-intel-period">ALL-TIME SUMMARY</span></header><div class="trip-intel-metrics"><article><small>TOTAL TRIPS</small><b>${trips.length}</b><span>${activeTrips} enabled</span></article><article><small>PLANNED TRIP-DAYS</small><b>${plannedTripDays}</b><span>Inclusive calendar days</span></article><article><small>COMPLETED TRIPS</small><b>${completedTrips}</b><span>Based on end date</span></article><article><small>TOTAL BUDGET</small><b>${money.format(totalBudget)}</b><span>${budgetUtilization}% utilised</span></article></div><div class="trip-intel-lower"><article class="trip-intel-next"><span>NEXT UPCOMING TRIP</span>${nextTrip ? `<b>${esc(nextTrip.name || nextTrip.tripId)}</b><p>${esc(nextTrip.destination || "")} · ${displayDate(nextTrip.startDate, { day: "numeric", month: "short", year: "numeric" })}</p><strong>${daysToNextTrip === 0 ? "Starts today" : `${daysToNextTrip} days to go`}</strong>` : `<b>No upcoming trip</b><p>Create or enable a future trip to see its countdown.</p>`}<small>${upcomingTrips} enabled trips not yet ended</small></article><article class="trip-intel-highest"><span>HIGHEST-SPENDING TRIP</span>${highestSpendTrip ? `<b>${esc(highestSpendTrip.name || highestSpendTrip.tripId)}</b><p>${esc(highestSpendTrip.destination || "")}</p><strong>${money.format(Number(highestSpendTrip.spent || 0))}</strong>` : `<b>No spending recorded</b><p>Trip spend totals will appear here.</p>`}<small>Across all listed trips</small></article></div><article class="trip-intel-chart"><header><div><span>SPENDING COMPARISON</span><b>Highest-spending trips</b></div><small>Top ${topSpendTrips.length} by recorded spend</small></header>${spendBars || `<p class="trip-intel-empty">No trip spending data is available yet.</p>`}<p class="trip-intel-footnote">This chart compares total spending by trip. Monthly trends require dated expense records, which are not included in the administrator trip summary.</p></article><section class="trip-intel-dated"><header><div><span>DATED TRANSACTIONS</span><b>Monthly &amp; destination analytics</b></div><button id="loadDatedTripAnalytics" type="button">Load detailed analytics</button></header><p>Fetches each trip’s actual expense records on request. No estimates or sample monthly figures are used.</p><div id="datedTripAnalyticsResult" aria-live="polite"></div></section></section>`;
 
     const cards = items.map((trip, position) => `<article class="trip-library-card ${tripEnabled(trip) ? "" : "disabled-trip"}" data-trip-enabled="${tripEnabled(trip) ? "true" : "false"}" data-trip-start="${esc(trip.startDate || "")}" data-trip-end="${esc(trip.endDate || trip.startDate || "")}" data-trip-spent="${Number(trip.spent || 0)}" data-trip-budget="${Number(trip.budget || 0)}" data-trip-order="${position}">${libraryCover(trip)}${tripCardTools(trip, position, items.length)}<div class="trip-card-copy"><span class="trip-code">TRIP ID · ${esc(trip.tripId)}</span><h3>${esc(trip.name)}</h3><p>${esc(trip.destination)} · ${displayDate(trip.startDate, { day: "numeric", month: "short", year: "numeric" })}–${displayDate(trip.endDate, { day: "numeric", month: "short", year: "numeric" })}</p><small>Budget ${money.format(Number(trip.budget || 0))} · Spent ${money.format(Number(trip.spent || 0))} · Organiser ${esc(trip.createdBy || "—")}</small><small>${Number(trip.travellerCount || 0)} members · ${Number(trip.assignedTravellerCount || 0)} assigned profiles${trip.updatedAt ? ` · Updated ${displayDate(String(trip.updatedAt).slice(0, 10))}` : ""}</small><div class="trip-budget-meter ${Number(trip.spent || 0) > Number(trip.budget || 0) ? "over" : ""}"><span><i style="width:${Number(trip.budget || 0) > 0 ? Math.min(100, Math.max(0, Number(trip.spent || 0) / Number(trip.budget || 0) * 100)) : 0}%"></i></span><small>${Number(trip.budget || 0) > 0 ? `${Math.round(Number(trip.spent || 0) / Number(trip.budget || 0) * 100)}% used` : "No budget set"}</small></div><small class="trip-budget-remaining ${Number(trip.spent || 0) > Number(trip.budget || 0) ? "over" : ""}">${Number(trip.budget || 0) > 0 ? (Number(trip.spent || 0) > Number(trip.budget || 0) ? `${money.format(Number(trip.spent || 0) - Number(trip.budget || 0))} over budget` : `${money.format(Number(trip.budget || 0) - Number(trip.spent || 0))} remaining`) : "Set a budget to track remaining funds"}</small><b class="status-pill ${tripEnabled(trip) ? "active" : "disabled"}">${tripEnabled(trip) ? "ACCESS ENABLED" : "ACCESS DISABLED"}</b></div><div class="trip-card-actions"><button class="trip-open-primary" data-open-admin-trip="${esc(trip.tripId)}" type="button">Open trip →</button><details class="library-trip-menu"><summary>••• Manage</summary><div><button data-edit-listed-trip="${esc(trip.tripId)}" type="button">✎ Edit details</button><button data-assign-trip="${esc(trip.tripId)}" type="button">♙ Travellers & access</button><button data-toggle-trip="${esc(trip.tripId)}" data-enabled="${tripEnabled(trip)}" type="button">${tripEnabled(trip) ? "○ Disable trip" : "● Enable trip"}</button><button class="danger-link" data-delete-trip="${esc(trip.tripId)}" type="button">Delete permanently</button></div></details></div></article>`).join("");
-    const commandCentre = `<section class="admin-command-center" aria-label="Administrator control centre"><header><div><span>GLOBAL ADMINISTRATOR</span><h2>Control centre</h2><p>Trips, people, security and activity—managed from one place.</p></div><button id="createFromTrips" type="button">＋ Create trip</button></header><div class="admin-command-stats"><article><i>◆</i><span><small>ACCESS ENABLED</small><b>${activeTrips}</b></span></article><article><i>⌁</i><span><small>UPCOMING</small><b>${upcomingTrips}</b></span></article><article><i>♙</i><span><small>ASSIGNMENTS</small><b>${assignedProfiles}</b></span></article><article><i>₹</i><span><small>TOTAL SPENT</small><b>${money.format(totalSpent)}</b></span></article></div><div class="admin-command-actions"><button id="manageTravellerAccounts" type="button"><i>♙</i><span><b>Traveller profiles</b><small>Accounts, access and limits</small></span></button><button id="globalAccessAudit" type="button"><i>◆</i><span><b>Access &amp; audit</b><small>Sign-ins, links and changes</small></span></button><button id="systemHealthButton" type="button"><i>✓</i><span><b>System Health</b><small>Sheets, Drive and backups</small></span></button><button id="changeAdministratorLogin" type="button"><i>⚿</i><span><b>Login &amp; email OTP</b><small>Administrator security</small></span></button><button id="idleSignoutSetting" type="button"><i>⏻</i><span><b>Auto sign-out</b><small>${idleLabel(idleMinutes)} for everyone</small></span></button>${hiddenTripsBar(trips)}<button id="resetTripOrder" type="button"><i>↕</i><span><b>Reset trip order</b><small>Restore automatic order</small></span></button></div></section>`;
+    const commandCentre = `<section class="admin-command-center" aria-label="Administrator control centre"><header><div><span>GLOBAL ADMINISTRATOR</span><h2>Control centre</h2><p>Trips, people, security and activity—managed from one place.</p></div><button id="createFromTrips" type="button">＋ Create trip</button></header><div class="admin-command-stats"><article><i>◆</i><span><small>ACCESS ENABLED</small><b>${activeTrips}</b></span></article><article><i>⌁</i><span><small>UPCOMING</small><b>${upcomingTrips}</b></span></article><article><i>♙</i><span><small>ASSIGNMENTS</small><b>${assignedProfiles}</b></span></article><article><i>₹</i><span><small>TOTAL SPENT</small><b>${money.format(totalSpent)}</b></span></article></div><div class="admin-command-actions">${!demoMode ? '<button id="createClosedTestTrip" type="button"><i>✓</i><span><b>Closed testing trip</b><small>Create or open dedicated test trip</small></span></button>' : ""}<button id="manageTravellerAccounts" type="button"><i>♙</i><span><b>Traveller profiles</b><small>Accounts, access and limits</small></span></button><button id="globalAccessAudit" type="button"><i>◆</i><span><b>Access &amp; audit</b><small>Sign-ins, links and changes</small></span></button><button id="systemHealthButton" type="button"><i>✓</i><span><b>System Health</b><small>Sheets, Drive and backups</small></span></button><button id="changeAdministratorLogin" type="button"><i>⚿</i><span><b>Login &amp; email OTP</b><small>Administrator security</small></span></button><button id="idleSignoutSetting" type="button"><i>⏻</i><span><b>Auto sign-out</b><small>${idleLabel(idleMinutes)} for everyone</small></span></button>${hiddenTripsBar(trips)}<button id="resetTripOrder" type="button"><i>↕</i><span><b>Reset trip order</b><small>Restore automatic order</small></span></button></div></section>`;
     $("#accountHubContent").innerHTML = `<section class="account-hub-shell"><div class="account-hub-hero admin"><div><span>ACCOUNT DASHBOARD</span><h1>All trips in one place</h1><p>Signed in as <b>${esc(state.accountUsername)}</b>. Open and manage every trip, traveller and permission from here.</p></div><strong>${items.length} ${items.length === 1 ? "TRIP" : "TRIPS"}</strong></div>${commandCentre}${intelligencePanel}<div class="all-trips-modal"><div class="all-trips-summary compact"><i class="avatar-edit admin-avatar" data-photo-upload="admin" title="Change the Administrator photo">${avatarSlot({ name: state.currentUser || "Administrator", isAdmin: true })}<em>📷</em></i><span><small>TRIP LIBRARY</small><b>${items.length} visible ${items.length === 1 ? "trip" : "trips"}</b></span></div><div class="trip-library-tools" role="search" aria-label="Search and filter trips"><label class="trip-library-search"><span aria-hidden="true">⌕</span><input id="tripLibrarySearch" type="search" placeholder="Search trips, destinations or trip ID…" autocomplete="off" aria-label="Search trips"></label><label class="trip-library-filter"><span>STATUS</span><select id="tripLibraryStatus" aria-label="Filter trips by status"><option value="all">All trips</option><option value="active">Access enabled</option><option value="upcoming">Upcoming</option><option value="completed">Completed</option><option value="disabled">Disabled</option></select></label><label class="trip-library-sort"><span>SORT BY</span><select id="tripLibrarySort" aria-label="Sort trips"><option value="default">Custom order</option><option value="date-new">Start date · Newest</option><option value="date-old">Start date · Oldest</option><option value="spent-high">Spending · Highest</option><option value="spent-low">Spending · Lowest</option><option value="budget-high">Budget · Highest</option><option value="budget-low">Budget · Lowest</option></select></label><span id="tripLibraryResultCount" class="trip-library-result-count">${items.length} trips</span></div><div class="trip-library admin-library">${cards || `<div class="empty-trips"><b>No trips yet</b><p>Create your first trip from the Control centre.</p></div>`}</div><p class="global-access-note">◆ This Administrator username and password control every trip. Traveller profiles can exist without a trip assignment.</p></div></section>`;
     $(".account-hub-hero.admin>div")?.insertAdjacentHTML("beforeend", contactVerificationBadges(state.accountProfile || {}));
     const datedAnalyticsButton = $("#loadDatedTripAnalytics");
@@ -5376,6 +5417,7 @@
     if ($("#toggleHiddenTrips")) $("#toggleHiddenTrips").addEventListener("click", () => { state.showHiddenTrips = !state.showHiddenTrips; renderAllTrips(trips, administratorSecret, demoMode); });
     showAccountHub("administrator", `ADMINISTRATOR · ${state.accountUsername}`);
     $("#createFromTrips").addEventListener("click", () => { closeModal(); showCreateTrip(); });
+    $("#createClosedTestTrip")?.addEventListener("click", () => { const existing = trips.find(t => String(t.name || "").trim() === "MyTrip – Closed Testing 2026"); if (existing) return openListedTrip(existing.tripId, administratorSecret, false, "administrator"); closeModal(); showCreateTrip(true); });
     $("#changeAdministratorLogin").addEventListener("click", () => showAdministratorLoginChange(administratorSecret, items, demoMode));
     $("#idleSignoutSetting").addEventListener("click", () => showIdleSignoutSetting(administratorSecret, trips, demoMode));
     $("#manageTravellerAccounts").addEventListener("click", () => loadTravellerAccounts(administratorSecret, items, demoMode));
@@ -6696,17 +6738,32 @@
     await refreshTrip();
   }
 
-  function showCreateTrip() {
+  function showCreateTrip(closedTest = false) {
+    if (closedTest && (!state.authenticated || !isAdmin() || state.demoMode)) return toast("Sign in as Administrator first.", true);
     showModal("Create a new trip", `<form class="modal-form" id="createTripForm"><label>Trip name<input name="name" placeholder="e.g. Kerala family holiday" required></label><label>Destination<input name="destination" placeholder="e.g. Kochi, Kerala" required></label><div class="form-row"><label>Start date<input name="startDate" type="date" required></label><label>End date<input name="endDate" type="date" required></label></div><div class="form-row"><label>Total budget (₹)<input name="budget" type="number" min="0" value="50000" required></label><label>Your name<input name="createdBy" required></label></div><label>Administrator username<input name="adminUsername" minlength="3" maxlength="40" pattern="[A-Za-z0-9][A-Za-z0-9._-]{2,39}" value="${esc(state.accountUsername || "administrator")}" autocomplete="username" required></label><label>Administrator password<input name="adminPin" type="password" minlength="6" maxlength="64" autocomplete="current-password" placeholder="Same Administrator password for every trip" required></label><label>Shared password for this trip<input name="travellerPin" type="password" minlength="4" maxlength="64" autocomplete="new-password" placeholder="Optional shared one-trip access" required></label><p class="form-help">The Administrator account opens every trip. Named travellers use their Traveller ID as username and their own personal password.</p>${actions}</form>`);
-    $("#createTripForm").addEventListener("submit", async (event) => {
+    const createForm = $("#createTripForm");
+    if (closedTest) {
+      const start = new Date(), end = new Date(start); end.setDate(end.getDate() + 45);
+      createForm.elements.name.value = "MyTrip – Closed Testing 2026";
+      createForm.elements.destination.value = "Sample trip — fictional test data only";
+      createForm.elements.startDate.value = localDateKey(start);
+      createForm.elements.endDate.value = localDateKey(end);
+      createForm.elements.budget.value = "50000";
+      createForm.elements.createdBy.value = "MyTrip Test Organiser";
+      createForm.insertAdjacentHTML("afterbegin", '<p class="form-help">Create a separate test trip. Choose a unique shared password and keep it private; use Invite → Create link for testers to set their own passwords. Dates and sample budget are editable.</p>');
+    }
+    createForm.addEventListener("submit", async (event) => {
       event.preventDefault();
       const values = Object.fromEntries(new FormData(event.currentTarget).entries());
       if (values.adminPin === values.travellerPin) return toast("The Administrator password and shared trip password must be different", true);
+      if (createForm.dataset.submitting === "true") return;
+      const submit = createForm.querySelector("button[type=submit]"); createForm.dataset.submitting = "true"; if (submit) submit.disabled = true;
       try {
         await ensureCurrentBackend();
         const result = await api("createTrip", { username: values.adminUsername, trip: { ...values, budget: Number(values.budget) }, adminUsername: values.adminUsername, adminPin: values.adminPin, travellerPin: values.travellerPin });
         state.accountUsername = String(values.adminUsername).trim().toLowerCase(); closeModal(); await openTrip(result, values.adminPin, false, values.createdBy, "administrator"); toast(`Trip created. Code: ${result.trip.tripId}`);
-      } catch (error) { toast(error.message, true); }
+        if (closedTest) showInvite();
+      } catch (error) { toast(error.message, true); } finally { createForm.dataset.submitting = "false"; if (submit) submit.disabled = false; }
     });
     $('[data-cancel]').addEventListener("click", closeModal);
   }
@@ -6828,6 +6885,7 @@
   $("#cancelLoginOtp").addEventListener("click", resetOtpLogin);
   $("#toggleLoginPassword").addEventListener("click", () => setLoginPasswordVisible($("#loginPassword").type === "password"));
   $("#rememberLogin").addEventListener("change", (event) => { if (!event.currentTarget.checked) clearSavedAccountLogin(); });
+  $("#joinTesterButton")?.addEventListener("click", openTesterInvitation);
   $("#previewDemoButton").addEventListener("click", () => { state.accountUsername = "administrator"; state.pin = "654321"; state.demoMode = true; state.authenticated = true; state.accessRole = "administrator"; renderAllTrips(demoTrips, state.pin, true); });
   $("#showCreateButton").addEventListener("click", async () => {
     if (!apiUrlReady()) return showBackendSetup(() => $("#showCreateButton").click());
@@ -7253,8 +7311,8 @@
     if (inviteQuery.get("icon-help") === "1") direct.searchParams.set("icon-help", "1");
     location.replace(direct.href);
   } else if (quickExpenseMode) setTimeout(() => openQuickExpenseMode(quickExpenseHashToken), 0);
-  else if (!new URLSearchParams(location.search).get("trip")) setTimeout(() => { resumeSession(); }, 0);
-  if (inviteQuery.get("join")) setTimeout(() => showJoinByInvite(inviteQuery.get("join")), 700);
+  else if (!inviteQuery.get("join") && !inviteQuery.get("trip")) setTimeout(() => { resumeSession(); }, 0);
+  if (!quickExpenseMode && inviteQuery.get("join")) setTimeout(() => showJoinByInvite(inviteQuery.get("join")), 700);
   const scheduleBackgroundTask = (task) => "requestIdleCallback" in window ? requestIdleCallback(task, { timeout: 1500 }) : setTimeout(task, 40);
   if (apiUrlReady()) scheduleBackgroundTask(() => {
     const verifyWhenQuiet = () => {

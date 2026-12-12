@@ -174,3 +174,20 @@ test("safety reporting prepares an encoded email without credentials",()=>{
   assert.match(read("index.html"),/community-guidelines\.html/);
   assert.match(read("community-guidelines.html"),/Personal blocking and centralised report tracking are not yet available/);
 });
+
+test("tester invitation accepts only official MyTrip join URLs",()=>{
+  const c=vm.createContext({URL});
+  vm.runInContext(extract("inviteCodeFromLink","  function openTesterInvitation("),c);
+  for(const url of ["https://mytrip.sutartech.com/?join=abc","https://mytrip.sutartech.com/index.html?join=abc","https://sutartech.github.io/MyTrip/?join=abc"]) assert.equal(c.inviteCodeFromLink(url),"abc");
+  for(const url of ["https://example.com/?join=abc","https://mytrip.sutartech.com/quick-expense/?join=abc","https://play.google.com/apps/testing/com.sutartech.mytrip","https://mytrip.sutartech.com/?trip=T1","https://x:y@mytrip.sutartech.com/?join=abc"]) assert.equal(c.inviteCodeFromLink(url),"");
+});
+test("invitation registration uses a distinct form and explicit approval",()=>{
+  assert.match(source,/id="inviteRegistrationForm"/);
+  assert.match(source,/api\("joinTripByInvite", \{ code,/);
+  assert.match(source,/fd.has\("acceptGuidelines"\)/);
+  assert.match(source,/!inviteQuery.get\("join"\) && !inviteQuery.get\("trip"\)/);
+  assert.match(read("index.html"),/id="joinTesterButton"/);
+  assert.match(read("index.html"),/id="joinForm"/);
+  assert.match(source,/MyTrip – Closed Testing 2026/);
+  assert.match(source,/createClosedTestTrip/);
+});

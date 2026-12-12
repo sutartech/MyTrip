@@ -28,3 +28,9 @@ Official references:
 - Existing administrator removal controls remain available. No server-side reporting queue, individual blocking, or mandatory terms acceptance has been implemented.
 - Before public release: implement and test in-app report submission and moderation, appropriate user/content blocking, mandatory acceptance before creating or uploading user content, and a documented response procedure. Do not declare unimplemented safety capabilities in Play Console.
 - Official policy: https://support.google.com/googleplay/android-developer/answer/9876937
+
+## Closed tester onboarding
+- Administrator control centre: Closed testing trip creates or opens MyTrip – Closed Testing 2026. Editable defaults: 45 days, fictional destination, INR 50,000 sample budget. Administrator enters credentials locally; no trip is created automatically by a frontend deployment.
+- Generate a trip-specific Editor invitation, share privately with eligible Play testers; each requests a new account with their own password and accepts guidelines. Approve individually. Existing users can sign in normally.
+- Backend invitation, expiry, duplicate handling, approval, cross-trip authorization and actual registration require real-account testing. Frontend acceptance is not server-enforced consent.
+- Do not share global admin credentials, shared trip passwords or actual personal records. Disable invitation after onboarding.
