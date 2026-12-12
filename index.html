@@ -48,6 +48,20 @@
     .mytrip-welcome-graphic:not([hidden]){display:block;width:100%;height:auto;max-width:100%;aspect-ratio:1024/500;object-fit:contain;border-radius:12px;margin:0 0 14px;background:#0b3b44}
     .access-card:has(.mytrip-welcome-graphic:not([hidden])) .mobile-logo{display:none}
   </style>
+
+  <style id="mytrip-dashboard-brand">
+    html body .account-hub-hero.admin{background:#0b3b44!important;display:flex!important;align-items:center!important;gap:18px!important;min-height:168px!important}
+    html body .account-hub-hero.admin:before{content:""!important;display:block!important;position:static!important;flex:0 0 45%;width:45%!important;aspect-ratio:1024/500;height:auto!important;background:url("./02-MyTrip-Feature-Graphic-1024x500.png") center/contain no-repeat!important;border-radius:12px!important;opacity:1!important;transform:none!important;pointer-events:none!important}
+    html body .account-hub-hero.admin:after{content:none!important}
+    html body .account-hub-hero.admin>div{flex:1;min-width:0;max-width:none!important}
+    html body .account-hub-hero.admin>strong{flex-shrink:0}
+    html body .account-hub-hero.admin h1,html body .account-hub-hero.admin p,html body .account-hub-hero.admin>div>span{color:#fff!important}
+    @media(max-width:700px){
+      html body .account-hub-hero.admin{flex-wrap:wrap!important;gap:10px!important}
+      html body .account-hub-hero.admin:before{flex:0 0 100%;width:100%!important;max-width:480px!important;margin:auto}
+      html body .account-hub-hero.admin>div{flex:1 1 65%}
+    }
+  </style>
 </head>
 <body class="journey-release">
   <a class="skip-link" href="#view">Skip to trip content</a>
