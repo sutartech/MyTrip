@@ -42,6 +42,12 @@
   <link rel="stylesheet" href="app.css?v=4.100.11&fix=journey-archive-columns">
   <link rel="stylesheet" href="journey.css?v=4.100.11">
   <link rel="stylesheet" href="mobile-accessibility.css?v=3">
+
+  <style>
+    .mytrip-welcome-graphic[hidden]{display:none!important}
+    .mytrip-welcome-graphic:not([hidden]){display:block;width:100%;height:auto;max-width:100%;aspect-ratio:1024/500;object-fit:contain;border-radius:12px;margin:0 0 14px;background:#0b3b44}
+    .access-card:has(.mytrip-welcome-graphic:not([hidden])) .mobile-logo{display:none}
+  </style>
 </head>
 <body class="journey-release">
   <a class="skip-link" href="#view">Skip to trip content</a>
@@ -59,6 +65,7 @@
       <div class="access-panel">
         <div class="access-card">
           <div class="mobile-logo"><i>↗</i> mytrip</div>
+          <img class="mytrip-welcome-graphic" src="./02-MyTrip-Feature-Graphic-1024x500.webp" width="1024" height="500" alt="MyTrip group trip planner. Travel together. Stay organised. Plan trips, split expenses and settle balances." hidden onload="this.hidden=false" onerror="this.hidden=true" decoding="async">
           <span class="kicker login-kicker">SECURE ACCESS</span>
           <h2>Welcome</h2>
           <p>Use your username, registered mobile number or email. Sign in with your password or a one-time code.</p>
