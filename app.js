@@ -612,10 +612,10 @@
     el.innerHTML = `<span>☁</span><div><b>${off ? "You're offline" : failed ? "Sync needs attention" : "Syncing…"}</b><small>${n ? `${n} change${n > 1 ? "s" : ""} saved on this phone${failed ? ` · ${failed} failed` : " · will sync automatically"}` : "New entries will be saved on this phone"}</small></div>${n ? '<button type="button" data-review-offline>Review</button>' : ""}`;
   }
   function openOfflineQueue() {
-    const q = readOfflineQueue();
+    const q = readOfflineQueue().filter(queueEntryForCurrentAccess);
     showModal("Offline changes", `<section class="offline-queue"><div class="security-note"><i>☁</i><p>These changes are stored only on this device until Google is reachable. Passwords are never stored in this queue.</p></div><div class="offline-queue-list">${q.map((item) => `<article><i>${item.status === "failed" ? "!" : "↻"}</i><span><b>${esc(String(item.action || "").replace(/([A-Z])/g, " $1").trim())}</b><small>${new Date(item.at || Date.now()).toLocaleString()}${item.lastError ? ` · ${esc(item.lastError)}` : ""}</small></span><button type="button" data-remove-queued="${esc(item.id || "")}">Discard</button></article>`).join("") || "<p>Nothing is waiting to sync.</p>"}</div><div class="form-actions"><button type="button" data-cancel>Close</button>${q.length ? '<button type="button" id="retryOfflineQueue">Retry all</button>' : ""}</div></section>`);
-    $$("[data-remove-queued]", $("#modalBody")).forEach((button) => button.addEventListener("click", () => { if (!confirm("Discard this unsynced change from this device? It has not been saved to Google.")) return; const next = readOfflineQueue().filter((item) => String(item.id || "") !== button.dataset.removeQueued); writeOfflineQueue(next); openOfflineQueue(); }));
-    if ($("#retryOfflineQueue")) $("#retryOfflineQueue").addEventListener("click", async () => { const next = readOfflineQueue(); next.forEach((item) => { item.status = "waiting"; item.lastError = ""; }); writeOfflineQueue(next); await flushOfflineQueue(); openOfflineQueue(); });
+    $$("[data-remove-queued]", $("#modalBody")).forEach((button) => button.addEventListener("click", () => { if (!confirm("Discard this unsynced change from this device? It has not been saved to Google.")) return; const next = readOfflineQueue().filter((item) => !queueEntryForCurrentAccess(item) || String(item.id || "") !== button.dataset.removeQueued); writeOfflineQueue(next); openOfflineQueue(); }));
+    if ($("#retryOfflineQueue")) $("#retryOfflineQueue").addEventListener("click", async () => { const next = readOfflineQueue(); next.forEach((item) => { if (queueEntryForCurrentAccess(item)) { item.status = "waiting"; item.lastError = ""; } }); writeOfflineQueue(next); await flushOfflineQueue(); openOfflineQueue(); });
     $("[data-cancel]", $("#modalBody"))?.addEventListener("click", closeModal);
   }
   document.addEventListener("click", (event) => { if (event.target.closest("[data-review-offline]")) openOfflineQueue(); });
@@ -6612,7 +6612,7 @@
   // Local-only, account/trip-scoped add-expense recovery. No credentials or files are stored.
   const expenseDraftFields = new Set(["amount","label","paidBy","category","date","notes","sharedUnit"]);
   function expenseDraftKey() {
-    if (state.demoMode || !state.authenticated || !state.accountUsername || !state.data?.trip?.tripId) return "";
+    if (state.demoMode || !state.authenticated || state.loginMode === "shared" || !state.accountUsername || !state.data?.trip?.tripId) return "";
     return "mytrip_expense_draft_v1:" + expensePreferenceKey(state);
   }
   function clearExpenseDraft(form) {
