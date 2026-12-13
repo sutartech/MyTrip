@@ -794,7 +794,7 @@
       if (label) label.textContent = online ? "Online" : "Offline";
       element.title = online ? "Internet connection available" : "No internet connection";
     });
-    if (announce) toast(online ? "Internet connection restored" : "You are offline. Viewing remains available; saving needs the internet.", !online);
+    if (announce) toast(online ? "Internet connection restored" : "You are offline. Supported entries can wait to sync; some actions require internet.", !online);
   }
 
   function updateBackToTop() {
@@ -6585,6 +6585,103 @@
     const form = $('#modalBody [data-form]'); if (type === "expense") { prepareExpenseSharing(form); bindQuickExpenseEntry(form); watchExpenseDraft(form); } if (form) form.addEventListener("submit", saveForm); const cancel = $('[data-cancel]'); if (cancel) cancel.addEventListener("click", closeModal);
   }
 
+  // Reuse the reference for an unchanged retry, not for a separate new bill.
+  const expenseAttemptByForm = new WeakMap();
+  function expenseAttemptId(form, record) {
+    const signature = JSON.stringify(Object.fromEntries(Object.entries(record).filter(([key]) => key !== "id")));
+    const previous = expenseAttemptByForm.get(form);
+    if (previous && previous.signature === signature) return previous.id;
+    expenseAttemptByForm.set(form, { signature, id: record.id });
+    storeExpenseDraft(form);
+    return record.id;
+  }
+  function expenseFingerprint(form) {
+    return JSON.stringify(Array.from(new FormData(form).entries()).filter(([,value]) => typeof value === "string"));
+  }
+  // Local-only, account/trip-scoped add-expense recovery. No credentials or files are stored.
+  const expenseDraftFields = new Set(["amount","label","paidBy","category","date","notes","sharedUnit"]);
+  function expenseDraftKey() {
+    if (state.demoMode || !state.authenticated || !state.accountUsername || !state.data?.trip?.tripId) return "";
+    return "mytrip_expense_draft_v1:" + expensePreferenceKey(state);
+  }
+  function clearExpenseDraft(form) {
+    const key = form?.dataset?.expenseDraftKey;
+    if (!key) return;
+    try { localStorage.removeItem(key); } catch {}
+  }
+  function storeExpenseDraft(form) {
+    const key = form?.dataset?.expenseDraftKey;
+    if (!key || key !== expenseDraftKey()) return;
+    try {
+      if (form.dataset.expenseBaseline === expenseFingerprint(form) && !expenseAttemptByForm.has(form)) {
+        localStorage.removeItem(key); return;
+      }
+      const fields = Array.from(new FormData(form).entries()).filter(([name,value]) => expenseDraftFields.has(name) && typeof value === "string");
+      localStorage.setItem(key, JSON.stringify({at:Date.now(), fields, groups:JSON.stringify(shareUnits()), attempt:expenseAttemptByForm.get(form)||null}));
+    } catch {}
+  }
+  function restoreExpenseDraft(form) {
+    const key = expenseDraftKey();
+    if (!key) return;
+    form.dataset.expenseDraftKey = key;
+    let draft;
+    try { draft = JSON.parse(localStorage.getItem(key)||"null"); } catch {}
+    if (draft) {
+      if (!Array.isArray(draft.fields) || Date.now()-Number(draft.at||0)>7*86400000) {
+        clearExpenseDraft(form);
+      } else if (draft.attempt?.id && ((state.data.expenses||[]).some(row=>String(row.id)===String(draft.attempt.id)) ||
+        readOfflineQueue().some(item=>item.action==="addExpense" && String(item.payload.tripId)===String(state.data.trip.tripId) && String(item.payload.record?.id)===String(draft.attempt.id)))) {
+        clearExpenseDraft(form);
+      } else {
+        const values = new Map();
+        for (const entry of draft.fields) if (Array.isArray(entry) && expenseDraftFields.has(entry[0]) && typeof entry[1]==="string") {
+          if (!values.has(entry[0])) values.set(entry[0],[]);
+          values.get(entry[0]).push(entry[1]);
+        }
+        const sameGroups = draft.groups===JSON.stringify(shareUnits());
+        if (sameGroups) {
+          for (const control of form.elements) {
+            const saved = values.get(control.name);
+            if (!saved) continue;
+            if (control.type==="checkbox" || control.type==="radio") control.checked=saved.includes(control.value);
+            else if (control.tagName==="SELECT") { if (Array.from(control.options).some(option=>option.value===saved[0])) control.value=saved[0]; }
+            else if (control.type!=="file") control.value=saved[0];
+          }
+          if (draft.attempt && typeof draft.attempt.id==="string" && typeof draft.attempt.signature==="string") expenseAttemptByForm.set(form,draft.attempt);
+          form.dispatchEvent(new Event("change",{bubbles:true}));
+          const note=document.createElement("p"); note.className="form-help"; note.textContent="Draft restored from this device. Review before saving. Receipt photos must be attached again. ";
+          const discard=document.createElement("button"); discard.type="button"; discard.textContent="Discard draft";
+          discard.addEventListener("click",()=>{ clearExpenseDraft(form); expenseAttemptByForm.delete(form); showAddModal("expense"); });
+          note.appendChild(discard); form.prepend(note);
+        } else {
+          // Do not restore obsolete family indices into a changed sharing arrangement.
+          toast("An old draft has a different sharing arrangement and was not restored. Please enter the bill again.",true);
+          clearExpenseDraft(form);
+        }
+      }
+    }
+    const save=()=>storeExpenseDraft(form);
+    form.addEventListener("input",save);
+    form.addEventListener("change",save);
+    form.addEventListener("click",event=>{if(event.target.closest("[data-expense-preset]")) save();});
+  }
+  function watchExpenseDraft(form) {
+    if (!form) return;
+    form.dataset.expenseBaseline = expenseFingerprint(form);
+    if (form.dataset.form==="expense") restoreExpenseDraft(form);
+  }
+  function expenseDraftActive(form) {
+    return Boolean(form && (form.dataset.saving === "1" || receiptFileByForm.get(form) ||
+      (form.dataset.expenseBaseline !== undefined && form.dataset.expenseBaseline !== expenseFingerprint(form))));
+  }
+  window.addEventListener("beforeunload", event => {
+    if (!expenseDraftActive(document.querySelector('#modalBody [data-form="expense"], #modalBody #editRecordForm[data-expense-edit]')) &&
+        !expenseDraftActive(document.getElementById("quickExpenseForm")) &&
+        !document.querySelector("[data-expense-row-form]")) return;
+    event.preventDefault();
+    event.returnValue = "";
+  });
+
   async function persistVerifiedSettlement(form, record) {
     const access = authPayload(), tripId = access.tripId;
     const principal = `${state.accessRole}:${state.accountUsername}:${state.travellerId}`;
@@ -6608,33 +6705,6 @@
     return { ...record, ...stored, amount: Number(stored.amount) };
   }
 
-  // Reuse the reference for an unchanged retry, not for a separate new bill.
-  const expenseAttemptByForm = new WeakMap();
-  function expenseAttemptId(form, record) {
-    const signature = JSON.stringify(Object.fromEntries(Object.entries(record).filter(([key]) => key !== "id")));
-    const previous = expenseAttemptByForm.get(form);
-    if (previous && previous.signature === signature) return previous.id;
-    expenseAttemptByForm.set(form, { signature, id: record.id });
-    return record.id;
-  }
-  function expenseFingerprint(form) {
-    return JSON.stringify(Array.from(new FormData(form).entries()).filter(([,value]) => typeof value === "string"));
-  }
-  function watchExpenseDraft(form) {
-    if (form) form.dataset.expenseBaseline = expenseFingerprint(form);
-  }
-  function expenseDraftActive(form) {
-    return Boolean(form && (form.dataset.saving === "1" || receiptFileByForm.get(form) ||
-      (form.dataset.expenseBaseline !== undefined && form.dataset.expenseBaseline !== expenseFingerprint(form))));
-  }
-  window.addEventListener("beforeunload", event => {
-    if (!expenseDraftActive(document.querySelector('#modalBody [data-form="expense"], #modalBody #editRecordForm[data-expense-edit]')) &&
-        !expenseDraftActive(document.getElementById("quickExpenseForm")) &&
-        !document.querySelector("[data-expense-row-form]")) return;
-    event.preventDefault();
-    event.returnValue = "";
-  });
-
   async function saveForm(event) {
     event.preventDefault();
     const form = event.currentTarget;
@@ -6657,7 +6727,7 @@
     try {
       if (!state.demoMode) {
         if (type === "settlement") Object.assign(record, await persistVerifiedSettlement(form, record));
-        else { const result = await api(`add${type[0].toUpperCase()}${type.slice(1)}`, authPayload({ record })); if (type === "expense" && journeyExpenseWaiting(result, form)) return; if (type === "expense") financialMutationRevision++; }
+        else { const result = await api(`add${type[0].toUpperCase()}${type.slice(1)}`, authPayload({ record })); if (type === "expense") { clearExpenseDraft(form); if (journeyExpenseWaiting(result, form)) return; financialMutationRevision++; } }
       }
       let receiptWarning = "";
       const receipt = type === "expense" ? receiptFileByForm.get(form) : null;
