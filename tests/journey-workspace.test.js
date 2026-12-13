@@ -160,3 +160,9 @@ test("Expense preferences isolate trips, accounts, and demo activity",()=>{
  assert.notEqual(key,c.expensePreferenceKey({...base,data:{trip:{tripId:"KER27"}}}));
  assert.equal(c.expensePreferenceKey({...base,accountUsername:""}),"");
 });
+
+test("Opening a trip renders Overview even when it is already the selected tab",()=>{
+ const calls=[]; const state={tab:"overview"};const el={textContent:""};
+ const c=vm.createContext({state,canViewItinerary:()=>true,canViewExperiences:()=>true,canViewPlaces:()=>true,canViewExpenses:()=>true,canViewTravellers:()=>true,canPrintReports:()=>true,persistSession:()=>{},mtFadeView:()=>{},document:{documentElement:{style:{},scrollTo(){}}},window:{scrollTo(){}},$:()=>el,$$:()=>[],labels:{overview:"Overview"},render:()=>calls.push("render"),loadTripSection:tab=>calls.push(tab)});
+ vm.runInContext(between("  function setTab(","  function heading("),c);c.setTab("overview");assert.deepEqual(calls,["render","overview"]);
+});
