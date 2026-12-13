@@ -77,12 +77,12 @@ test("HTML or redirected response cannot poison cached stylesheet",async()=>{
   w.state({online:false});
   assert.equal((await w.navigate("app.css?v=1","cors")).body,"valid css");
 });
-test("versioned asset refreshes in background, tolerates cache write failure",async()=>{
+test("versioned application asset returns fresh content, tolerates cache write failure",async()=>{
   const w=setup("sw.js","https://mytrip.sutartech.com/");
   w.state({body:"old",type:"text/css"});
   await w.navigate("app.css?v=1","cors");
   w.state({body:"new"});
-  assert.equal((await w.navigate("app.css?v=1","cors")).body,"old");
+  assert.equal((await w.navigate("app.css?v=1","cors")).body,"new");
   w.state({online:false});
   assert.equal((await w.navigate("app.css?v=1","cors")).body,"new");
   w.state({online:true,body:"fresh uncached",failWrite:true});
