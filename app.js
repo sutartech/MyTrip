@@ -4401,7 +4401,7 @@
     responsiveRenderPending = false;
     updateTripHeaderCollage();
     const renderers = { overview: renderOverview, itinerary: renderItinerary, documents: renderDocuments, experiences: renderExperiences, photos: renderPhotos, places: renderPlaces, expenses: renderExpenses, people: renderPeople, checklist: renderChecklist, print: renderPrint, help: renderHelp };
-    $("#view").innerHTML = (state.tab === "overview" ? greetingStrip() : "") + accessNotice() + tripAnnouncementTicker() + renderers[state.tab]() + (state.tab === "overview" ? weatherSlot() + rateReminder() : "");
+    $("#view").innerHTML = (state.tab === "overview" ? greetingStrip() : "") + accessNotice() + tripAnnouncementTicker() + renderers[state.tab]() + (state.tab === "overview" ? weatherSlot() + rateReminder() : "") + (state.demoMode ? '<div class="demo-feedback-bar demo-feedback-end"><span>Finished testing this feature?</span><button type="button" data-demo-feedback>★ Rate &amp; feedback</button></div>' : "");
     maybeWelcome(); if (state.tab === "overview") loadWeather();
     if (state.tab === "itinerary" && planMapOpen()) { try { initPlanMap(); } catch (error) {} }
     if (state.tab === "places") { try { initPlacesMap(); } catch (error) {} }
