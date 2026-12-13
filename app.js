@@ -1375,7 +1375,7 @@
     const stage = tripOverviewStage(today);
     const sortedItinerary = [...state.data.itinerary].sort((a, b) => `${a.date}${a.time}`.localeCompare(`${b.date}${b.time}`));
     const upcoming = (stage === "completed" ? sortedItinerary.slice(-3).reverse() : sortedItinerary.filter((item) => String(item.date || "") >= today).slice(0, 3));
-    const recentExpenses = [...state.data.expenses].sort((a, b) => `${b.date || ""}${b.id || ""}`.localeCompare(`${a.date || ""}${a.id || ""}`)).slice(0, 4);
+    const recentExpenses = newestExpenseEntries(state.data.expenses).slice(0, 4);
     const categoryTotals = canViewExpenses() ? Object.entries(state.data.expenses.reduce((totals, expense) => {
       const category = String(expense.category || "Other").trim() || "Other";
       totals[category] = (totals[category] || 0) + Number(expense.amount || 0);
@@ -2439,7 +2439,7 @@
     form.addEventListener("submit", async (event) => {
       event.preventDefault();
       const values = Object.fromEntries(new FormData(form).entries());
-      const record = { id: planExpensePrefix + item.id, ...values, amount: Number(values.amount), createdBy: state.currentUser };
+      const record = { id: planExpensePrefix + item.id, ...values, amount: Number(values.amount), createdBy: state.currentUser, ...(existing ? {} : {createdAt:new Date().toISOString()}) };
       const submit = form.querySelector("button[type=submit]");
       submit.disabled = true; submit.textContent = "Saving…";
       try {
@@ -3339,6 +3339,20 @@
     return mtIsPhone() ? mtMoneyMobile() : renderExpenseWorkspace(false);
   }
 
+  // Entry time is independent of the actual bill date; editing a bill does not
+  // make it a new entry. Legacy rows without timestamps retain reverse register order.
+  function newestExpenseEntries(expenses) {
+    const entryTime = row => {
+      const raw = row.createdAt;
+      const created = typeof raw === "number" ? raw : Date.parse(String(raw || ""));
+      if (Number.isFinite(created) && created > 0) return created;
+      const match = String(row.id || "").match(/^(\d{13})-/);
+      return match ? Number(match[1]) : 0;
+    };
+    return expenses.map((row,index)=>({row,index,time:entryTime(row)}))
+      .sort((a,b)=>b.time-a.time || b.index-a.index).map(item=>item.row);
+  }
+
   function journeyFilteredExpenses(expenses) {
     const f = state.expenseFilters || {}, terms = String(f.query || "").trim().toLowerCase().split(/\s+/).filter(Boolean);
     return filterExpensesBySharing(expenses.filter(e => {
@@ -3369,7 +3383,7 @@
 
   function journeyQueuedExpenses() {
     if (state.demoMode) return "";
-    const pending = readOfflineQueue().filter(item => queueEntryForCurrentAccess(item) && (item.action === "addExpense" || item.payload.sheet === "Expenses"));
+    const pending = readOfflineQueue().filter(item => queueEntryForCurrentAccess(item) && (item.action === "addExpense" || item.payload.sheet === "Expenses")).sort((a,b)=>Number(b.at||0)-Number(a.at||0));
     if (!pending.length) return "";
     return `<section class="journey-pending" aria-label="Unsynced expense changes"><header><b>${pending.length} expense change${pending.length === 1 ? "" : "s"} on this device</b><button type="button" data-review-offline>Review &amp; retry</button></header><p>Waiting entries have not been confirmed in Google Sheets. Refresh after syncing to verify current totals and settlement.</p><ul>${pending.map(item => `<li><span>${esc(item.payload.record?.label || (item.action === "deleteRecord" ? "Delete expense" : "Expense correction"))}</span><b>${item.status === "failed" ? "Retry needed" : "Waiting to sync"}</b></li>`).join("")}</ul></section>`;
   }
@@ -3378,9 +3392,9 @@
     const view = ["expenses", "paid", "division", "settle"].includes(state.expenseView) ? state.expenseView : "expenses";
     const budget = Number(state.data.trip.budget || 0), total = spent(), left = budget - total;
     const travellerFilter = state.expenseTravellerFilter || "";
-    const visibleExpenses = journeyFilteredExpenses(state.data.expenses);
+    const visibleExpenses = newestExpenseEntries(journeyFilteredExpenses(state.data.expenses));
     const filteredTotal = visibleExpenses.reduce((sum, e) => sum + Math.round(Number(e.amount || 0) * 100), 0) / 100;
-    const rows = [...visibleExpenses].sort((a, b) => `${b.date || ""}${b.id || ""}`.localeCompare(`${a.date || ""}${a.id || ""}`)).map((expense) => {
+    const rows = visibleExpenses.map((expense) => {
       if (String(state.expenseRowEditId) === String(expense.id)) return renderExpenseRowEditor(expense);
       const editable = canEditRecords("Expenses", expense);
       const directEdit = editable ? `<button type="button" class="expense-direct-edit" data-edit data-sheet="Expenses" data-id="${esc(expense.id)}">Edit</button>` : "";
@@ -3388,9 +3402,9 @@
       const deleteAction = isAdmin() ? `<button class="delete" data-delete-expense="${esc(expense.id)}">Delete</button>` : "";
       return `<div class="expense-row"><span class="expense-description"><i>₹</i><span><b>${esc(expense.label)}</b>${expenseShareBadge(expense)}<small class="journey-entry-status">${state.demoMode ? "Demo record" : "Saved record"}</small></span></span><span>${displayDate(expense.date)}</span><span><em class="expense-category">${esc(expense.category || "Other")}</em></span><span><b class="expense-payer">${esc(expense.paidBy || "Not specified")}</b></span><span class="expense-amount"><strong>${money.format(expense.amount)}</strong></span><span class="expense-row-actions"><button type="button" data-view-expense="${esc(expense.id)}">View</button>${directEdit}${expense.receiptUrl || editable ? `<button class="receipt-btn${expense.receiptUrl ? " has" : ""}" data-receipt-open="${esc(expense.id)}" title="${expense.receiptUrl ? "View receipt" : "Add receipt photo"}">🧾</button>` : ""}${editActions || deleteAction ? `<details class="sp-row-menu"><summary aria-label="Edit or delete expense">•••</summary><div>${editActions}${deleteAction}</div></details>` : ""}</span></div>`;
     }).join("");
-    const mobileRows = [...visibleExpenses].sort((a,b) => `${b.date || ""}${b.id || ""}`.localeCompare(`${a.date || ""}${a.id || ""}`)).map(e => `<article class="journey-mobile-bill"><button type="button" class="mt-xrow expense-compact-card" data-view-expense="${esc(e.id)}">${renderCompactExpenseContent(e)}</button><div class="journey-mobile-bill-actions"><small>${state.demoMode ? "Demo record" : "Saved record"}</small>${e.receiptUrl || canEditRecords("Expenses", e) ? `<button type="button" class="receipt-btn${e.receiptUrl ? " has" : ""}" data-receipt-open="${esc(e.id)}">${e.receiptUrl ? "Receipt" : "Add receipt"}</button>` : ""}${canEditRecords("Expenses", e) ? `<button type="button" data-edit data-sheet="Expenses" data-id="${esc(e.id)}">Edit</button>` : ""}${isAdmin() ? `<button type="button" data-delete-expense="${esc(e.id)}">Delete</button>` : ""}</div></article>`).join("");
+    const mobileRows = visibleExpenses.map(e => `<article class="journey-mobile-bill"><button type="button" class="mt-xrow expense-compact-card" data-view-expense="${esc(e.id)}">${renderCompactExpenseContent(e)}</button><div class="journey-mobile-bill-actions"><small>${state.demoMode ? "Demo record" : "Saved record"}</small>${e.receiptUrl || canEditRecords("Expenses", e) ? `<button type="button" class="receipt-btn${e.receiptUrl ? " has" : ""}" data-receipt-open="${esc(e.id)}">${e.receiptUrl ? "Receipt" : "Add receipt"}</button>` : ""}${canEditRecords("Expenses", e) ? `<button type="button" data-edit data-sheet="Expenses" data-id="${esc(e.id)}">Edit</button>` : ""}${isAdmin() ? `<button type="button" data-delete-expense="${esc(e.id)}">Delete</button>` : ""}</div></article>`).join("");
     const actions = `<div class="journey-expense-actions">${canAdd("expense") ? `<button type="button" data-text-import="auto">Paste &amp; import</button>` : ""}${isAdmin() ? `<button type="button" data-quick-expense-links>Quick expense links</button>` : ""}${canPrintReports() ? `<button type="button" data-print="expenses">▤ Print expenses</button>` : ""}<button type="button" data-expense-jump="paid">Cash borrowed / returned →</button></div>`;
-    const bills = `<section class="table-panel expense-record-panel"><div class="table-headline"><div><span class="kicker">SAVED BILLS</span><h2>Expense register</h2></div>${!phone && canPrintReports() ? printOptionsMenu(`<label class="plan-print-line"><span>Column widths</span><button type="button" class="plan-tool" data-reset-expense-columns>⇔ Reset</button></label>`) : ""}</div>${journeyExpenseFilters()}<p class="expense-filter-result" role="status"><b>${visibleExpenses.length} of ${state.data.expenses.length} expenses · ${money.format(filteredTotal)} shown</b><span>Whole trip: ${money.format(total)} · filters affect this list only</span></p>${visibleExpenses.length ? phone ? `<div class="mt-xlist">${mobileRows}</div>` : `<div class="expense-table expense-action-table" style="${expenseColumnStyle()}"><div class="expense-table-header">${expenseColumnLabels.map((label, index) => `<span>${label}${index < expenseColumnLabels.length - 1 ? `<i class="expense-col-grip" data-exp-col="${index}" title="Drag to resize this column">⋮⋮</i>` : ""}</span>`).join("")}</div>${rows}</div>` : `<div class="expense-empty-row"><b>${state.data.expenses.length ? "No bills match these filters" : "Your first expense starts here"}</b><p>${state.data.expenses.length ? "Clear filters or choose a wider date range." : "Add a bill, scan a receipt or paste expense text."}</p><button type="button" ${state.data.expenses.length ? "data-journey-clear" : 'data-add="expense"'}>${state.data.expenses.length ? "Clear filters" : "Add expense"}</button></div>`}</section>`;
+    const bills = `<section class="table-panel expense-record-panel"><div class="table-headline"><div><span class="kicker">SAVED BILLS</span><h2>Expense register</h2></div>${!phone && canPrintReports() ? printOptionsMenu(`<label class="plan-print-line"><span>Column widths</span><button type="button" class="plan-tool" data-reset-expense-columns>⇔ Reset</button></label>`) : ""}</div>${journeyExpenseFilters()}<p class="expense-filter-result" role="status"><b>${visibleExpenses.length} of ${state.data.expenses.length} expenses · ${money.format(filteredTotal)} shown</b><span>Newest entries first · Whole trip: ${money.format(total)} · filters affect this list only</span></p>${visibleExpenses.length ? phone ? `<div class="mt-xlist">${mobileRows}</div>` : `<div class="expense-table expense-action-table" style="${expenseColumnStyle()}"><div class="expense-table-header">${expenseColumnLabels.map((label, index) => `<span>${label}${index < expenseColumnLabels.length - 1 ? `<i class="expense-col-grip" data-exp-col="${index}" title="Drag to resize this column">⋮⋮</i>` : ""}</span>`).join("")}</div>${rows}</div>` : `<div class="expense-empty-row"><b>${state.data.expenses.length ? "No bills match these filters" : "Your first expense starts here"}</b><p>${state.data.expenses.length ? "Clear filters or choose a wider date range." : "Add a bill, scan a receipt or paste expense text."}</p><button type="button" ${state.data.expenses.length ? "data-journey-clear" : 'data-add="expense"'}>${state.data.expenses.length ? "Clear filters" : "Add expense"}</button></div>`}</section>`;
     const content = view === "expenses" ? `${journeyQueuedExpenses()}${bills}<details class="mp-disclosure sp-details"><summary>Expense tools & cash ledger</summary>${actions}</details>`
       : view === "paid" ? `<section class="traveller-expense-panel" data-expense-paid-panel><div class="traveller-expense-heading"><div><span class="kicker">WHO PAID</span><h2>Money advanced for trip bills</h2><p>Whole-trip totals. Family Division shows who shares each bill; Settle Up shows repayment still due.</p></div><strong>${money.format(total)}</strong></div>${renderExpensePaidBreakdown(state.data.expenses)}</section><details class="journey-chart"><summary>Spending by category &amp; day</summary>${renderSpendChart(total, budget)}</details>${renderCashLedger()}`
       : view === "division" ? `<div class="journey-view-intro"><h2>Family division</h2><p>Whole-trip shares for every bill. Borrowing and repayments are kept separate.</p></div>${renderExpenseSharingSummary()}`
@@ -6750,7 +6764,7 @@
     if (type === "settlement") { record.amount = Number(record.amount); record.settledBy = state.currentUser; record.createdAt = new Date().toISOString(); state.mtSettleOpen = true; }
     record.createdBy = type === "experience" ? values.writer : state.currentUser;
     record.createdByAccount = isAdmin() ? `administrator:${state.accountUsername}` : state.travellerId ? `traveller:${state.travellerId}` : `shared:${state.data.trip.tripId}`;
-    if (type === "expense") record.id = expenseAttemptId(form, record);
+    if (type === "expense") { record.id = expenseAttemptId(form, record); record.createdAt = new Date(Number(record.id.split("-")[0]) || Date.now()).toISOString(); }
     const collection = { plan: "itinerary", place: "places", expense: "expenses", experience: "experiences", member: "members", settlement: "settlements" }[type];
     try {
       if (!state.demoMode) {
