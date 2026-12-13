@@ -187,3 +187,21 @@ test("Unchanged expense retry keeps its ID, while changed or separate entries ge
  assert.equal(c.expenseAttemptId(form,{id:"c",amount:200,label:"Lunch"}),"c");
  assert.equal(c.expenseAttemptId(other,{id:"d",amount:100,label:"Lunch"}),"d");
 });
+
+test("Newest expense entries appear first regardless of bill date or later edits",()=>{
+ const c=vm.createContext({});
+ vm.runInContext(between("  function newestExpenseEntries(","  function journeyFilteredExpenses("),c);
+ const rows=[
+  {id:"legacy1",date:"2026-12-10"},
+  {id:"legacy2",date:"2026-12-11"},
+  {id:"1797000000000-a",date:"2026-12-13",updatedAt:"2026-12-14T00:00:00Z"},
+  {id:"1797100000000-b",date:"2026-11-01"},
+  {id:"plan-payment",createdAt:"2026-12-13T23:00:00Z",date:"2026-10-01"}
+ ];
+ const before=JSON.stringify(rows);
+ assert.deepEqual(Array.from(c.newestExpenseEntries(rows),r=>r.id),["plan-payment","1797100000000-b","1797000000000-a","legacy2","legacy1"]);
+ assert.equal(JSON.stringify(rows),before);
+ assert.deepEqual(Array.from(c.newestExpenseEntries([])),[]);
+ assert.ok(source.includes("newestExpenseEntries(journeyFilteredExpenses(state.data.expenses))"));
+ assert.ok(source.includes("const mobileRows = visibleExpenses.map"));
+});
