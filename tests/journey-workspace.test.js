@@ -112,3 +112,20 @@ test("Quick expense suggests recognised categories but preserves explicit choice
  label.value="Taxi";handlers.label();assert.equal(category.value,"Local travel");
  category.value="Stay";handlers.category();label.value="Dinner";handlers.label();assert.equal(category.value,"Stay");
 });
+
+test("Scenic cover themes choose local destination artwork without changing uploaded photos",()=>{
+ const c=vm.createContext({});vm.runInContext(between("  function libraryCoverTheme(","  function libraryCover("),c);
+ assert.equal(c.libraryCoverTheme({destination:"Goa"}),"coast");
+ assert.equal(c.libraryCoverTheme({destination:"Alappuzha"}),"water");
+ assert.equal(c.libraryCoverTheme({destination:"Mysuru"}),"heritage");
+ assert.equal(c.libraryCoverTheme({destination:"Ooty"}),"mountain");
+ assert.equal(c.libraryCoverTheme({destination:"Other"}),"journey");
+});
+test("One-tap expense presets set a description and category and focus amount without submitting",()=>{
+ const label={value:"",addEventListener(){}},category={value:"",addEventListener(){}},amount={focus(){focused++}};
+ let clicked,focused=0;
+ const button={dataset:{expensePreset:"5"},addEventListener(event,fn){clicked=fn}};
+ const c=vm.createContext({});vm.runInContext(between("  function expenseEntryPresets(","  function mtExpenseSheet("),c);
+ c.bindQuickExpenseEntry({elements:{label,category,amount},querySelectorAll:()=>[button]});
+ clicked();assert.equal(label.value,"Entry tickets");assert.equal(category.value,"Activities");assert.equal(focused,1);
+});
