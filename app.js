@@ -839,19 +839,25 @@
     const requestKey = `${state.data.trip.tripId}:${tab}`;
     const principal = `${state.accessRole}:${state.accountUsername}:${state.travellerId}`;
     const revision = financialMutationRevision;
-    if (sectionRequest === requestKey) return;
-    sectionRequest = requestKey;
+    // Keep each in-flight section distinct even during rapid A → B → A navigation.
+    const pending = loadTripSection.pending || (loadTripSection.pending = new Set());
+    const scopedKey = `${principal}:${requestKey}`;
+    if (pending.has(scopedKey)) return;
+    pending.add(scopedKey); sectionRequest = requestKey;
     document.body.classList.add("section-refreshing");
     try {
       const section = await api("getTripSection", authPayload({ section: tab }));
-      if (!state.data || revision !== financialMutationRevision || requestKey !== `${state.data.trip.tripId}:${tab}` || principal !== `${state.accessRole}:${state.accountUsername}:${state.travellerId}`) return;
+      if (!state.data || revision !== financialMutationRevision || requestKey !== `${state.data.trip.tripId}:${tab}` || principal !== `${state.accessRole}:${state.accountUsername}:${state.travellerId}` || state.tab !== tab) return;
+      // Do not replace an inline editor while the section response was in flight.
+      if (state.expenseRowEditId || state.planRowEditId || state.planRowDeleteId) return;
       mergeTripSection(section);
       const y = window.scrollY; render(); hydrateShell(); updatePrintArea(); try { window.scrollTo(0, y); } catch {}
     } catch (error) {
       if (force) toast(error.message, true);
     } finally {
+      pending.delete(scopedKey);
       if (sectionRequest === requestKey) sectionRequest = "";
-      document.body.classList.remove("section-refreshing");
+      if (!pending.size) document.body.classList.remove("section-refreshing");
     }
   }
 
@@ -1079,7 +1085,7 @@
       button.classList.toggle("active", active);
       if (active) button.setAttribute("aria-current", "page"); else button.removeAttribute("aria-current");
     });
-    render(); window.scrollTo({ top: 0, behavior: "auto" }); if (tab === "documents") loadTripDocuments(true); else loadTripSection(tab);
+    render(); window.scrollTo({ top: 0, behavior: "auto" }); if (tab === "documents") loadTripDocuments(); else loadTripSection(tab);
   }
 
   function heading(kicker, title, action = "", add = "") { return `<div class="view-head"><div><span class="kicker">${kicker}</span><h2>${title}</h2><p>${action}</p></div>${add && canAdd(add) ? `<button class="primary" data-add="${add}">＋ Add ${add}</button>` : ""}</div>`; }
@@ -3708,12 +3714,16 @@
 
   let pulling = false;
   async function pullRefresh(quiet = false) {
-    if (pulling || !state.data || state.demoMode) return; pulling = true;
+    if (pulling || !state.data || state.demoMode || navigator.onLine === false) return;
+    if (state.expenseRowEditId || state.planRowEditId || state.planRowDeleteId) { if (!quiet) toast("Finish your current edit before refreshing."); return; }
+    const tab = state.tab || "overview";
+    if (quiet && (flushingQueue || loadTripSection.pending?.has(`${state.accessRole}:${state.accountUsername}:${state.travellerId}:${state.data.trip.tripId}:${tab}`))) return;
+    pulling = true;
     const revision = financialMutationRevision, tripId = state.data.trip.tripId;
     const principal = `${state.accessRole}:${state.accountUsername}:${state.travellerId}`;
     try {
-      const fresh = await api("getTripSection", authPayload({ section: state.tab || "overview" }));
-      if (!state.data || revision !== financialMutationRevision || state.data.trip.tripId !== tripId || principal !== `${state.accessRole}:${state.accountUsername}:${state.travellerId}`) return;
+      const fresh = await api("getTripSection", authPayload({ section: tab }));
+      if (!state.data || revision !== financialMutationRevision || state.data.trip.tripId !== tripId || principal !== `${state.accessRole}:${state.accountUsername}:${state.travellerId}` || (state.tab || "overview") !== tab || state.expenseRowEditId || state.planRowEditId || state.planRowDeleteId) return;
       mergeTripSection(fresh);
       saveOfflineTripCache({ ...(readOfflineTripCache(state.data.trip.tripId) || {}), data: state.data });
       hydrateShell(); render(); updatePrintArea(); setOfflineState(false); if (!quiet) toast("This section is up to date");
@@ -4580,15 +4590,16 @@
    * version of a note (an earlier line count) on the second machine.
    */
   async function refreshStickyNotes(force = false) {
-    if (state.demoMode || !state.data || stickyRefreshing) return;
-    if (!force && Date.now() - stickyRefreshAt < 4000) return;
+    if (state.demoMode || !state.data || stickyRefreshing || navigator.onLine === false) return;
+    if (!force && Date.now() - stickyRefreshAt < 20000) return;
     if (stickyPendingSaves.size || stickyEditingNow() || Date.now() - stickyLocalChangeAt < 10000) return;
     stickyRefreshing = true;
+    const principal = `${state.accessRole}:${state.accountUsername}:${state.travellerId}:${state.data.trip.tripId}`;
     const badge = $("#stickyRefreshButton");
     if (badge) badge.classList.add("busy");
     try {
       const fresh = await api("getTripSection", authPayload({ section: "sticky" }));
-      if (fresh && fresh.trip && String(fresh.trip.tripId) === String(state.data.trip.tripId)) {
+      if (fresh && fresh.trip && state.data && principal === `${state.accessRole}:${state.accountUsername}:${state.travellerId}:${state.data.trip.tripId}` && String(fresh.trip.tripId) === String(state.data.trip.tripId)) {
         stickyRefreshAt = Date.now();
         if (stickyPendingSaves.size || stickyEditingNow() || Date.now() - stickyLocalChangeAt < 10000) return;
         const before = stickySignature(stickyNotes);
