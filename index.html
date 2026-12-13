@@ -39,8 +39,8 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="preload" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&amp;display=swap" as="style" onload="this.onload=null;this.rel='stylesheet'">
   <noscript><link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&amp;display=swap" rel="stylesheet"></noscript>
-  <link rel="stylesheet" href="app.css?v=4.100.21&fix=journey-archive-columns">
-  <link rel="stylesheet" href="journey.css?v=4.100.21">
+  <link rel="stylesheet" href="app.css?v=4.100.22&fix=journey-archive-columns">
+  <link rel="stylesheet" href="journey.css?v=4.100.22">
   <link rel="stylesheet" href="mobile-accessibility.css?v=5">
 
   <style>
@@ -350,12 +350,39 @@ html body .expense-preset-strip button[aria-pressed="true"]{background:#116e66!i
 @media(max-width:600px){html body .dashboard:not(.hidden) .workspace>.topbar{padding:8px 10px!important}html body .dashboard:not(.hidden) .workspace>.topbar>.top-actions{justify-content:flex-end!important}html body .dashboard:not(.hidden) .workspace>.topbar .topbar-signout{min-height:44px!important}html body .dashboard:not(.hidden) .workspace>.topbar .top-trip-copy>strong{font-size:16px!important}}
 @media print{html body .dashboard:not(.hidden) .workspace>.topbar{display:none!important}html body #printArea tr{break-inside:avoid;page-break-inside:avoid}html body #printArea thead{display:table-header-group}}
 </style>
+
+<style id="mytrip-compact-library">
+/* Final compact spacing and natural-width account actions. */
+html body #accountHubContent{padding:6px clamp(8px,1.5vw,16px) 14px!important}
+html body #accountHubContent>.account-hub-shell.ex-library{padding:0!important;gap:8px!important;max-width:1120px!important;margin:0 auto!important}
+html body #demoHubFeedback:not([hidden]){margin:6px auto 4px!important;width:calc(100% - 24px)!important;max-width:1120px!important;padding:5px 10px!important;min-height:0!important;gap:8px!important;box-sizing:border-box}
+html body #demoHubFeedback button{min-height:32px!important;padding:6px 10px!important;font-size:12px!important}
+html body .ex-library .signature-heading{grid-template-columns:minmax(0,1.3fr) minmax(95px,.55fr) minmax(165px,240px)!important;padding:8px 12px!important;gap:10px!important;min-height:0!important}
+html body .ex-library .signature-heading .ex-library-title h1{font-size:clamp(22px,2.4vw,29px)!important;line-height:1.1!important}
+html body .ex-library .signature-heading .ex-library-title p{margin:3px 0 5px!important}
+html body .ex-library .signature-heading .ex-primary{min-height:34px!important;padding:6px 12px!important;font-size:12px!important}
+html body .ex-library .signature-heading .ex-hero-stats{gap:4px!important;margin-top:6px!important}
+html body .ex-library .signature-heading .ex-hero-stats span{padding:3px 6px!important;font-size:10px!important;white-space:nowrap}
+html body .ex-library .signature-heading .ex-hero-stats b{font-size:13px!important}
+html body .signature-heading .signature-route svg{max-height:66px!important}
+html body .signature-heading .signature-route span{font-size:10px!important}
+html body .signature-heading .ex-library-brand{max-width:240px!important;width:100%!important}
+html body .ex-library .ex-library-list{gap:7px!important}
+html body .ex-library .trip-library-tools{padding:5px!important;gap:5px!important}
+html body .dashboard:not(.hidden) .journey-access{flex-wrap:wrap!important;gap:6px!important}
+html body .dashboard:not(.hidden) .journey-access>div{display:flex!important;flex:0 1 auto!important;flex-wrap:wrap!important;justify-content:flex-end!important;align-items:center!important;gap:6px!important;min-width:0!important}
+html body .dashboard:not(.hidden) .journey-access>div>.quick-find-trigger,html body .dashboard:not(.hidden) .journey-access>div>.journey-account-tools{flex:0 0 auto!important;width:auto!important;min-width:max-content!important;max-width:none!important;white-space:nowrap!important}
+html body .dashboard:not(.hidden) .journey-access>div>.quick-find-trigger,html body .dashboard:not(.hidden) .journey-access>div>.journey-account-tools>summary{min-height:34px!important;padding:6px 9px!important;font-size:12px!important;line-height:1.2!important;box-sizing:border-box}
+html body .dashboard:not(.hidden) .journey-access>div>.quick-find-trigger kbd{display:none!important}
+@media(max-width:720px){html body .ex-library .signature-heading{grid-template-columns:minmax(0,1fr) minmax(0,.9fr)!important;gap:7px!important;padding:8px!important}html body .signature-heading .signature-route{display:none!important}html body .ex-library .signature-heading .ex-primary{min-height:40px!important}html body .dashboard:not(.hidden) .journey-access>div>.quick-find-trigger,html body .dashboard:not(.hidden) .journey-access>div>.journey-account-tools>summary{min-height:40px!important;font-size:11px!important}}
+@media(max-width:340px){html body .ex-library .signature-heading{grid-template-columns:1fr!important}}
+</style>
 </head>
 <body class="journey-release">
   <a class="skip-link" href="#view">Skip to trip content</a>
   <div class="app-progress hidden" id="appProgress" role="progressbar" aria-label="MyTrip is working" aria-hidden="true"><i></i></div>
   <section class="quick-expense-screen hidden" id="quickExpenseScreen" aria-label="Quick expense entry">
-            <header class="quick-expense-topbar"><a class="brand" href="./"><i>↗</i> mytrip</a><div class="quick-expense-versions"><span>FE <b id="quickExpenseFrontendVersion">v4.100.21</b></span><span>BE <b id="quickExpenseBackendVersion">—</b></span></div><a class="quick-expense-login-link" href="./?account=1">Account sign in</a></header>
+            <header class="quick-expense-topbar"><a class="brand" href="./"><i>↗</i> mytrip</a><div class="quick-expense-versions"><span>FE <b id="quickExpenseFrontendVersion">v4.100.22</b></span><span>BE <b id="quickExpenseBackendVersion">—</b></span></div><a class="quick-expense-login-link" href="./?account=1">Account sign in</a></header>
     <main id="quickExpenseContent"><div class="quick-expense-loading"><i>₹</i><h1>Opening your expense form…</h1><p>Checking this personal link securely.</p></div></main>
   </section>
   <section class="access-screen" id="accessScreen">
@@ -388,7 +415,7 @@ html body .expense-preset-strip button[aria-pressed="true"]{background:#116e66!i
             <header><i>◆</i><div><h3 id="sharedAccessTitle">Open one trip with shared access</h3><p>Use the trip code and shared trip password supplied for that trip.</p></div></header>
             <form id="joinForm" class="visible-shared-form"><div class="shared-field-grid"><label>Trip code<input name="tripId" id="joinTripId" placeholder="e.g. GOA26" autocomplete="off" required></label><label>Shared trip password<input name="pin" type="password" maxlength="64" autocomplete="current-password" placeholder="Enter shared password" required></label></div><button class="secondary" type="submit">Open this trip →</button></form>
           </section>
-          <div class="version-strip" aria-label="Application versions"><span>FE <b id="loginFrontendVersion">v4.100.21</b></span><span>BE <b id="loginBackendVersion">Not connected</b></span></div>
+          <div class="version-strip" aria-label="Application versions"><span>FE <b id="loginFrontendVersion">v4.100.22</b></span><span>BE <b id="loginBackendVersion">Not connected</b></span></div>
           <a class="cache-clear-button" id="clearAppCache" href="repair.html?auto=1">↻ Clear cache &amp; update</a>
           <details class="login-more-options"><summary>Other setup tools</summary><div>
             
@@ -402,7 +429,7 @@ html body .expense-preset-strip button[aria-pressed="true"]{background:#116e66!i
   </section>
 
   <section class="account-hub hidden" id="accountHub">
-    <header class="account-hub-topbar"><a class="brand" href="#"><i>↗</i> mytrip</a><div><span id="hubAccountLabel">MY ACCOUNT</span><b id="hubVersion">FE v4.100.21 · BE —</b></div><time class="header-date-time" id="hubDateTime" aria-label="Current date and time">◆ Loading date and time…</time><span class="connection-status" id="hubConnectionStatus" role="status"><i></i><b>Online</b></span><button class="account-signout" id="hubSignOut" type="button">↪ Sign out</button></header>
+    <header class="account-hub-topbar"><a class="brand" href="#"><i>↗</i> mytrip</a><div><span id="hubAccountLabel">MY ACCOUNT</span><b id="hubVersion">FE v4.100.22 · BE —</b></div><time class="header-date-time" id="hubDateTime" aria-label="Current date and time">◆ Loading date and time…</time><span class="connection-status" id="hubConnectionStatus" role="status"><i></i><b>Online</b></span><button class="account-signout" id="hubSignOut" type="button">↪ Sign out</button></header>
     <div id="demoHubFeedback" class="demo-feedback-bar" hidden><span>Demo mode · Sample data</span><button type="button" data-demo-feedback>★ Rate &amp; feedback</button></div><main id="accountHubContent"></main>
   </section>
 
@@ -444,7 +471,7 @@ html body .expense-preset-strip button[aria-pressed="true"]{background:#116e66!i
             <button type="button" id="textSizeUp" aria-label="Larger text">A+</button>
           </span>
           <span class="connection-status" id="dashboardConnectionStatus" role="status"><i></i><b>Online</b></span>
-          <span class="version-badge" id="dashboardVersion">FE v4.100.21 · BE —</span>
+          <span class="version-badge" id="dashboardVersion">FE v4.100.22 · BE —</span>
           <button class="all-trips" id="allTripsButton">◆ All trips</button>
           <span class="access-badge" id="accessBadge">ADMINISTRATOR</span>
           <div class="avatars" id="topAvatars"></div>
@@ -496,8 +523,8 @@ html body .expense-preset-strip button[aria-pressed="true"]{background:#116e66!i
   <div class="toast hidden" id="toast" role="status"></div>
   <section class="print-area" id="printArea"></section>
 
-  <script defer src="config.js?v=4.100.21"></script>
-  <script defer src="app.js?v=4.100.21"></script>
+  <script defer src="config.js?v=4.100.22"></script>
+  <script defer src="app.js?v=4.100.22"></script>
 <nav class="mt-tabbar" id="mtTabbar" aria-label="Main" hidden>
       <button type="button" data-tab="overview" class="active"><i data-icon="overview"></i><span>Today</span></button>
       <button type="button" data-tab="itinerary"><i data-icon="itinerary"></i><span>Plan</span></button>
