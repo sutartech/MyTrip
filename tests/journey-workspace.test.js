@@ -92,3 +92,12 @@ test("Expense search matches multiple words across fields in any order",()=>{
  state.expenseFilters.query="2026-11-21 dinner";assert.deepEqual(Array.from(c.journeyFilteredExpenses(rows),e=>e.id),["a"]);
  state.expenseFilters.query=" ";assert.equal(c.journeyFilteredExpenses(rows).length,3);
 });
+
+test("Quick Find opens exact expense details without resetting the current page or filters",()=>{
+ const state={data:{expenses:[{id:"E1"},{id:"E2"}]}}, calls=[];
+ let allowed=true;
+ const c=vm.createContext({state,quickFindVisibleResults:[{target:"expenses",category:"EXPENSE",recordId:"E2"},{target:"expenses",category:"PAGE"},{target:"expenses",category:"EXPENSE",recordId:"missing"}],closeQuickFind:()=>{},canViewExpenses:()=>allowed,showExpenseDetails:id=>calls.push(["detail",id]),setTab:tab=>calls.push(["tab",tab]),toast:msg=>calls.push(["notice",msg])});
+ vm.runInContext(between("  function openQuickFindResult(","  function localDateKey("),c);
+ c.openQuickFindResult(0);c.openQuickFindResult(1);c.openQuickFindResult(2);allowed=false;c.openQuickFindResult(0);
+ assert.deepEqual(calls,[["detail","E2"],["tab","expenses"],["notice","Expense not found"],["notice","Expense access is not available"]]);
+});

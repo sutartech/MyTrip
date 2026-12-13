@@ -1124,7 +1124,7 @@
   function quickFindEntries() {
     if (!state.data) return [];
     const entries = [];
-    const add = (target, icon, category, title, detail = "", keywords = "") => entries.push({ target, icon, category, title: String(title || category), detail: String(detail || ""), keywords: String(keywords || "") });
+    const add = (target, icon, category, title, detail = "", keywords = "", recordId = "") => entries.push({ target, icon, category, title: String(title || category), detail: String(detail || ""), keywords: String(keywords || ""), recordId: String(recordId ?? "") });
     const pages = [
       ["overview", "⌂", "PAGE", "Overview", "Today’s Journey and trip summary", true],
       ["itinerary", "▦", "PAGE", "Itinerary", `${state.data.itinerary.length} plans`, canViewItinerary()],
@@ -1141,7 +1141,7 @@
     if (canViewPlaces()) state.data.places.forEach((item) => add("places", "⌖", "PLACE", item.name || "Saved place", [item.area, item.category, item.plannedDay].filter(Boolean).join(" · "), `${item.area || ""} ${item.category || ""} ${item.plannedDay || ""}`));
     if (canViewExperiences()) state.data.experiences.forEach((item) => add("experiences", "✍", "EXPERIENCE", item.place || "Trip memory", `${displayDate(item.date, { day: "numeric", month: "short" })} · ${item.writer || "Trip member"}`, `${item.note || ""} ${item.writer || ""} ${item.date || ""}`));
     state.data.photos.forEach((item) => add("photos", "▣", "PHOTO", item.caption || "Trip photo", `${item.uploadedBy || "Trip member"}${item.createdAt ? ` · ${displayDate(String(item.createdAt).slice(0, 10), { day: "numeric", month: "short" })}` : ""}`, `${item.uploadedBy || ""} ${item.createdAt || ""}`));
-    if (canViewExpenses()) state.data.expenses.forEach((item) => add("expenses", "₹", "EXPENSE", item.label || "Trip payment", `${money.format(item.amount || 0)} · ${item.paidBy || "Not specified"} · ${displayDate(item.date, { day: "numeric", month: "short" })}`, `${item.category || ""} ${item.paidBy || ""} ${item.notes || ""} ${item.date || ""}`));
+    if (canViewExpenses()) state.data.expenses.forEach((item) => add("expenses", "₹", "EXPENSE", item.label || "Trip payment", `${money.format(item.amount || 0)} · ${item.paidBy || "Not specified"} · ${displayDate(item.date, { day: "numeric", month: "short" })}`, `${item.category || ""} ${item.paidBy || ""} ${item.notes || ""} ${item.date || ""} ${item.amount ?? ""}`, item.id));
     if (canViewTravellers()) state.data.members.forEach((item) => add("people", "♙", "TRAVELLER", item.name || "Trip member", `${item.role || "Traveller"}${item.travellerId ? ` · ${item.travellerId}` : ""}`, `${item.travellerId || ""} ${item.role || ""}`));
     stickyNotes.filter((note) => !note.completed).forEach((item) => add("sticky", "✦", item.type.toUpperCase(), item.title, stickyDueText(item), item.body));
     return entries;
@@ -1181,7 +1181,13 @@
     const item = quickFindVisibleResults[Number(index)];
     if (!item) return;
     closeQuickFind();
-    if (item.target === "sticky") openStickyPanel(); else setTab(item.target);
+    if (item.target === "sticky") return openStickyPanel();
+    if (item.target === "expenses" && item.category === "EXPENSE" && item.recordId) {
+      if (!canViewExpenses()) return toast("Expense access is not available", true);
+      if (!state.data?.expenses?.some(expense => String(expense.id) === item.recordId)) return toast("Expense not found", true);
+      return showExpenseDetails(item.recordId);
+    }
+    setTab(item.target);
   }
 
   function localDateKey(date = new Date()) {
@@ -3355,7 +3361,7 @@
     const units = shareUnits().map((members) => ({ name: members.length > 1 ? `${members[0]} family` : members[0], members }));
     const allocations = expenseShareAllocations(expense, units), chosen = allocations.map(item => item.unit);
     const sharing = `<section class="expense-split-detail"><b>Who shares this expense</b><p>${chosen.length} ${chosen.length === 1 ? "share" : "shares"} · ${money.format(Number(expense.amount || 0))} counted once in the trip total</p><div>${allocations.map(({ unit, amount }) => `<span><b>${esc(unit.name)}</b><strong>${money.format(amount)}</strong></span>`).join("")}</div><small>Paid by ${esc(expense.paidBy || "Not specified")}. Settle Up combines all expenses and repayments.</small></section>`;
-    showModal("Expense details", `<div class="expense-view-card"><span class="expense-view-icon">₹</span><div><small>EXPENSE</small><h3>${esc(expense.label)}</h3><p>${esc(expense.notes || "No additional note")}</p></div><dl><div><dt>DATE</dt><dd>${displayDate(expense.date)}</dd></div><div><dt>CATEGORY</dt><dd>${esc(expense.category || "Other")}</dd></div><div><dt>PAID BY</dt><dd>${esc(expense.paidBy || "Not specified")}</dd></div><div><dt>AMOUNT</dt><dd>${money.format(expense.amount)}</dd></div></dl>${sharing}<div class="form-actions"><button id="closeExpenseView" type="button">Close</button>${canEditRecords("Expenses") ? `<button id="editExpenseFromView" type="button">Edit expense</button>` : ""}</div></div>`);
+    showModal("Expense details", `<div class="expense-view-card"><span class="expense-view-icon">₹</span><div><small>EXPENSE</small><h3>${esc(expense.label)}</h3><p>${esc(expense.notes || "No additional note")}</p></div><dl><div><dt>DATE</dt><dd>${displayDate(expense.date)}</dd></div><div><dt>CATEGORY</dt><dd>${esc(expense.category || "Other")}</dd></div><div><dt>PAID BY</dt><dd>${esc(expense.paidBy || "Not specified")}</dd></div><div><dt>AMOUNT</dt><dd>${money.format(expense.amount)}</dd></div></dl>${sharing}<div class="form-actions"><button id="closeExpenseView" type="button">Close</button>${canEditRecords("Expenses", expense) ? `<button id="editExpenseFromView" type="button">Edit expense</button>` : ""}</div></div>`);
     $("#closeExpenseView").addEventListener("click", closeModal);
     if ($("#editExpenseFromView")) $("#editExpenseFromView").addEventListener("click", () => showEditRecord("Expenses", expense.id));
   }
