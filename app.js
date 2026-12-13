@@ -3421,18 +3421,19 @@
   async function saveExpenseRow(event) {
     event.preventDefault();
     const form = event.target.closest("[data-expense-row-form]");
-    if (!form) return;
+    if (!form || form.dataset.saving === "1") return;
     const id = form.dataset.expenseRowForm;
     const expense = state.data.expenses.find((item) => String(item.id) === String(id));
     if (!expense || !canEditRecords("Expenses", expense)) return toast("Expense editing is not allowed for this account or this entry", true);
     const update = Object.fromEntries(new FormData(form).entries());
     update.amount = Number(update.amount);
     const submit = form.querySelector('button[type="submit"]');
-    submit.disabled = true; submit.textContent = "Saving…";
+    form.dataset.saving = "1"; submit.disabled = true; submit.textContent = "Saving…";
     try {
       if (!state.demoMode && journeyExpenseWaiting(await api("updateRecord", authPayload({ sheet: "Expenses", id, record: update })), form)) return;
       financialMutationRevision++; Object.assign(expense, update); state.expenseRowEditId = ""; render(); hydrateShell(); updatePrintArea(); toast("Expense row saved to Google Sheet");
-    } catch (error) { submit.disabled = false; submit.textContent = "Save row"; toast(error.message, true); }
+    } catch (error) { toast(error.message, true); }
+    finally { if (form.isConnected) { delete form.dataset.saving; submit.disabled = false; submit.textContent = "Save row"; } }
   }
 
   function showDeleteExpenseConfirmation(id) {
@@ -6581,7 +6582,7 @@
     if (type === "place") showModal("Save a place", `<form class="modal-form" data-form="place"><label>Place name<input name="name" placeholder="e.g. Dudhsagar Falls" required></label><label>Area or address<input name="area" placeholder="Goa" required></label><div class="form-row"><label>Category<select name="category"><option>Beach</option><option>Food</option><option>Culture</option><option>Nature</option><option>Shopping</option><option>Stay</option></select></label><label>Plan for<select name="plannedDay"><option>Unplanned</option><option>Day 1</option><option>Day 2</option><option>Day 3</option><option>Day 4</option><option>Day 5</option></select></label></div>${actions}</form>`);
     if (type === "expense") showModal("Add expense", mtExpenseSheet());
     if (type === "traveller") showModal("Add a traveller", `<form class="modal-form" data-form="member"><label>Name<input name="name" placeholder="Traveller’s name" required></label><label>Access role<select name="role"><option>Editor</option><option>Viewer</option></select></label>${actions}</form>`);
-    const form = $('#modalBody [data-form]'); if (type === "expense") { prepareExpenseSharing(form); bindQuickExpenseEntry(form); } if (form) form.addEventListener("submit", saveForm); const cancel = $('[data-cancel]'); if (cancel) cancel.addEventListener("click", closeModal);
+    const form = $('#modalBody [data-form]'); if (type === "expense") { prepareExpenseSharing(form); bindQuickExpenseEntry(form); watchExpenseDraft(form); } if (form) form.addEventListener("submit", saveForm); const cancel = $('[data-cancel]'); if (cancel) cancel.addEventListener("click", closeModal);
   }
 
   async function persistVerifiedSettlement(form, record) {
@@ -6607,6 +6608,33 @@
     return { ...record, ...stored, amount: Number(stored.amount) };
   }
 
+  // Reuse the reference for an unchanged retry, not for a separate new bill.
+  const expenseAttemptByForm = new WeakMap();
+  function expenseAttemptId(form, record) {
+    const signature = JSON.stringify(Object.fromEntries(Object.entries(record).filter(([key]) => key !== "id")));
+    const previous = expenseAttemptByForm.get(form);
+    if (previous && previous.signature === signature) return previous.id;
+    expenseAttemptByForm.set(form, { signature, id: record.id });
+    return record.id;
+  }
+  function expenseFingerprint(form) {
+    return JSON.stringify(Array.from(new FormData(form).entries()).filter(([,value]) => typeof value === "string"));
+  }
+  function watchExpenseDraft(form) {
+    if (form) form.dataset.expenseBaseline = expenseFingerprint(form);
+  }
+  function expenseDraftActive(form) {
+    return Boolean(form && (form.dataset.saving === "1" || receiptFileByForm.get(form) ||
+      (form.dataset.expenseBaseline !== undefined && form.dataset.expenseBaseline !== expenseFingerprint(form))));
+  }
+  window.addEventListener("beforeunload", event => {
+    if (!expenseDraftActive(document.querySelector('#modalBody [data-form="expense"], #modalBody #editRecordForm[data-expense-edit]')) &&
+        !expenseDraftActive(document.getElementById("quickExpenseForm")) &&
+        !document.querySelector("[data-expense-row-form]")) return;
+    event.preventDefault();
+    event.returnValue = "";
+  });
+
   async function saveForm(event) {
     event.preventDefault();
     const form = event.currentTarget;
@@ -6624,6 +6652,7 @@
     if (type === "settlement") { record.amount = Number(record.amount); record.settledBy = state.currentUser; record.createdAt = new Date().toISOString(); state.mtSettleOpen = true; }
     record.createdBy = type === "experience" ? values.writer : state.currentUser;
     record.createdByAccount = isAdmin() ? `administrator:${state.accountUsername}` : state.travellerId ? `traveller:${state.travellerId}` : `shared:${state.data.trip.tripId}`;
+    if (type === "expense") record.id = expenseAttemptId(form, record);
     const collection = { plan: "itinerary", place: "places", expense: "expenses", experience: "experiences", member: "members", settlement: "settlements" }[type];
     try {
       if (!state.demoMode) {
@@ -6765,11 +6794,13 @@
     if (sheet === "Expenses") fields = `<label>Expense description<input name="label" value="${esc(record.label)}" required></label><div class="form-row"><label>Amount<input name="amount" type="number" min="0.01" step="0.01" value="${esc(record.amount)}" required></label><label>Date<input name="date" type="date" value="${esc(record.date)}" required></label></div><div class="form-row"><label>Category<input name="category" value="${esc(record.category || "")}"></label><label>Paid by<input name="paidBy" value="${esc(record.paidBy || "")}" required></label></div><label>Notes<textarea name="notes" rows="3">${esc(record.notes || "")}</textarea></label>`;
     if (sheet === "Expenses") fields = postSettlementExpenseHelp() + fields;
     showModal(sheet === "ExperienceNotes" ? "Edit experience note" : `Edit ${sheet === "Itinerary" ? "plan" : sheet.slice(0, -1).toLowerCase()}`, `<form class="modal-form" id="editRecordForm">${fields}<div class="form-actions"><button type="button" data-cancel>Cancel</button><button type="submit">Save changes</button></div></form>`);
-    if (sheet === "Expenses") prepareExpenseSharing($("#editRecordForm"), record);
+    if (sheet === "Expenses") { const form = $("#editRecordForm"); form.dataset.expenseEdit = "1"; prepareExpenseSharing(form, record); watchExpenseDraft(form); }
     $("#editRecordForm").addEventListener("submit", async (event) => {
       event.preventDefault(); const update = Object.fromEntries(new FormData(event.currentTarget).entries()); if (sheet === "Expenses") update.amount = Number(update.amount);
       const editForm = event.currentTarget;
       if (sheet === "Expenses") { try { const sharedBy = expenseSharedByFromForm(editForm); if (sharedBy !== null) update.sharedBy = sharedBy; delete update.sharedUnit; } catch (error) { return toast(error.message, true); } }
+      if (editForm.dataset.saving === "1") return;
+      editForm.dataset.saving = "1"; const submit = editForm.querySelector('button[type="submit"]'); if (submit) { submit.disabled = true; submit.textContent = "Saving…"; }
       try {
         if (!state.demoMode) { const result = await api("updateRecord", authPayload({ sheet, id, record: update })); if (sheet === "Expenses" && journeyExpenseWaiting(result, editForm)) return; }
         const scannedReceipt = sheet === "Expenses" && receiptFileByForm.get(editForm);
@@ -6781,6 +6812,7 @@
         if (sheet === "Expenses") { financialMutationRevision++; state.mtSettleOpen = true; } Object.assign(record, update); closeModal(); render(); updatePrintArea(); toast(sheet === "Expenses" && (state.data.settlements || []).length ? "Expense corrected · balances recalculated · earlier repayments kept" : "Changes saved for everyone");
         if (receiptWarning) toast(`Expense saved, but receipt failed: ${receiptWarning}`, true);
       } catch (error) { toast(error.message, true); }
+      finally { if (editForm.isConnected) { delete editForm.dataset.saving; if (submit) { submit.disabled = false; submit.textContent = "Save changes"; } } }
     });
     $('[data-cancel]').addEventListener("click", closeModal);
   }
@@ -7382,6 +7414,7 @@
       quickForm.addEventListener("change", updateQuickExpenseSharePreview.bind(null, quickForm));
       quickForm.elements.amount?.addEventListener("input", () => updateQuickExpenseSharePreview(quickForm));
       updateQuickExpenseSharePreview(quickForm);
+      watchExpenseDraft(quickForm);
     }
     slot.querySelectorAll(".quick-expense-recent-row").forEach((element, index) => {
       const item = (info.recent || [])[index]; if (!item?.receiptUrl) return;
@@ -7394,13 +7427,18 @@
 
   async function refreshQuickExpensePublic(showNotice = false) {
     if (!quickExpenseToken) return;
+    const hasDraft = () => expenseDraftActive(document.getElementById("quickExpenseForm"));
+    if (hasDraft()) { if (showNotice) toast("Save or finish your expense before refreshing."); return; }
+    const token = quickExpenseToken;
     try {
-      quickExpenseInfo = await api("getQuickExpenseInfo", { quickToken: quickExpenseToken });
+      const refreshed = await api("getQuickExpenseInfo", { quickToken: token });
+      if (token !== quickExpenseToken || hasDraft()) return;
+      quickExpenseInfo = refreshed;
       const pending = readOfflineQueue().filter(item => item.action === "quickAddExpense" && item.payload.quickToken === quickExpenseToken).map(item => ({ ...item.payload.record, queued: true, canEdit: false, createdAt: new Date(item.at).toISOString() }));
       const ids = new Set((quickExpenseInfo.recent || []).map(item => item.id)); quickExpenseInfo.recent = pending.filter(item => !ids.has(item.id)).concat(quickExpenseInfo.recent || []);
       quickExpenseEditId = ""; renderQuickExpensePublic(); if (showNotice) toast("Expense list refreshed");
     }
-    catch (error) { quickExpenseInfo = null; const slot = $("#quickExpenseContent"); if (slot) slot.innerHTML = `<div class="quick-expense-error"><i>!</i><h1>This quick link cannot be used</h1><p>${esc(error.message)}</p><span><a href="./?account=1">Open MyTrip sign in</a>${readQuickExpenseShortcut()?.token === quickExpenseToken ? `<button type="button" data-quick-forget>Forget this shortcut</button>` : ""}</span></div>`; }
+    catch (error) { if (token !== quickExpenseToken || hasDraft()) return; quickExpenseInfo = null; const slot = $("#quickExpenseContent"); if (slot) slot.innerHTML = `<div class="quick-expense-error"><i>!</i><h1>This quick link cannot be used</h1><p>${esc(error.message)}</p><span><a href="./?account=1">Open MyTrip sign in</a>${readQuickExpenseShortcut()?.token === quickExpenseToken ? `<button type="button" data-quick-forget>Forget this shortcut</button>` : ""}</span></div>`; }
   }
 
   async function openQuickExpenseMode(token) {
@@ -7439,12 +7477,15 @@
 
   $("#quickExpenseScreen").addEventListener("submit", async (event) => {
     if (event.target.id !== "quickExpenseForm") return;
-    event.preventDefault(); const form = event.target, submitter = event.submitter, buttons = $$('button[type="submit"]', form); buttons.forEach((button) => button.disabled = true);
+    event.preventDefault(); const form = event.target, submitter = event.submitter, buttons = $$('button[type="submit"]', form);
+    if (form.dataset.saving === "1") return;
     const values = new FormData(form), groups = quickExpenseShareGroups(), picked = new Set(values.getAll("sharedUnit").map(Number));
     const selected = groups.filter((_, index) => picked.has(index)).flat();
     if (groups.length && !picked.size) { buttons.forEach((button) => button.disabled = false); return toast("Choose at least one family or traveller to share this expense", true); }
     const record = { id: quickExpenseEditId || uid(), amount: Number(values.get("amount")), label: String(values.get("label") || "").trim(), category: String(values.get("category") || "Other"), date: String(values.get("date") || ""), notes: String(values.get("notes") || "").trim(), paidBy: String(values.get("paidBy") || (quickExpenseInfo.pass?.tripWide ? "" : quickExpenseInfo.traveller.name) || "").trim(), enteredBy: String(values.get("enteredBy") || "").trim(), sharedBy: picked.size === groups.length ? "" : selected.join("|") };
+    if (!quickExpenseEditId) record.id = expenseAttemptId(form, record);
     const receipt = receiptFileByForm.get(form) || null;
+    form.dataset.saving = "1"; buttons.forEach(button => button.disabled = true);
     try {
       const result = await api(quickExpenseEditId ? "quickUpdateExpense" : "quickAddExpense", { quickToken: quickExpenseToken, ...(quickExpenseEditId ? { id: quickExpenseEditId } : {}), record });
       let saved = result.expense || { ...record, createdAt: new Date().toISOString(), canEdit: true, queued: Boolean(result.queued) };
@@ -7460,7 +7501,7 @@
       toast(result.queued ? "Saved on this phone · will sync when online" : "Expense saved in the trip register");
       if (submitter && submitter.name === "saveAgain") setTimeout(() => $("#quickExpenseForm input[name=amount]")?.focus(), 50);
     } catch (error) { toast(error.message, true); }
-    finally { if (form.isConnected) buttons.forEach((button) => button.disabled = false); }
+    finally { if (form.isConnected) { delete form.dataset.saving; buttons.forEach((button) => button.disabled = false); } }
   });
 
   const inviteQuery = new URLSearchParams(location.search);
@@ -7503,8 +7544,11 @@
       registration.update().catch(() => {});
       const reloadKey = "mytrip_sw_reloaded_" + frontendVersion;
       navigator.serviceWorker.addEventListener("controllerchange", () => {
-        if (sessionStorage.getItem(reloadKey)) return;
-        try { sessionStorage.setItem(reloadKey, "1"); } catch {}
+        // Never replace an open editor or an unfinished quick-expense form.
+        if (!$("#modal").classList.contains("hidden") || document.querySelector("[data-expense-row-form], [data-plan-row-form]") || expenseDraftActive(document.getElementById("quickExpenseForm")) || activeRequests > 0) {
+          toast("Update ready · finish your entry, then reopen MyTrip."); return;
+        }
+        try { if (sessionStorage.getItem(reloadKey)) return; sessionStorage.setItem(reloadKey, "1"); } catch {}
         location.reload();
       });
       setInterval(() => registration.update().catch(() => {}), 15 * 60 * 1000);
