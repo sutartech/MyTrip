@@ -39,8 +39,8 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="preload" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&amp;display=swap" as="style" onload="this.onload=null;this.rel='stylesheet'">
   <noscript><link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&amp;display=swap" rel="stylesheet"></noscript>
-  <link rel="stylesheet" href="app.css?v=4.100.24&fix=journey-archive-columns">
-  <link rel="stylesheet" href="journey.css?v=4.100.24">
+  <link rel="stylesheet" href="app.css?v=4.100.25&fix=journey-archive-columns">
+  <link rel="stylesheet" href="journey.css?v=4.100.25">
   <link rel="stylesheet" href="mobile-accessibility.css?v=5">
 
   <style>
@@ -426,12 +426,31 @@ html[data-theme="dark"] body .ex-library .signature-heading .ex-hero-stats span:
 html[data-theme="dark"] body .ex-library .signature-heading .ex-hero-stats span:nth-child(3){background:#36462c!important;border-color:#556a42!important;color:#dfedc6!important}
 html[data-theme="dark"] body .ex-library .signature-heading .ex-hero-stats span:nth-child(4){background:#4c3d2b!important;border-color:#6d573d!important;color:#f7e4bf!important}
 </style>
+
+<style id="mytrip-pastel-trip-cards">
+/* Colour follows destination artwork rather than changing with list order. */
+html body .ex-library .trip-library.admin-library .signature-trip-card,
+html body .trip-library .scenic-traveller-card{--trip-tint:#e6f1ed;--trip-edge:#cfded8;background:linear-gradient(115deg,var(--trip-tint),var(--ex-surface,#fff) 66%)!important;border-color:var(--trip-edge)!important}
+html body .trip-library .trip-library-card:has(>.cover-theme-coast){--trip-tint:#f9ebd6;--trip-edge:#e9d9be}
+html body .trip-library .trip-library-card:has(>.cover-theme-water){--trip-tint:#e1f0e7;--trip-edge:#c8e0d1}
+html body .trip-library .trip-library-card:has(>.cover-theme-heritage){--trip-tint:#f3e8f4;--trip-edge:#e3d2e7}
+html body .trip-library .trip-library-card:has(>.cover-theme-mountain){--trip-tint:#e5edf8;--trip-edge:#cedcec}
+html body .ex-library .signature-trip-card .signature-finance{background:color-mix(in srgb,var(--trip-tint) 48%,var(--ex-surface))!important;border-color:var(--trip-edge)!important}
+html body .trip-library .trip-library-card:focus-within{outline:1px solid var(--trip-edge);outline-offset:1px}
+html[data-theme="dark"] body .ex-library .trip-library.admin-library .signature-trip-card,
+html[data-theme="dark"] body .trip-library .scenic-traveller-card{--trip-tint:#263d3a;--trip-edge:#405951;background:linear-gradient(115deg,var(--trip-tint),var(--ex-surface,#172a33) 66%)!important}
+html[data-theme="dark"] body .trip-library .trip-library-card:has(>.cover-theme-coast){--trip-tint:#493b2d;--trip-edge:#69543a}
+html[data-theme="dark"] body .trip-library .trip-library-card:has(>.cover-theme-water){--trip-tint:#263f35;--trip-edge:#405f4e}
+html[data-theme="dark"] body .trip-library .trip-library-card:has(>.cover-theme-heritage){--trip-tint:#3f3347;--trip-edge:#604d6a}
+html[data-theme="dark"] body .trip-library .trip-library-card:has(>.cover-theme-mountain){--trip-tint:#2b4057;--trip-edge:#455c76}
+@media print{html body .ex-library .trip-library.admin-library .signature-trip-card,html body .trip-library .scenic-traveller-card,html body .ex-library .signature-trip-card .signature-finance{background:#fff!important;border-color:#ccc!important}}
+</style>
 </head>
 <body class="journey-release">
   <a class="skip-link" href="#view">Skip to trip content</a>
   <div class="app-progress hidden" id="appProgress" role="progressbar" aria-label="MyTrip is working" aria-hidden="true"><i></i></div>
   <section class="quick-expense-screen hidden" id="quickExpenseScreen" aria-label="Quick expense entry">
-            <header class="quick-expense-topbar"><a class="brand" href="./"><i>↗</i> mytrip</a><div class="quick-expense-versions"><span>FE <b id="quickExpenseFrontendVersion">v4.100.24</b></span><span>BE <b id="quickExpenseBackendVersion">—</b></span></div><a class="quick-expense-login-link" href="./?account=1">Account sign in</a></header>
+            <header class="quick-expense-topbar"><a class="brand" href="./"><i>↗</i> mytrip</a><div class="quick-expense-versions"><span>FE <b id="quickExpenseFrontendVersion">v4.100.25</b></span><span>BE <b id="quickExpenseBackendVersion">—</b></span></div><a class="quick-expense-login-link" href="./?account=1">Account sign in</a></header>
     <main id="quickExpenseContent"><div class="quick-expense-loading"><i>₹</i><h1>Opening your expense form…</h1><p>Checking this personal link securely.</p></div></main>
   </section>
   <section class="access-screen" id="accessScreen">
@@ -464,7 +483,7 @@ html[data-theme="dark"] body .ex-library .signature-heading .ex-hero-stats span:
             <header><i>◆</i><div><h3 id="sharedAccessTitle">Open one trip with shared access</h3><p>Use the trip code and shared trip password supplied for that trip.</p></div></header>
             <form id="joinForm" class="visible-shared-form"><div class="shared-field-grid"><label>Trip code<input name="tripId" id="joinTripId" placeholder="e.g. GOA26" autocomplete="off" required></label><label>Shared trip password<input name="pin" type="password" maxlength="64" autocomplete="current-password" placeholder="Enter shared password" required></label></div><button class="secondary" type="submit">Open this trip →</button></form>
           </section>
-          <div class="version-strip" aria-label="Application versions"><span>FE <b id="loginFrontendVersion">v4.100.24</b></span><span>BE <b id="loginBackendVersion">Not connected</b></span></div>
+          <div class="version-strip" aria-label="Application versions"><span>FE <b id="loginFrontendVersion">v4.100.25</b></span><span>BE <b id="loginBackendVersion">Not connected</b></span></div>
           <a class="cache-clear-button" id="clearAppCache" href="repair.html?auto=1">↻ Clear cache &amp; update</a>
           <details class="login-more-options"><summary>Other setup tools</summary><div>
             
@@ -478,7 +497,7 @@ html[data-theme="dark"] body .ex-library .signature-heading .ex-hero-stats span:
   </section>
 
   <section class="account-hub hidden" id="accountHub">
-    <header class="account-hub-topbar"><a class="brand" href="#"><i>↗</i> mytrip</a><div><span id="hubAccountLabel">MY ACCOUNT</span><b id="hubVersion">FE v4.100.24 · BE —</b></div><time class="header-date-time" id="hubDateTime" aria-label="Current date and time">◆ Loading date and time…</time><span class="connection-status" id="hubConnectionStatus" role="status"><i></i><b>Online</b></span><button class="account-signout" id="hubSignOut" type="button">↪ Sign out</button></header>
+    <header class="account-hub-topbar"><a class="brand" href="#"><i>↗</i> mytrip</a><div><span id="hubAccountLabel">MY ACCOUNT</span><b id="hubVersion">FE v4.100.25 · BE —</b></div><time class="header-date-time" id="hubDateTime" aria-label="Current date and time">◆ Loading date and time…</time><span class="connection-status" id="hubConnectionStatus" role="status"><i></i><b>Online</b></span><button class="account-signout" id="hubSignOut" type="button">↪ Sign out</button></header>
     <div id="demoHubFeedback" class="demo-feedback-bar" hidden><span>Demo mode · Sample data</span><button type="button" data-demo-feedback>★ Rate &amp; feedback</button></div><main id="accountHubContent"></main>
   </section>
 
@@ -520,7 +539,7 @@ html[data-theme="dark"] body .ex-library .signature-heading .ex-hero-stats span:
             <button type="button" id="textSizeUp" aria-label="Larger text">A+</button>
           </span>
           <span class="connection-status" id="dashboardConnectionStatus" role="status"><i></i><b>Online</b></span>
-          <span class="version-badge" id="dashboardVersion">FE v4.100.24 · BE —</span>
+          <span class="version-badge" id="dashboardVersion">FE v4.100.25 · BE —</span>
           <button class="all-trips" id="allTripsButton">◆ All trips</button>
           <span class="access-badge" id="accessBadge">ADMINISTRATOR</span>
           <div class="avatars" id="topAvatars"></div>
@@ -572,8 +591,8 @@ html[data-theme="dark"] body .ex-library .signature-heading .ex-hero-stats span:
   <div class="toast hidden" id="toast" role="status"></div>
   <section class="print-area" id="printArea"></section>
 
-  <script defer src="config.js?v=4.100.24"></script>
-  <script defer src="app.js?v=4.100.24"></script>
+  <script defer src="config.js?v=4.100.25"></script>
+  <script defer src="app.js?v=4.100.25"></script>
 <nav class="mt-tabbar" id="mtTabbar" aria-label="Main" hidden>
       <button type="button" data-tab="overview" class="active"><i data-icon="overview"></i><span>Today</span></button>
       <button type="button" data-tab="itinerary"><i data-icon="itinerary"></i><span>Plan</span></button>
