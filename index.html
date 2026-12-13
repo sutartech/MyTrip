@@ -488,6 +488,48 @@ html body .expense-record-panel{container-type:inline-size}
 }
 @media(max-width:760px){html body #modal:has(.expense-view-card)>section{width:100%!important}html body .expense-view-card>.form-actions>button{min-height:44px!important}}
 </style>
+
+<style id="mytrip-mobile-overview-density">
+html body .ex-mobile-trip-stage{display:none}
+@media(max-width:760px){
+ html body #dashboard:not(.hidden) .workspace>.topbar{grid-template-rows:auto!important;grid-auto-rows:auto!important;min-height:0!important;height:auto!important;padding:7px 12px!important;gap:3px!important}
+ html body #dashboard:not(.hidden) .workspace>.topbar>.top-trip-summary{min-height:0!important;gap:8px!important}
+ html body #dashboard:not(.hidden) .workspace>.topbar .top-trip-copy{max-width:none!important;min-width:0!important}
+ html body #dashboard:not(.hidden) .workspace>.topbar .top-trip-copy>strong{font-size:17px!important;line-height:1.2!important}
+ html body #dashboard:not(.hidden) .workspace>.topbar .top-trip-copy>small{font-size:11px!important;line-height:1.3!important}
+ html body #dashboard:not(.hidden) .workspace>.content{padding-top:7px!important}
+ html body #dashboard #demoTripFeedback:not([hidden]){display:flex!important;flex-direction:row!important;flex-wrap:wrap!important;align-items:center!important;justify-content:space-between!important;gap:4px 8px!important;margin:0 0 6px!important;padding:4px 8px!important;min-height:0!important}
+ html body #dashboard #demoTripFeedback>span{flex:1 1 120px!important;min-width:0!important;font-size:11px!important;line-height:1.3!important}
+ html body #dashboard #demoTripFeedback>button{flex:0 0 auto!important;width:auto!important;max-width:100%!important;min-height:44px!important;padding:5px 9px!important;font-size:11px!important;line-height:1.2!important}
+ html body #dashboard #view>.ex-trip-heading{display:flex!important;align-items:center!important;justify-content:space-between!important;gap:8px!important;min-width:0!important;padding:0 0 4px!important;margin:0 0 4px!important}
+ html body #dashboard #view>.ex-trip-heading>.ex-trip-heading-copy{flex:1 1 auto!important;min-width:0!important}
+ html body #dashboard #view>.ex-trip-heading h1{position:absolute!important;width:1px!important;height:1px!important;overflow:hidden!important;clip-path:inset(50%)!important;white-space:nowrap!important}
+ html body #dashboard #view>.ex-trip-heading p{display:none!important}
+ html body #dashboard #view>.ex-trip-heading .ex-mobile-trip-stage{display:block!important;font-size:12px!important;line-height:1.3!important;font-weight:650;overflow-wrap:anywhere}
+ html body #dashboard #view>.ex-trip-heading>.gs-share{display:inline-flex!important;align-items:center!important;justify-content:center!important;flex:0 0 auto!important;gap:5px!important;width:auto!important;min-width:0!important;max-width:100%!important;min-height:44px!important;padding:5px 10px!important;font-size:12px!important;line-height:1.2!important;white-space:nowrap!important;box-sizing:border-box!important}
+ html body #dashboard #view>.ex-trip-heading>.gs-share>i{width:auto!important;height:auto!important;min-width:0!important;background:none!important;font-size:14px!important}
+ html body #dashboard #view>.journey-access{display:flex!important;align-items:center!important;justify-content:space-between!important;flex-wrap:wrap!important;gap:4px 6px!important;padding:0!important;margin:0 0 6px!important}
+ html body #dashboard #view>.journey-access>span{display:flex!important;align-items:center!important;flex:1 1 auto!important;flex-wrap:wrap!important;gap:3px 5px!important;min-width:0!important;font-size:11px!important}
+ html body #dashboard #view>.journey-access>span>b{font-size:11px!important;overflow-wrap:anywhere}
+ html body #dashboard #view>.journey-access>span>small{flex-basis:auto!important;padding:0!important;font-size:10px!important;line-height:1.2!important}
+ html body #dashboard #view>.journey-access>div{flex:0 1 auto!important;justify-content:flex-start!important;gap:4px!important;max-width:100%!important}
+ html body #dashboard #view>.journey-access>div>.quick-find-trigger,html body #dashboard #view>.journey-access>div>.journey-account-tools>summary{min-height:44px!important;padding:5px 8px!important;font-size:11px!important;line-height:1.2!important}
+ html body #dashboard #view .sp-home .ex-money-grid{gap:8px!important}
+ html body #dashboard #view .sp-home .sp-budget,html body #dashboard #view .sp-home .settle-status-card{padding:9px 11px!important;min-height:0!important}
+ html body #dashboard #view .sp-budget header{margin-bottom:5px!important;gap:5px!important}
+ html body #dashboard #view .sp-budget header>button,html body #dashboard #view .sp-home .settle-status-head>button{flex:0 0 auto!important;min-height:44px!important;padding:5px 8px!important;font-size:12px!important;white-space:nowrap!important}
+ html body #dashboard #view .sp-budget-values{gap:5px!important}
+ html body #dashboard #view .sp-budget-values>div{gap:2px!important}
+ html body #dashboard #view .sp-budget-values strong{font-size:clamp(13px,4vw,19px)!important;line-height:1.2!important}
+ html body #dashboard #view .sp-budget-values small{font-size:11px!important}
+ html body #dashboard #view .sp-progress{margin-top:7px!important}
+ html body #dashboard #view .sp-home .settle-status-head{display:flex!important;gap:5px!important;align-items:center!important}
+ html body #dashboard #view .sp-home .settle-status-head>div{min-width:0!important;flex:1 1 auto!important}
+ html body #dashboard #view .sp-home .settle-status-head h3{font-size:clamp(14px,4vw,18px)!important;line-height:1.25!important;overflow-wrap:anywhere}
+ html body #dashboard #view .sp-home .mp-settle-details{margin-top:3px!important}
+ html body #dashboard #view .sp-home .mp-settle-details>summary{min-height:44px!important;padding:5px 0!important;font-size:12px!important;line-height:1.3!important}
+}
+</style>
 </head>
 <body class="journey-release">
   <a class="skip-link" href="#view">Skip to trip content</a>
