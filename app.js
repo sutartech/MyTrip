@@ -8,7 +8,7 @@
   const legacySavedLoginStorageKey = "mytrip_saved_account_login_v1";
   const obsoleteTabPasswordStorageKey = "mytrip_tab_password_v1";
   const quickExpenseShortcutStorageKey = quickExpenseStandalone ? "mytrip_separate_quick_expense_v1" : "mytrip_quick_expense_shortcut_v1";
-  const frontendVersion = "4.100.19";
+  const frontendVersion = "4.100.20";
   const requiredBackendVersion = "4.32.2";
   const minimumCompatibleBackendVersion = "4.32.1";
   let deferredQuickExpenseInstallPrompt = null;
@@ -604,10 +604,11 @@
   }
   function renderOfflineBanner() {
     let el = document.getElementById("offlineBanner");
-    const n = readOfflineQueue().length; const off = navigator.onLine === false;
+    const entries = readOfflineQueue().filter(queueEntryForCurrentAccess);
+    const n = entries.length; const off = navigator.onLine === false;
     if (!n && !off) { if (el) el.remove(); return; }
     if (!el) { el = document.createElement("div"); el.id = "offlineBanner"; el.className = "offline-banner"; el.setAttribute("role", "status"); document.body.appendChild(el); }
-    const failed = readOfflineQueue().filter((item) => item.status === "failed").length;
+    const failed = entries.filter((item) => item.status === "failed").length;
     el.innerHTML = `<span>☁</span><div><b>${off ? "You're offline" : failed ? "Sync needs attention" : "Syncing…"}</b><small>${n ? `${n} change${n > 1 ? "s" : ""} saved on this phone${failed ? ` · ${failed} failed` : " · will sync automatically"}` : "New entries will be saved on this phone"}</small></div>${n ? '<button type="button" data-review-offline>Review</button>' : ""}`;
   }
   function openOfflineQueue() {
@@ -1072,6 +1073,7 @@
   function setTab(tab) {
     const allowed = { itinerary: canViewItinerary(), documents: canViewItinerary(), experiences: canViewExperiences(), photos: true, places: canViewPlaces(), expenses: canViewExpenses(), people: canViewTravellers(), print: canPrintReports() };
     if (allowed[tab] === false) return toast("This feature is hidden for your Traveller ID by the Administrator", true);
+    if (state.tab === tab) { loadTripSection(tab); return; }
     state.tab = tab; persistSession(true); mtFadeView(); try { (document.scrollingElement || document.documentElement).scrollTo({ top: 0, behavior: "instant" in document.documentElement.style ? "instant" : "auto" }); } catch { try { window.scrollTo(0, 0); } catch {} } $("#crumbLabel").textContent = labels[tab];
     $$('[data-tab]').forEach((button) => {
       const active = button.dataset.tab === tab;
@@ -3101,25 +3103,40 @@
     if (!form) return;
     const label = form.elements.label, category = form.elements.category;
     let manualCategory = false;
+    const presets = typeof currentExpensePresets === "function" ? currentExpensePresets() : [];
     if (form.querySelectorAll) form.querySelectorAll("[data-expense-preset]").forEach(button => button.addEventListener("click", () => {
-      const preset = currentExpensePresets()[Number(button.dataset.expensePreset)];
+      const preset = presets[Number(button.dataset.expensePreset)];
       if (!preset) return;
       label.value = preset[0]; category.value = preset[1]; manualCategory = false;
+      form.querySelectorAll("[data-expense-preset]").forEach(item => item.setAttribute?.("aria-pressed", String(item === button)));
       form.elements.amount?.focus();
     }));
     category.addEventListener("change", () => { manualCategory = true; });
     label.addEventListener("input", () => {
+      form.querySelectorAll?.("[data-expense-preset]").forEach(item => item.setAttribute?.("aria-pressed", String(presets[Number(item.dataset.expensePreset)]?.[0] === label.value)));
       if (manualCategory) return;
       const suggested = expenseCategoryFromText(label.value);
       if (suggested !== "Other" && Array.from(category.options).some(option => option.value === suggested)) category.value = suggested;
     });
   }
+  function expensePreferenceKey(context) {
+    const trip = String(context.data?.trip?.tripId || "").trim();
+    const user = String(context.accountUsername || context.travellerId || context.currentUser || "").trim().toLowerCase();
+    if (!trip || !user || (!context.demoMode && !context.accountUsername && !context.travellerId)) return "";
+    return "mytrip_expense_preferences_v2:" + JSON.stringify([context.demoMode ? "demo" : "live", trip, context.accessRole || "", user]);
+  }
+  function readExpensePreferences() {
+    try { const key = expensePreferenceKey(state); return key ? JSON.parse(localStorage.getItem(key) || "{}") || {} : {}; } catch { return {}; }
+  }
+  function saveExpensePreferences(record) {
+    try { const key = expensePreferenceKey(state); if (key) localStorage.setItem(key, JSON.stringify({ paidBy: record.paidBy, category: record.category })); } catch {}
+  }
   function mtExpenseSheet() {
-    let last = {}; try { last = JSON.parse(localStorage.getItem("mytrip_last_expense") || "{}") || {}; } catch {}
+    const last = readExpensePreferences();
     const categories = ["Food", "Stay", "Travel", "Local travel", "Activities", "Shopping", "Other"];
     const members = visibleTripMembers(), payers = members.length ? members : [{ name: state.currentUser }];
     const payer = payers.some(member => member.name === last.paidBy) ? last.paidBy : payers.some(member => member.name === state.currentUser) ? state.currentUser : payers[0].name;
-    return `<form class="modal-form quick-expense-form expense-entry-form" data-form="expense">${postSettlementExpenseHelp()}<header><span><small>ADD TO TRIP REGISTER</small><h2>Quick expense</h2></span><button type="button" data-expense-jump="entry-paid">Who paid</button></header><label class="quick-expense-amount"><span>₹</span><input name="amount" type="number" inputmode="decimal" min="0.01" step="0.01" placeholder="0" aria-label="Expense amount" required autofocus></label><label>What was it for?<input name="label" maxlength="180" placeholder="e.g. Lunch, taxi, tickets" required></label><div class="expense-preset-strip" aria-label="Common expenses">${currentExpensePresets().map(([name],index) => `<button type="button" data-expense-preset="${index}"${index >= 6 ? ' class="recent-expense-preset" title="Recently recorded in this trip"' : ""}>${esc(name)}</button>`).join("")}</div><label>Paid by<select name="paidBy" required>${payers.map(member => `<option${member.name === payer ? " selected" : ""}>${esc(member.name)}</option>`).join("")}</select></label>${quickExpenseShareFields({}, shareUnits())}<div class="quick-expense-two"><label>Category<select name="category">${categories.map(category => `<option${category === last.category ? " selected" : ""}>${esc(category)}</option>`).join("")}</select></label><label>Date<input name="date" type="date" value="${esc(mtDefaultDate())}" required></label></div><details class="plan-extra-fields"><summary>Optional note &amp; receipt</summary><label>Note <small>(optional)</small><textarea name="notes" rows="2" maxlength="1000" placeholder="Any useful detail"></textarea></label>${receiptCaptureField()}</details><div class="form-actions expense-entry-actions"><button type="submit" class="quick-expense-save">Save expense</button><button type="submit" class="quick-expense-save-again" data-again>Save &amp; add another</button><button type="button" data-cancel>Cancel</button></div></form>`;
+    return `<form class="modal-form quick-expense-form expense-entry-form" data-form="expense">${postSettlementExpenseHelp()}<header><span><small>ADD TO TRIP REGISTER</small><h2>Quick expense</h2></span><button type="button" data-expense-jump="entry-paid">Who paid</button></header><label class="quick-expense-amount"><span>₹</span><input name="amount" type="number" inputmode="decimal" min="0.01" step="0.01" placeholder="0" aria-label="Expense amount" required autofocus></label><label>What was it for?<input name="label" maxlength="180" placeholder="e.g. Lunch, taxi, tickets" required></label><div class="expense-preset-strip" aria-label="Common expenses">${currentExpensePresets().map(([name],index) => `<button type="button" data-expense-preset="${index}" aria-pressed="false"${index >= 6 ? ' class="recent-expense-preset" title="Recently recorded in this trip"' : ""}>${esc(name)}</button>`).join("")}</div><label>Paid by<select name="paidBy" required>${payers.map(member => `<option${member.name === payer ? " selected" : ""}>${esc(member.name)}</option>`).join("")}</select></label>${quickExpenseShareFields({}, shareUnits())}<div class="quick-expense-two"><label>Category<select name="category">${categories.map(category => `<option${category === last.category ? " selected" : ""}>${esc(category)}</option>`).join("")}</select></label><label>Date<input name="date" type="date" value="${esc(mtDefaultDate())}" required></label></div><details class="plan-extra-fields"><summary>Optional note &amp; receipt</summary><label>Note <small>(optional)</small><textarea name="notes" rows="2" maxlength="1000" placeholder="Any useful detail"></textarea></label>${receiptCaptureField()}</details><div class="form-actions expense-entry-actions"><button type="submit" class="quick-expense-save">Save expense</button><button type="submit" class="quick-expense-save-again" data-again>Save &amp; add another</button><button type="button" data-cancel>Cancel</button></div></form>`;
   }
   function renderCompactExpenseContent(expense, { quick = false, payer = "", enteredBy = "" } = {}) {
     const units = quick ? quickExpenseShareGroups().map((members, index) => ({ members, short: members[0], name: members.length > 1 ? `${members[0]} family` : members[0], code: String.fromCharCode(65 + index) })) : expenseSharingUnits();
@@ -6621,7 +6638,7 @@
           else { const uploaded = await api("uploadExpenseReceipt", authPayload({ id: record.id, file: await readPhotoFile(prepared) })); record.receiptUrl = uploaded.receiptUrl || ""; }
         } catch (photoError) { receiptWarning = photoError.message || "Receipt photo could not be uploaded"; }
       }
-      if (type === "expense" || type === "settlement") { financialMutationRevision++; state.mtSettleOpen = true; } state.data[collection] = uniqById([...state.data[collection], record]); closeModal(); render(); hydrateShell(); updatePrintArea(); if (type === "expense") { try { localStorage.setItem("mytrip_last_expense", JSON.stringify({ paidBy: record.paidBy, category: record.category })); } catch {} if (again) setTimeout(() => showAddModal("expense"), 60); }
+      if (type === "expense" || type === "settlement") { financialMutationRevision++; state.mtSettleOpen = true; } state.data[collection] = uniqById([...state.data[collection], record]); closeModal(); render(); hydrateShell(); updatePrintArea(); if (type === "expense") { saveExpensePreferences(record); if (again) setTimeout(() => showAddModal("expense"), 60); }
       toast(receiptWarning ? `Expense saved, but receipt failed: ${receiptWarning}` : type === "experience" ? `Experience note saved · Written by ${values.writer}` : type === "settlement" ? (state.demoMode ? "Demo settlement recorded" : "Settlement saved and verified in your Google Sheet") : type === "expense" && (state.data.settlements || []).length ? "Expense added · balances recalculated · earlier repayments kept" : `${type === "member" ? "Traveller" : type[0].toUpperCase() + type.slice(1)} saved for everyone`, Boolean(receiptWarning));
     } catch (error) { toast(error.message, true); }
   }

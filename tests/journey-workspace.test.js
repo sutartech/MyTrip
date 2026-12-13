@@ -150,3 +150,13 @@ test("Signature trip finances preserve amounts and handle overspending and missi
  const over=c.signatureTripFinance({budget:100,spent:125});assert.ok(over.includes("Over budget")&&over.includes("₹25")&&over.includes("width:100%"));
  assert.ok(c.signatureTripFinance({budget:0,spent:20}).includes("No budget set"));
 });
+
+test("Expense preferences isolate trips, accounts, and demo activity",()=>{
+ const c=vm.createContext({});vm.runInContext(between("  function expensePreferenceKey(","  function readExpensePreferences("),c);
+ const base={data:{trip:{tripId:"GOA26"}},accountUsername:"Alice",accessRole:"traveller"};
+ const key=c.expensePreferenceKey(base);assert.ok(key);
+ assert.notEqual(key,c.expensePreferenceKey({...base,demoMode:true}));
+ assert.notEqual(key,c.expensePreferenceKey({...base,accountUsername:"Bob"}));
+ assert.notEqual(key,c.expensePreferenceKey({...base,data:{trip:{tripId:"KER27"}}}));
+ assert.equal(c.expensePreferenceKey({...base,accountUsername:""}),"");
+});
