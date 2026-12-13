@@ -205,3 +205,24 @@ test("Newest expense entries appear first regardless of bill date or later edits
  assert.ok(source.includes("newestExpenseEntries(journeyFilteredExpenses(state.data.expenses))"));
  assert.ok(source.includes("const mobileRows = visibleExpenses.map"));
 });
+
+test("Active expense filter count includes matching filters even when all rows are visible",()=>{
+ const state={expenseFilters:{query:" ",from:"",to:""},expenseSharingFilter:"any",expenseTravellerFilter:""};
+ const c=vm.createContext({state});
+ vm.runInContext(between("  function activeExpenseFilterCount(","  function journeyExpenseFilters("),c);
+ assert.equal(c.activeExpenseFilterCount(),0);
+ state.expenseFilters={query:"taxi",from:"2026-11-01",to:"2026-11-30",category:"Travel",receipt:"with"};
+ state.expenseTravellerFilter="Alice";state.expenseSharingFilter="set:A";
+ assert.equal(c.activeExpenseFilterCount(),6);
+ state.expenseFilters={};state.expenseTravellerFilter="";state.expenseSharingFilter="any";
+ assert.equal(c.activeExpenseFilterCount(),0);
+});
+
+test("Non-register money views do not build unused expense rows or filter data",()=>{
+ const state={expenseView:"settle",data:{trip:{budget:100},expenses:[{id:"one",amount:25}]}};
+ const c=vm.createContext({state,spent:()=>25,money:{format:n=>"₹"+n},heading:()=>"",expenseViewShortcuts:()=>"",renderSettleUp:()=>"<p>Settlement</p>",renderPostSettlementActions:()=>"",renderCashLedger:()=>"",journeyFilteredExpenses:()=>{throw Error("Unnecessary register rendering");}});
+ vm.runInContext(between("  function renderExpenseWorkspace(","  document.addEventListener(\"submit\", event => {\n    if (!event.target.matches(\"[data-journey-filters]\"))"),c);
+ assert.ok(c.renderExpenseWorkspace(true).includes("Settlement"));
+ assert.ok(c.renderExpenseWorkspace(false).includes("money-summary-budget"));
+ assert.ok(!c.renderExpenseWorkspace(true).includes("expense-record-panel"));
+});
