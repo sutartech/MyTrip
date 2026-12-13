@@ -1580,10 +1580,6 @@
 
   function addModalTextSizeControl() {
     const header = $("#modal > section > header");
-    if ($("#testerDirectDone")) {
-      header?.querySelector(".modal-text-size")?.remove();
-      return;
-    }
     if (!header || header.querySelector(".modal-text-size")) { applyTextScale(); return; }
     const control = document.createElement("span");
     control.className = "text-size-control modal-text-size";
@@ -1911,15 +1907,6 @@
       return String(u.searchParams.get("join") || "").trim();
     } catch { return ""; }
   }
-  function testerFeedbackCategory(tab, expenseView) {
-    if (tab === "expenses" && expenseView === "settle") return "Settlements";
-    return ({ login: "Registration and login", hub: "Demo and navigation", overview: "Demo and navigation", itinerary: "Trip planning", expenses: "Expenses and splitting", photos: "Photos and receipts", experiences: "Travel experiences", people: "Travellers and permissions", places: "Places and maps", checklist: "Checklists", documents: "Documents", print: "Reports and export" })[tab] || "Overall / general";
-  }
-  function currentTesterCategory() {
-    if (!$("#dashboard").classList.contains("hidden")) return testerFeedbackCategory(state.tab, state.expenseView);
-    if (!$("#accountHub").classList.contains("hidden")) return testerFeedbackCategory("hub");
-    return "Overall / general";
-  }
   function updateDemoFeedbackBars() {
     for (const id of ["demoHubFeedback", "demoTripFeedback"]) {
       const bar = document.getElementById(id);
@@ -1927,80 +1914,8 @@
     }
   }
 
-  function testerFeedbackMailto(rating, area, comment) {
-    const body = ["Overall experience: " + rating + "/5", "Area: " + area, "Frontend: " + frontendVersion, "", "Feedback:", comment].join("\n");
-    return "mailto:mytrip@sutartech.com?subject=" + encodeURIComponent("MyTrip closed testing feedback") + "&body=" + encodeURIComponent(body);
-  }
-  function openTesterFeedback(initialRating = "", initialComment = "", initialCategory = currentTesterCategory()) {
-    const categories = ["Overall / general", "Demo and navigation", "Registration and login", "Trip planning", "Expenses and splitting", "Settlements", "Photos and receipts", "Travel experiences", "Travellers and permissions", "Places and maps", "Checklists", "Documents", "Reports and export", "Design and usability", "Performance and sync", "Other"];
-    let endpoint = String(window.MYTRIP_CONFIG?.TESTING_FEEDBACK_URL || "").trim();
-    // A previously saved tester link can supply the deployment URL, not the private token.
-    if (!endpoint) try { const u = new URL(localStorage.getItem("mytrip.testing.feedback.link.v1") || ""); endpoint = u.origin + u.pathname; } catch (_) {}
-    if (!/^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/.test(endpoint)) endpoint = "";
-    const emailKey = "mytrip.testing.feedback.email.v1";
-    let savedEmail = "";
-    try { savedEmail = localStorage.getItem(emailKey) || ""; } catch (_) {}
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(savedEmail)) savedEmail = "";
-    const requestId = crypto.randomUUID ? crypto.randomUUID() : Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2,"0")).join("");
-    showModal("Quick feedback", `<form id="testerFeedbackDirect" class="modal-form"><p class="form-help">Use your testing email. No login required.</p><label>Email used for testing<input name="email" type="email" autocomplete="email" required maxlength="150" placeholder="you@example.com" value="${esc(savedEmail)}"></label><label class="tester-remember-email"><input name="rememberEmail" type="checkbox" ${savedEmail?"checked":""}> Remember email on this device</label><label>Feature tested<select name="area" required>${categories.map(c=>`<option value="${esc(c)}"${c===initialCategory?" selected":""}>${esc(c)}</option>`).join("")}</select></label><fieldset class="tester-rating"><legend>Overall rating</legend><div class="tester-stars">${[1,2,3,4,5].map(n=>`<label><input type="radio" name="rating" value="${n}" required ${String(initialRating)===String(n)?"checked":""}><span aria-hidden="true">★</span><small>${n}</small><span class="tester-sr">Rate ${n} out of 5</span></label>`).join("")}</div><div class="tester-rating-labels"><small>Poor</small><small>Excellent</small></div></fieldset><label>Feedback (optional)<textarea name="comment" maxlength="600" rows="3" placeholder="What worked well or needs improvement?">${esc(initialComment)}</textarea></label><p class="form-help">Feedback is private to the testing coordinator. Do not include passwords or private trip data.</p><p id="testerDirectStatus" role="status" aria-live="polite" class="form-help">${endpoint?"":"Direct submission is not connected yet. Contact your testing coordinator."}</p><div class="form-actions"><button type="button" data-cancel>Cancel</button><button type="submit"${endpoint?"":" disabled"}>Submit feedback</button></div><details><summary>Alternative</summary><button type="button" id="testerEmailAlternative">Send feedback by email</button></details></form>`);
-    const form = $("#testerFeedbackDirect"), status = $("#testerDirectStatus"), submit = form.querySelector('[type="submit"]');
-    const remember = form.elements.rememberEmail, emailInput = form.elements.email;
-    function rememberTestingEmail() {
-      try {
-        if (!remember.checked) localStorage.removeItem(emailKey);
-        else if (emailInput.value.trim() && emailInput.validity.valid) localStorage.setItem(emailKey,emailInput.value.trim());
-        else localStorage.removeItem(emailKey);
-      } catch (_) {}
-    }
-    remember.addEventListener("change", rememberTestingEmail);
-    emailInput.addEventListener("change", rememberTestingEmail);
-    form.querySelector("[data-cancel]").addEventListener("click", closeModal);
-    $("#testerEmailAlternative").addEventListener("click", () => {const d=new FormData(form);openTesterEmailFeedback(d.get("rating")||"",d.get("comment")||"",d.get("area")||initialCategory)});
-    form.addEventListener("submit", async event => {
-      event.preventDefault();if(!endpoint)return;
-      const d = new FormData(form),rating=Number(d.get("rating")),email=String(d.get("email")||"").trim(),area=String(d.get("area")||""),comment=String(d.get("comment")||"").trim();
-      if(!email||!Number.isInteger(rating)||rating<1||rating>5||!categories.includes(area))return;
-      rememberTestingEmail();
-      submit.disabled=true;submit.textContent="Submitting…";status.textContent="";
-      try {
-        const response = await fetch(endpoint,{method:"POST",headers:{"Content-Type":"text/plain;charset=UTF-8"},body:JSON.stringify({action:"mytripPublicFeedback",requestId,email,rating,area,comment,version:frontendVersion}),credentials:"omit",redirect:"follow"});
-        if(!response.ok)throw Error("Server unavailable.");
-        const result=await response.json();
-        if(result.ok!==true)throw Error(result.error||"Feedback not saved.");
-        showModal("Thank you!", `
-          <style>
-            #modal{z-index:2147483647!important;place-items:center!important;padding:16px!important}
-            #modal>section{width:min(100%,390px)!important;max-height:90dvh!important;min-height:0!important;height:auto!important;overflow:auto!important;border-radius:22px!important}
-            #modal>section::before,#modal>section>header .kicker,#modal .modal-text-size{display:none!important}
-            #modal>section>header{display:flex!important;justify-content:center!important;position:relative!important;padding:26px 46px 0!important;text-align:center!important;border:0!important}
-            #modalTitle{margin:0!important;text-align:center!important;line-height:1.25!important}
-            #modalTitle::before{content:"✓";display:grid;place-items:center;margin:0 auto 12px;width:52px;height:52px;border-radius:50%;background:#dff6ef;color:#087666;font:700 28px system-ui}
-            #modal #closeModal{position:absolute!important;right:8px;top:8px}
-            #modal #modalBody{padding:10px 22px 22px!important;text-align:center;overflow:visible!important}
-            #modal #modalBody p{line-height:1.5;margin:0 auto 18px;color:#40546a}
-            #testerDirectDone{width:100%;min-height:46px;border-radius:12px;background:#086a60;color:white;font-weight:700}
-          </style>
-          <p role="status">We received your feedback. Your suggestions help us improve MyTrip.</p>
-          <button type="button" class="primary" id="testerDirectDone">Done</button>`);
-        $("#testerDirectDone").addEventListener("click",closeModal);
-      }catch(error){status.textContent="Feedback was not confirmed. Please try again. "+String(error.message||"");submit.disabled=false;submit.textContent="Submit feedback";}
-    });
-  }
-  function openTesterEmailFeedback(initialRating = "", initialComment = "", initialCategory = currentTesterCategory()) {
-    const categories = ["Overall / general", "Demo and navigation", "Registration and login", "Trip planning", "Expenses and splitting", "Settlements", "Photos and receipts", "Travel experiences", "Travellers and permissions", "Places and maps", "Checklists", "Documents", "Reports and export", "Design and usability", "Performance and sync", "Other"];
-    showModal("Quick tester feedback", `<form id="testerFeedbackForm" class="modal-form"><p class="form-help">Choose the feature you tested and give an honest rating. No login needed.</p><label>Feature tested<select name="area" required>${categories.map(category => `<option value="${esc(category)}"${category === initialCategory ? " selected" : ""}>${esc(category)}</option>`).join("")}</select></label><fieldset class="tester-rating"><legend>Overall rating</legend><div class="tester-stars">${[1,2,3,4,5].map(n=>`<label><input type="radio" name="rating" value="${n}" required ${String(initialRating)===String(n)?"checked":""}><span aria-hidden="true">★</span><small>${n}</small><span class="tester-sr">Rate ${n} out of 5</span></label>`).join("")}</div><div class="tester-rating-labels"><small>Poor</small><small>Excellent</small></div></fieldset><label>Anything to improve? <small>(optional)</small><textarea name="comment" rows="3" maxlength="600" placeholder="What worked well, or what needs fixing?">${esc(initialComment)}</textarea></label><p class="form-help">Do not include passwords, OTPs or private trip data.</p><div class="form-actions"><button type="button" data-cancel>Cancel</button><button type="submit">Send via email</button></div><p class="form-help">Alternatively, <a href="https://play.google.com/store/apps/details?id=com.sutartech.mytrip" target="_blank" rel="noopener">open MyTrip on Google Play</a> and use private tester feedback if available. Public reviews are not required.</p></form>`);
-    const form = $("#testerFeedbackForm");
-    form.querySelector("[data-cancel]").addEventListener("click", closeModal);
-    form.addEventListener("submit", event => {
-      event.preventDefault();
-      const fd = new FormData(form), rating = String(fd.get("rating") || ""), area = String(fd.get("area") || ""), comment = String(fd.get("comment") || "").trim();
-      if (!/^[1-5]$/.test(rating)) return toast("Choose a star rating.", true);
-      if (!categories.includes(area)) return toast("Choose the feature you tested.", true);
-      const href = testerFeedbackMailto(rating, area, comment);
-      showModal("Send your feedback", `<div class="modal-form"><p>Your email draft should open. Tap Send in your email app to submit your feedback.</p><p class="form-help">Feedback is not sent automatically. If the email app did not open, <a href="${esc(href)}">open the email draft again</a> or contact mytrip@sutartech.com.</p><div class="form-actions"><button type="button" data-cancel>Close</button></div></div>`);
-      $("#modalBody [data-cancel]").addEventListener("click", closeModal);
-      location.href = href;
-    });
+  function openTesterFeedback() {
+    window.location.assign("https://play.google.com/store/apps/details?id=com.sutartech.mytrip");
   }
 
   function openTesterInvitation() {
@@ -3643,7 +3558,7 @@
       if (state.ratingStatus && state.ratingStatus.required) return "";
       if (localStorage.getItem(feedbackKey()) || localStorage.getItem(feedbackKey() + ".later")) return "";
     } catch (e) { return ""; }
-    return `<div class="rate-reminder"><span>${mtIcon("feedback")}</span><p><b>How was MyTrip on this trip?</b><small>Rate it in 20 seconds and help make it better.</small></p><button type="button" data-go="help">Rate</button><button type="button" class="rate-later" data-rate-later aria-label="Not now">×</button></div>`;
+    return `<div class="rate-reminder"><span>${mtIcon("feedback")}</span><p><b>How was MyTrip on this trip?</b><small>Share private feedback on Google Play.</small></p><button type="button" data-play-feedback>Google Play</button><button type="button" class="rate-later" data-rate-later aria-label="Not now">×</button></div>`;
   }
   function maybeWelcome() {
     try {
@@ -3670,7 +3585,9 @@
     const sent = d.sentAt ? `<small class="fb-sent">Sent ${esc(displayDate(d.sentAt.slice(0, 10)))} · you can change it any time</small>` : "";
     const rating = state.ratingStatus || {};
     const ratingRule = rating.required && rating.completed && !rating.rated ? `<div class="feedback-deadline ${rating.downgraded ? "overdue" : ""}"><b>${rating.downgraded ? "Rate to restore Complimentary Pro" : "Trip rating required"}</b><span>${rating.deadline ? `Deadline: ${esc(displayDate(rating.deadline, { day: "numeric", month: "short", year: "numeric" }))}` : "Please rate this completed trip."}${rating.complimentaryPlan ? " · Complimentary Pro rule" : ""}</span></div>` : (rating.rated ? `<div class="feedback-deadline complete"><b>Rating complete</b><span>Thank you—your response is saved in the trip feedback record.</span></div>` : "");
-    const form = `<section class="fb-card" id="feedbackCard">${ratingRule}<div class="fb-head"><span>${mtIcon("feedback")}</span><div><h3>Rate &amp; suggest</h3><p>Tap the stars for each feature. Only the Administrator sees replies.</p></div></div>${FEEDBACK_FEATURES.map(([k, l]) => starRow(k, l, Number(d.ratings[k] || 0))).join("")}<label class="fb-label" for="fbSuggestion">What would you like added or improved?</label><textarea id="fbSuggestion" rows="3" maxlength="600" placeholder="e.g. Show weather for each day">${esc(d.suggestion || "")}</textarea><div class="fb-actions">${sent}<button type="button" data-fb-send>${d.sentAt ? "Update feedback" : "Send feedback"}</button></div></section>`;
+    const form = state.demoMode || !rating.required
+      ? `<section class="fb-card" id="feedbackCard"><h3>Private feedback</h3><p>On the MyTrip listing, use your enrolled Google account and select “Write feedback” under “Private feedback to developer”.</p><button type="button" class="primary" data-play-feedback>Feedback on Google Play</button></section>`
+      : `<section class="fb-card" id="feedbackCard">${ratingRule}<div class="fb-head"><span>${mtIcon("feedback")}</span><div><h3>Rate &amp; suggest</h3><p>Tap the stars for each feature. Only the Administrator sees replies.</p></div></div>${FEEDBACK_FEATURES.map(([k, l]) => starRow(k, l, Number(d.ratings[k] || 0))).join("")}<label class="fb-label" for="fbSuggestion">What would you like added or improved?</label><textarea id="fbSuggestion" rows="3" maxlength="600" placeholder="e.g. Show weather for each day">${esc(d.suggestion || "")}</textarea><div class="fb-actions">${sent}<button type="button" data-fb-send>${d.sentAt ? "Update feedback" : "Send feedback"}</button></div></section>`;
     const admin = isAdmin() ? renderFeedbackSummary() : "";
     return `<section class="help-page"><div class="view-head"><div><span class="kicker">HELP &amp; FEEDBACK</span><h2>How can we help?</h2></div><button type="button" class="help-update" data-app-update>↻ Clear cache &amp; update</button></div><p class="help-version">You are on FE v${frontendVersion}${backendVersion ? ` · BE v${esc(backendVersion)}` : ""}. If a new version doesn't show, tap Clear cache &amp; update.</p><div class="help-search"><span>${mtIcon("help")}</span><input id="helpSearch" type="search" placeholder="Search e.g. settle, sticky, print" value="${esc(state.helpQuery || "")}" autocomplete="off"></div><section class="fb-card"><h3>Safety and community</h3><p>Report inappropriate content or behaviour. Reports are prepared by email and reviewed separately.</p><button type="button" data-safety-kind="Other">Report a concern</button> · <a href="./community-guidelines.html" target="_blank" rel="noopener">Community guidelines</a></section><div class="help-grid"><div class="faq-list">${faq}</div><div class="help-side">${form}${admin}</div></div></section>`;
   }
@@ -3691,11 +3608,11 @@
     if (state.tab === "help") render();
   }
   async function sendFeedback() {
+    if (state.demoMode) return openTesterFeedback();
     const d = feedbackDraft();
     d.suggestion = ($("#fbSuggestion") || {}).value || "";
     if (state.ratingStatus && state.ratingStatus.required && state.ratingStatus.completed && !Number(d.ratings.overall)) return toast("Please select an Overall star rating to complete the required trip rating", true);
     if (!Object.keys(d.ratings).length && !d.suggestion.trim()) return toast("Tap some stars or write a suggestion first", true);
-    if (state.demoMode) return openTesterFeedback(d.ratings.overall || "", d.suggestion);
     const btn = $("[data-fb-send]"); if (btn) { btn.disabled = true; btn.textContent = "Sending…"; }
     try {
       let saved = null;
@@ -4419,7 +4336,7 @@
     responsiveRenderPending = false;
     updateTripHeaderCollage();
     const renderers = { overview: renderOverview, itinerary: renderItinerary, documents: renderDocuments, experiences: renderExperiences, photos: renderPhotos, places: renderPlaces, expenses: renderExpenses, people: renderPeople, checklist: renderChecklist, print: renderPrint, help: renderHelp };
-    $("#view").innerHTML = (state.tab === "overview" ? greetingStrip() : "") + accessNotice() + tripAnnouncementTicker() + renderers[state.tab]() + (state.tab === "overview" ? weatherSlot() + rateReminder() : "") + (state.demoMode ? '<div class="demo-feedback-bar demo-feedback-end"><span>Finished testing this feature?</span><button type="button" data-demo-feedback>★ Rate &amp; feedback</button></div>' : "");
+    $("#view").innerHTML = (state.tab === "overview" ? greetingStrip() : "") + accessNotice() + tripAnnouncementTicker() + renderers[state.tab]() + (state.tab === "overview" ? weatherSlot() + rateReminder() : "") + (state.demoMode ? '<div class="demo-feedback-bar demo-feedback-end"><span>Finished testing this feature?</span><button type="button" data-demo-feedback>★ Google Play feedback</button></div>' : "");
     maybeWelcome(); if (state.tab === "overview") loadWeather();
     if (state.tab === "itinerary" && planMapOpen()) { try { initPlanMap(); } catch (error) {} }
     if (state.tab === "places") { try { initPlacesMap(); } catch (error) {} }
@@ -7296,9 +7213,10 @@
   $("#joinTesterButton")?.addEventListener("click", openTesterInvitation);
   $("#testerFeedbackButton")?.addEventListener("click", () => openTesterFeedback());
   document.addEventListener("click", event => {
+    if (event.target.closest("[data-play-feedback]")) return openTesterFeedback();
     if (!event.target.closest("[data-demo-feedback]")) return;
     if (!state.demoMode) return;
-    openTesterFeedback("", "", currentTesterCategory());
+    openTesterFeedback();
   });
 
   $("#previewDemoButton").addEventListener("click", () => { state.accountUsername = "administrator"; state.pin = "654321"; state.demoMode = true; state.authenticated = true; state.accessRole = "administrator"; renderAllTrips(demoTrips, state.pin, true); });
@@ -7358,7 +7276,7 @@
       .filter(([tab]) => allowed[tab] !== false).map(([tab, label]) => `<button type="button" class="mt-more-row" data-mt-go="${tab}">${mtIcon(tab)}<span>${label}</span><em>›</em></button>`).join("");
     const trips = state.travellerId && !isAdmin() ? `<button type="button" class="mt-more-row" data-mt-action="mytrips">${mtIcon("trips")}<span>My trips</span><em>›</em></button>` : (isAdmin() ? `<button type="button" class="mt-more-row" data-mt-action="alltrips">${mtIcon("trips")}<span>All trips</span><em>›</em></button>` : "");
     const size = $("#textSizeValue") ? $("#textSizeValue").textContent : "100%";
-    showModal("More", `<div class="mt-more"><div class="mt-more-group">${items}</div><div class="mt-more-group"><button type="button" class="mt-more-row" data-mt-action="tester-feedback"><span>★</span><span>Quick tester feedback</span><em>›</em></button></div><div class="mt-more-label">SETTINGS</div><div class="mt-more-group">${trips}${!state.demoMode ? '<button type="button" class="mt-more-row" data-mt-action="sync"><span class="mt-update-ico" aria-hidden="true">↻</span><span>Sync trip now</span><em>›</em></button>' : ""}${nightModeRow()}<a class="mt-more-row" href="./privacy.html" target="_blank" rel="noopener"><span>Privacy policy</span><em>›</em></a><a class="mt-more-row" href="./account-deletion.html" target="_blank" rel="noopener"><span>Request account deletion</span><em>›</em></a><button type="button" class="mt-more-row" data-mt-action="safety"><span>Report a safety concern</span><em>›</em></button><a class="mt-more-row" href="./community-guidelines.html" target="_blank" rel="noopener"><span>Community guidelines</span><em>›</em></a><div class="mt-more-row mt-more-size"><span>Text size</span><div><button type="button" data-mt-action="size-down">A−</button><b>${esc(size)}</b><button type="button" data-mt-action="size-up">A+</button></div></div><button type="button" class="mt-more-row" data-mt-action="update"><span class="mt-update-ico">↻</span><span>Clear cache &amp; update</span><em>›</em></button><button type="button" class="mt-more-row mt-more-danger" data-mt-action="logout">${mtIcon("logout")}<span>Sign out</span></button></div><p class="mt-more-meta">Trip ID ${esc((state.data && state.data.trip && state.data.trip.tripId) || "")} · FE v${frontendVersion}${typeof backendVersion !== "undefined" && backendVersion ? ` · BE v${esc(backendVersion)}` : ""}</p></div>`);
+    showModal("More", `<div class="mt-more"><div class="mt-more-group">${items}</div><div class="mt-more-group"><button type="button" class="mt-more-row" data-mt-action="tester-feedback"><span>★</span><span>Feedback on Google Play</span><em>›</em></button></div><div class="mt-more-label">SETTINGS</div><div class="mt-more-group">${trips}${!state.demoMode ? '<button type="button" class="mt-more-row" data-mt-action="sync"><span class="mt-update-ico" aria-hidden="true">↻</span><span>Sync trip now</span><em>›</em></button>' : ""}${nightModeRow()}<a class="mt-more-row" href="./privacy.html" target="_blank" rel="noopener"><span>Privacy policy</span><em>›</em></a><a class="mt-more-row" href="./account-deletion.html" target="_blank" rel="noopener"><span>Request account deletion</span><em>›</em></a><button type="button" class="mt-more-row" data-mt-action="safety"><span>Report a safety concern</span><em>›</em></button><a class="mt-more-row" href="./community-guidelines.html" target="_blank" rel="noopener"><span>Community guidelines</span><em>›</em></a><div class="mt-more-row mt-more-size"><span>Text size</span><div><button type="button" data-mt-action="size-down">A−</button><b>${esc(size)}</b><button type="button" data-mt-action="size-up">A+</button></div></div><button type="button" class="mt-more-row" data-mt-action="update"><span class="mt-update-ico">↻</span><span>Clear cache &amp; update</span><em>›</em></button><button type="button" class="mt-more-row mt-more-danger" data-mt-action="logout">${mtIcon("logout")}<span>Sign out</span></button></div><p class="mt-more-meta">Trip ID ${esc((state.data && state.data.trip && state.data.trip.tripId) || "")} · FE v${frontendVersion}${typeof backendVersion !== "undefined" && backendVersion ? ` · BE v${esc(backendVersion)}` : ""}</p></div>`);
     $("#modalBody").querySelectorAll("[data-mt-go]").forEach((b) => b.addEventListener("click", () => { closeModal(); setTab(b.dataset.mtGo); }));
     $("#modalBody").querySelectorAll("[data-mt-action]").forEach((b) => b.addEventListener("click", () => {
       const a = b.dataset.mtAction;

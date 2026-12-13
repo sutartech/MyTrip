@@ -12,7 +12,7 @@
  <button id="open">Daily check-in</button><dialog aria-label="Daily testing"><h2>Daily testing</h2><p id="status" role="status"></p><form hidden>
  <label>Feature tested<select required id="area"><option value="">Choose a feature</option></select></label>
  <label>Did it work?<select required id="result"><option value="">Choose a result</option><option>Yes</option><option>Partly</option><option>No</option></select></label>
- <label>Issue or suggestion (optional)<textarea rows="2" maxlength="850"></textarea></label>
+
  <label><input type="checkbox" required> I tested this app today.</label><small>Your coordinator receives this entry with your registered identity. Leave out private details.</small>
  <button id="save">Submit daily check-in</button></form><footer><button id="exit">End tester session</button><button id="close">Close</button></footer></dialog>`;
  if(document.body)document.body.append(host);
@@ -29,11 +29,11 @@
  if(d.open){const area=q('#area');if(area.options.length===1)d.features.forEach(f=>area.add(new Option(f,f)));form.hidden=false;open.textContent='Daily check-in'}}
  catch(e){status.textContent=e.message}finally{busy=false}};
  form.onsubmit=async e=>{e.preventDefault();if(busy)return;busy=true;q('#save').disabled=true;status.textContent='Saving…';
- try{done(await call('dailySubmit',{date,activity:q('#area').value,result:q('#result').value,feedback:q('textarea').value,confirmed:q('input').checked}));form.reset()}
+ try{done(await call('dailySubmit',{date,activity:q('#area').value,result:q('#result').value,feedback:'',confirmed:q('input').checked}));form.reset()}
  catch(e){status.textContent='Save unconfirmed. '+e.message}finally{busy=false;q('#save').disabled=false}};
  if(app==='mytrip'){
   const option=document.createElement('section');
-  option.innerHTML='<label><input type="checkbox" id="shareUsage"> Share feature activity for this session</label><small>Optional. Your coordinator can see your tester identity, each section selected and its first time each day (IST). No trip details. Clear this box to stop. Check-ins and feedback remain separate.</small><p id="usageNote" role="status"></p>';
+  option.innerHTML='<label><input type="checkbox" id="shareUsage"> Share feature activity for this session</label><small>Optional. Your coordinator can see your tester identity, each section selected and its first time each day (IST). No trip details. Clear this box to stop. Use Google Play for private feedback.</small><p id="usageNote" role="status"></p>';
   form.after(option);
   const share=q('#shareUsage'),note=q('#usageNote'),seen=new Set();
   share.onchange=()=>{note.textContent=share.checked?'Select a section to record it.':'Activity sharing off.'};

@@ -202,41 +202,16 @@ test("tester shortcuts appear before sign-in; existing buttons occur only once",
   }
   assert.match(read("mobile-accessibility.css"),/\.access-shell>\.access-art\{display:none!important\}/);
 });
-test("tester feedback email encodes content and does not claim submission",()=>{
-  const c=vm.createContext({encodeURIComponent,frontendVersion:"4.100.13"});
-  vm.runInContext(extract("testerFeedbackMailto","  function openTesterFeedback("),c);
-  const u=new URL(c.testerFeedbackMailto("4","Sync & offline","A & B?"));
-  assert.equal(u.pathname,"mytrip@sutartech.com");
-  assert.match(u.searchParams.get("body"),/4\/5/);
-  assert.match(u.searchParams.get("body"),/A & B\?/);
-  assert.match(source,/Feedback is not sent automatically/);
-  assert.match(source,/if \(state.demoMode\) return openTesterFeedback/);
-});
-
-test("quick tester feedback has five neutral rating options and a private Play route",()=>{
-  const start=source.indexOf("  function openTesterFeedback(");
-  const end=source.indexOf("  function openTesterInvitation(",start);
-  const body=source.slice(start,end);
-  assert.match(body,/\[1,2,3,4,5\]/);
-  assert.match(body,/initialRating = ""/);
-  assert.match(body,/name="rating"/);
-  assert.match(body,/Send via email/);
-  assert.match(body,/location.href = href/);
-  assert.match(body,/play.google.com\/store\/apps\/details\?id=com.sutartech.mytrip/);
-  assert.match(body,/Public reviews are not required/);
-});
-
-test("feedback category follows current feature and remains editable",()=>{
-  const c=vm.createContext({});
-  vm.runInContext(extract("testerFeedbackCategory","  function currentTesterCategory("),c);
-  assert.equal(c.testerFeedbackCategory("itinerary"),"Trip planning");
-  assert.equal(c.testerFeedbackCategory("expenses","settle"),"Settlements");
-  assert.equal(c.testerFeedbackCategory("expenses","expenses"),"Expenses and splitting");
-  assert.equal(c.testerFeedbackCategory("hub"),"Demo and navigation");
-  assert.equal(c.testerFeedbackCategory("unknown"),"Overall / general");
-  assert.match(source,/select name="area" required/);
-  assert.match(source,/testerFeedbackMailto\(rating, area, comment\)/);
-  assert.match(source,/categories.includes\(area\)/);
+test("tester actions open only the MyTrip Google Play listing",()=>{
+  const calls=[];
+  const c=vm.createContext({window:{location:{assign:url=>calls.push(url)}}});
+  vm.runInContext(extract("openTesterFeedback","  function openTesterInvitation("),c);
+  c.openTesterFeedback();
+  assert.deepEqual(calls,["https://play.google.com/store/apps/details?id=com.sutartech.mytrip"]);
+  assert.doesNotMatch(source,/mytripPublicFeedback|testerFeedbackMailto|testerFeedbackDirect|testerFeedbackForm/);
+  assert.match(source,/data-play-feedback/);
+  assert.match(source,/Private feedback to developer/);
+  for(const path of ["index.html","quick-expense/index.html"])assert.match(read(path),/Google Play feedback/);
 });
 test("demo feedback is available in hub and trip screens without real account writes",()=>{
   for(const p of ["index.html","quick-expense/index.html"]){
