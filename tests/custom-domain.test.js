@@ -69,11 +69,11 @@ test("Digital Asset Links authorize exactly the supplied MyTrip Play signing cer
 test("mobile readability stylesheet is loaded last and available offline", () => {
   for (const file of ["index.html", "quick-expense/index.html"]) {
     const html = read(file);
-    const mobile = html.indexOf('href="mobile-accessibility.css?v=3"');
+    const mobile = html.indexOf('href="mobile-accessibility.css?v=5"');
     assert.ok(mobile > html.indexOf('href="journey.css?v='));
     assert.ok(mobile < html.indexOf("</head>"));
   }
-  for (const file of ["sw.js","quick-expense/sw.js","tools/separate-quick-app/sw.js","tools/build-separate-quick-app.js"]) assert.ok(read(file).includes("mobile-accessibility.css?v=3"));
+  for (const file of ["sw.js","quick-expense/sw.js","tools/separate-quick-app/sw.js","tools/build-separate-quick-app.js"]) assert.ok(read(file).includes("mobile-accessibility.css?v=5"));
   const css = read("mobile-accessibility.css");
   assert.match(css,/prefers-reduced-motion:reduce/);
   assert.match(css,/animation:none!important/);
@@ -203,7 +203,7 @@ test("tester shortcuts appear before sign-in; existing buttons occur only once",
   assert.match(read("mobile-accessibility.css"),/\.access-shell>\.access-art\{display:none!important\}/);
 });
 test("tester feedback email encodes content and does not claim submission",()=>{
-  const c=vm.createContext({encodeURIComponent,frontendVersion:"4.100.11"});
+  const c=vm.createContext({encodeURIComponent,frontendVersion:"4.100.12"});
   vm.runInContext(extract("testerFeedbackMailto","  function openTesterFeedback("),c);
   const u=new URL(c.testerFeedbackMailto("4","Sync & offline","A & B?"));
   assert.equal(u.pathname,"mytrip@sutartech.com");
