@@ -82,3 +82,13 @@ test("Original travel banner remains a real 1024 by 500 PNG available offline",(
  const sw=fs.readFileSync(path.join(root,"sw.js"),"utf8");
  assert.ok(sw.includes('"./'+asset+'"'));
 });
+
+test("Expense search matches multiple words across fields in any order",()=>{
+ const state={expenseFilters:{query:"  RAVI   dinner 500 "}};
+ const c=vm.createContext({state,filterExpensesBySharing:rows=>rows});
+ vm.runInContext(between("  function journeyFilteredExpenses(","  function journeyExpenseFilters("),c);
+ const rows=[{id:"a",label:"Dinner",paidBy:"Ravi",amount:500,date:"2026-11-21"},{id:"b",label:"Dinner",paidBy:"Ravi",amount:300},{id:"c",label:"Taxi",paidBy:"Ravi",amount:500}];
+ assert.deepEqual(Array.from(c.journeyFilteredExpenses(rows),e=>e.id),["a"]);
+ state.expenseFilters.query="2026-11-21 dinner";assert.deepEqual(Array.from(c.journeyFilteredExpenses(rows),e=>e.id),["a"]);
+ state.expenseFilters.query=" ";assert.equal(c.journeyFilteredExpenses(rows).length,3);
+});
