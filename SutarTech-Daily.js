@@ -15,7 +15,8 @@
  <label>Issue or suggestion (optional)<textarea rows="2" maxlength="850"></textarea></label>
  <label><input type="checkbox" required> I tested this app today.</label><small>Your coordinator receives this entry with your registered identity. Leave out private details.</small>
  <button id="save">Submit daily check-in</button></form><footer><button id="exit">End tester session</button><button id="close">Close</button></footer></dialog>`;
- document.body.append(host);
+ if(document.body)document.body.append(host);
+ else document.addEventListener('DOMContentLoaded',()=>{if(token)document.body.append(host)},{once:true});
  const q=s=>root.querySelector(s),modal=q('dialog'),form=q('form'),status=q('#status'),open=q('#open');
  let date,busy=false;
  async function call(action,extra={}){
@@ -30,5 +31,25 @@
  form.onsubmit=async e=>{e.preventDefault();if(busy)return;busy=true;q('#save').disabled=true;status.textContent='Saving…';
  try{done(await call('dailySubmit',{date,activity:q('#area').value,result:q('#result').value,feedback:q('textarea').value,confirmed:q('input').checked}));form.reset()}
  catch(e){status.textContent='Save unconfirmed. '+e.message}finally{busy=false;q('#save').disabled=false}};
+ if(app==='mytrip'){
+  const option=document.createElement('section');
+  option.innerHTML='<label><input type="checkbox" id="shareUsage"> Share feature activity for this session</label><small>Optional. Your coordinator can see your tester identity, each section selected and its first time each day (IST). No trip details. Clear this box to stop. Check-ins and feedback remain separate.</small><p id="usageNote" role="status"></p>';
+  form.after(option);
+  const share=q('#shareUsage'),note=q('#usageNote'),seen=new Set();
+  share.onchange=()=>{note.textContent=share.checked?'Select a section to record it.':'Activity sharing off.'};
+  async function record(event){
+   if(!share.checked||!token||!event.isTrusted||document.hidden)return;
+   const el=event.target.closest?.('[data-tab],[data-mt-go],#previewDemoButton');
+   if(!el||el.disabled)return;
+   const feature=el.id==='previewDemoButton'?'demo':el.dataset.tab||el.dataset.mtGo;
+   if(!['overview','expenses','people','itinerary','photos','places','experiences','checklist','print','help','demo'].includes(feature))return;
+   const day=new Date(Date.now()+19800000).toISOString().slice(0,10),id=day+'-'+feature;
+   if(seen.has(id))return;
+   seen.add(id);
+   try{await call('featureActivity',{date:day,feature,consent:true});if(share.checked)note.textContent='Activity recorded · '+feature+' · '+day}
+   catch{seen.delete(id);if(share.checked)note.textContent='Activity not confirmed. Check your connection and campaign dates, then select the section again.'}
+  }
+  document.addEventListener('click',record,true);
+ }
  q('#close').onclick=()=>modal.close();q('#exit').onclick=()=>{try{sessionStorage.removeItem(key)}catch{}token='';modal.close();host.remove()};
 })();
