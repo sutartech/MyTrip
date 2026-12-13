@@ -182,20 +182,21 @@ html body .journey-filter-details>summary{font-size:12px}
 html body .sp-details{margin-bottom:8px}
 html body .sp-details .journey-expense-actions{margin:5px 0 10px!important}
 html body .sp-details .quick-add{margin:5px 0!important}
-html body .mt-has-tabbar #backToTop{display:none!important}
+html body .mt-has-tabbar #backToTop{right:18px!important;bottom:76px!important;min-height:40px!important}
 html body .mt-has-tabbar #globalQuickAdd{right:18px!important;bottom:18px!important}
 html body .mt-has-tabbar #globalQuickAdd b{display:none!important}
 html body .mt-has-tabbar #globalQuickAdd{min-width:48px!important;width:48px!important;height:48px!important;padding:0!important;justify-content:center!important;border-radius:50%!important}
 html body .sp-nav-more{min-height:44px;cursor:pointer}
-@media(min-width:901px){
- html body #mainNav [data-tab="experiences"],html body #mainNav [data-tab="photos"],html body #mainNav [data-tab="checklist"],html body #mainNav [data-tab="print"],html body #mainNav [data-tab="help"]{position:absolute!important;width:1px!important;height:1px!important;overflow:hidden!important;clip-path:inset(50%);padding:0!important;margin:0!important;pointer-events:none}
+@media(min-width:761px){
+ html body #mainNav [data-tab="experiences"],html body #mainNav [data-tab="photos"],html body #mainNav [data-tab="checklist"],html body #mainNav [data-tab="print"],html body #mainNav [data-tab="help"]{display:none!important}
  html body #mainNav>button{min-height:44px!important;margin:0!important}
  html body .topbar{min-height:0!important;padding:8px 14px!important;gap:8px!important}
  html body .top-actions{gap:6px!important}
  html body .sp-home .sp-details .overview-side{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
-@media(max-width:900px){
+@media(max-width:760px){
  html body .mt-has-tabbar #globalQuickAdd{display:none!important}
+ html body .mt-has-tabbar #backToTop{bottom:calc(78px + env(safe-area-inset-bottom))!important}
  html body .sp-nav-more{display:none!important}
  html body .sp-budget{padding:11px!important}
  html body .sp-quick{gap:6px}

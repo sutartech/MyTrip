@@ -3117,7 +3117,7 @@
     let timer = 0, long = false;
     document.addEventListener("pointerdown", (e) => { const p = e.target.closest("[data-mt-plus]"); if (!p) return; long = false; clearTimeout(timer); timer = setTimeout(() => { long = true; if (canViewItinerary() && canAdd("plan")) { navigator.vibrate && navigator.vibrate(15); showAddModal("plan"); } }, 520); });
     ["pointerup", "pointercancel", "pointerleave"].forEach((t) => document.addEventListener(t, () => clearTimeout(timer)));
-    document.addEventListener("click", (e) => { const p = e.target.closest("[data-mt-plus]"); if (!p) return; e.preventDefault(); if (long) { long = false; return; } if (canViewExpenses() && canAdd("expense")) showAddModal("expense"); else if (canViewItinerary() && canAdd("plan")) showAddModal("plan"); });
+    document.addEventListener("click", (e) => { const p = e.target.closest("[data-mt-plus]"); if (!p) return; e.preventDefault(); if (long) { long = false; return; } openQuickAddSheet(); });
     document.addEventListener("contextmenu", (e) => { if (e.target.closest("[data-mt-plus]")) e.preventDefault(); });
     let sx = 0, sy = 0, row = null;
     document.addEventListener("touchstart", (e) => { const r = e.target.closest(".mt-xrow"); document.querySelectorAll(".mt-xrow-wrap.swiped").forEach((w) => { if (!r || w !== r.parentElement) w.classList.remove("swiped"); }); if (!r || !r.parentElement.querySelector(".mt-xrow-del")) { row = null; return; } row = r; sx = e.touches[0].clientX; sy = e.touches[0].clientY; }, { passive: true });
@@ -7015,14 +7015,14 @@
     const allowed = mtAllowed();
     bar.querySelector('[data-tab="itinerary"]').hidden = !allowed.itinerary;
     bar.querySelector('[data-tab="expenses"]').hidden = !allowed.expenses;
-    const sidePhotos = $('#mainNav [data-tab="photos"]'); if (sidePhotos) allowed.photos = !sidePhotos.hidden && getComputedStyle(sidePhotos).display !== "none";
+    const sidePhotos = $('#mainNav [data-tab="photos"]'); if (sidePhotos) allowed.photos = !sidePhotos.hidden && sidePhotos.style.display !== "none";
     const addType = state.tab === "expenses" ? (allowed.expenses ? "expense" : "") : state.tab === "places" ? (allowed.places ? "place" : "") : state.tab === "experiences" ? (allowed.experiences ? "experience" : "") : (state.tab === "overview" || state.tab === "itinerary") && allowed.itinerary ? "plan" : "";
     fab.dataset.add = addType; fab.hidden = !addType || !state.data;
-    const plus = bar.querySelector("[data-mt-plus]"); if (plus) { const canExpense = allowed.expenses && canAdd("expense"), canPlan = allowed.itinerary && canAdd("plan"); plus.hidden = !(canExpense || canPlan); plus.setAttribute("aria-label", canExpense && canPlan ? "Add expense; hold to add itinerary plan" : canExpense ? "Add expense" : canPlan ? "Add itinerary plan" : "Add unavailable"); plus.title = canExpense && canPlan ? "Tap to add expense · hold to add plan" : canExpense ? "Add expense" : "Add itinerary plan"; }
+    const plus = bar.querySelector("[data-mt-plus]"); if (plus) { const canExpense = allowed.expenses && canAdd("expense"), canPlan = allowed.itinerary && canAdd("plan"); const hasActions = canExpense || canPlan || canAdd("place") || canAdd("experience") || allowed.expenses || (photoUploadsEnabled() && (isAdmin() || state.permissions.addPhotos)); plus.hidden = !hasActions; plus.setAttribute("aria-label", "Open add menu"); plus.title = "Add expense, plan, place or memory"; }
     bar.hidden = !state.data;
-    const quick = $("#globalQuickAdd"); if (quick) quick.classList.toggle("hidden", !state.data || !["plan", "expense", "place", "experience"].some(canAdd));
+    const quick = $("#globalQuickAdd"); if (quick) quick.classList.toggle("hidden", !state.data || !(["plan", "expense", "place", "experience"].some(canAdd) || canViewExpenses() || (photoUploadsEnabled() && (isAdmin() || state.permissions.addPhotos))));
     document.body.classList.toggle("mt-has-tabbar", Boolean(state.data));
-    const inMore = ["experiences", "photos", "places", "people", "checklist", "documents", "print", "help"].includes(state.tab);
+    const inMore = ["experiences", "photos", "places", "people", "checklist", "documents", "print", "help"].includes(state.tab); const desktopMore = $("[data-sp-more]"); if (desktopMore) { const selected = ["experiences", "photos", "checklist", "documents", "print", "help"].includes(state.tab); desktopMore.classList.toggle("active", selected); if (selected) desktopMore.setAttribute("aria-current","page"); else desktopMore.removeAttribute("aria-current"); }
     bar.querySelectorAll("[data-tab]").forEach(button => {
       const current = !button.hidden && button.dataset.tab === state.tab;
       button.classList.toggle("active", current);
@@ -7033,7 +7033,7 @@
     if (inMore) more.setAttribute("aria-current", "page"); else more.removeAttribute("aria-current");
   }
   function openMoreSheet() {
-    const allowed = mtAllowed();
+    const allowed = mtAllowed(); const photoNav = $('#mainNav [data-tab="photos"]'); if (photoNav) allowed.photos = !photoNav.hidden && photoNav.style.display !== "none";
     const items = [["experiences", "Experiences"], ["photos", "Trip photos"], ["places", "Places & map"], ["people", "Travellers"], ["checklist", "Checklist"], ...(allowed.itinerary ? [["documents", "Document vault"]] : []), ["print", "Print & export"], ["help", "Help & feedback"]]
       .filter(([tab]) => allowed[tab] !== false).map(([tab, label]) => `<button type="button" class="mt-more-row" data-mt-go="${tab}">${mtIcon(tab)}<span>${label}</span><em>›</em></button>`).join("");
     const trips = state.travellerId && !isAdmin() ? `<button type="button" class="mt-more-row" data-mt-action="mytrips">${mtIcon("trips")}<span>My trips</span><em>›</em></button>` : (isAdmin() ? `<button type="button" class="mt-more-row" data-mt-action="alltrips">${mtIcon("trips")}<span>All trips</span><em>›</em></button>` : "");
