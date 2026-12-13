@@ -8,7 +8,7 @@
   const legacySavedLoginStorageKey = "mytrip_saved_account_login_v1";
   const obsoleteTabPasswordStorageKey = "mytrip_tab_password_v1";
   const quickExpenseShortcutStorageKey = quickExpenseStandalone ? "mytrip_separate_quick_expense_v1" : "mytrip_quick_expense_shortcut_v1";
-  const frontendVersion = "4.100.26";
+  const frontendVersion = "4.100.27";
   // Android wrappers may retain an older HTML shell even after app.js updates.
   // Install the matching responsive rules with the script itself.
   (function ensureMobileOverviewStyles() {
@@ -45,6 +45,12 @@
     const style=document.getElementById("mytrip-itinerary-card-refinement")||document.createElement("style");
     style.id="mytrip-itinerary-card-refinement";
     style.textContent="\n/* Shared action colours; retain the full desktop table and all row permissions. */\nhtml body #dashboard .plan-row-actions :is([data-edit],[data-row-edit-plan]){color:#096456!important;background:#e3f4ee!important;border:1px solid #70ad9e!important;font-weight:800!important}\nhtml body #dashboard .plan-row-actions :is([data-row-delete-plan],.delete){color:#a92330!important;background:#fff0f1!important;border:1px solid #db8a91!important;font-weight:800!important}\nhtml body #dashboard .plan-row-deleting .plan-row-actions [data-confirm-plan-delete]{background:#a92330!important;color:white!important;border-color:#a92330!important}\nhtml body #dashboard .plan-row-actions :is([data-toggle-plan-done],[data-plan-pay],[data-duplicate-plan]){color:#435d68!important;background:#f1f5f6!important;border:1px solid #bacbd1!important;font-weight:700!important}\nhtml body #dashboard .plan-row-actions :is(.plan-tick.on,.plan-pay.on){color:#096456!important;background:#e3f4ee!important;border-color:#70ad9e!important}\nhtml body #dashboard .plan-row-actions button:focus-visible,html body #dashboard .plan-move button:focus-visible{outline:2px solid currentColor!important;outline-offset:2px}\nhtml body #dashboard .plan-action-label,html body #dashboard .plan-register-top{display:none}\nhtml[data-theme=\"dark\"] body #dashboard .plan-row-actions :is([data-edit],[data-row-edit-plan],.plan-tick.on,.plan-pay.on){color:#a6f2da!important;background:#173e37!important;border-color:#519c88!important}\nhtml[data-theme=\"dark\"] body #dashboard .plan-row-actions :is([data-row-delete-plan],.delete){color:#ffb5bb!important;background:#49282f!important;border-color:#ab626d!important}\nhtml[data-theme=\"dark\"] body #dashboard .plan-row-actions :is([data-toggle-plan-done]:not(.on),[data-plan-pay]:not(.on),[data-duplicate-plan]){color:#c3d6df!important;background:#243945!important;border-color:#607d8a!important}\n@media(max-width:760px){\n html body #dashboard #view .plan-table:not(.plan-table-wide)>.plan-row[data-plan-row]:not(.plan-row-editing):not(.plan-row-deleting){display:grid!important;grid-template-columns:minmax(0,1fr) auto!important;grid-template-areas:\"day time\" \"title title\" \"place place\" \"remark remark\" \"actions actions\"!important;gap:4px 8px!important;padding:8px 10px!important;margin:5px 7px!important;min-height:0!important;border-radius:10px!important;align-items:center!important}\n html body #dashboard #view .plan-table:not(.plan-table-wide)>.plan-row[data-plan-row]>.plan-cell-day{grid-area:day!important;display:flex!important;flex-wrap:wrap!important;align-items:center!important;gap:4px!important;min-width:0!important;padding:0!important}\n html body #dashboard #view .plan-table:not(.plan-table-wide)>.plan-row[data-plan-row]>.plan-cell-day>span:not(.plan-move){display:flex!important;flex-wrap:wrap!important;align-items:center!important;gap:4px!important;order:-1!important}\n html body #dashboard #view .plan-table:not(.plan-table-wide) .plan-cell-day small{font-size:10px!important;letter-spacing:0!important}\n html body #dashboard #view .plan-table:not(.plan-table-wide) .plan-cell-day b{font-size:12px!important;white-space:nowrap!important}\n html body #dashboard #view .plan-table:not(.plan-table-wide) .plan-same-day{font-size:10px!important;color:var(--muted,#526374)!important}\n html body #dashboard #view .plan-table:not(.plan-table-wide) .plan-move{display:flex!important;align-items:center!important;gap:2px!important;padding:0!important}\n html body #dashboard #view .plan-table:not(.plan-table-wide) .plan-move .plan-drag{display:none!important}\n html body #dashboard #view .plan-table:not(.plan-table-wide) .plan-move button{width:44px!important;height:44px!important;min-width:44px!important;min-height:44px!important;font-size:14px!important;line-height:1!important;padding:0!important;border-radius:7px!important}\n html body #dashboard #view .plan-table:not(.plan-table-wide)>.plan-row[data-plan-row]>.plan-cell-time{grid-area:time!important;min-height:0!important;padding:0!important;border:0!important;white-space:nowrap!important;font-size:13px!important;line-height:1.25!important;text-align:right!important;align-self:center!important}\n html body #dashboard #view .plan-table:not(.plan-table-wide)>.plan-row[data-plan-row]>.plan-cell-title{grid-area:title!important;min-width:0!important;line-height:1.3!important}\n html body #dashboard #view .plan-table:not(.plan-table-wide) .plan-cell-title>b{font-size:15px!important;overflow-wrap:anywhere}\n html body #dashboard #view .plan-table:not(.plan-table-wide)>.plan-row[data-plan-row]>.plan-cell-place{grid-area:place!important;font-size:12px!important;line-height:1.35!important;min-width:0!important;overflow-wrap:anywhere}\n html body #dashboard #view .plan-table:not(.plan-table-wide)>.plan-row[data-plan-row]>.plan-cell-remark{grid-area:remark!important;font-size:12px!important;line-height:1.35!important;min-width:0!important;overflow-wrap:anywhere}\n html body #dashboard #view .plan-table:not(.plan-table-wide)>.plan-row[data-plan-row]>.plan-row-actions{grid-area:actions!important;display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:4px!important;min-width:0!important;margin:3px 0 0!important;padding:5px 0 0!important}\n html body #dashboard #view .plan-table:not(.plan-table-wide)>.plan-row[data-plan-row]>.plan-row-actions>button{display:flex!important;justify-content:center!important;align-items:center!important;gap:3px!important;width:100%!important;min-width:0!important;min-height:44px!important;padding:5px 3px!important;font-size:11px!important;line-height:1.2!important;white-space:normal!important;box-sizing:border-box!important;border-radius:8px!important}\n html body #dashboard #view .plan-table:not(.plan-table-wide) .plan-action-label{display:inline!important}\n html body #dashboard #view .plan-register-top{display:flex!important;justify-content:center!important;padding:6px 10px 10px!important}\n html body #dashboard #view .plan-register-top button{min-height:44px!important;padding:6px 14px!important;border-radius:9px!important;border:1px solid var(--line,#dce5e5)!important;background:var(--panel,#fff)!important;color:inherit!important;font-weight:750!important;font-size:12px!important}\n html body:has(#dashboard:not(.hidden) #view .plan-record-panel) #backToTop{display:none!important}\n}\n@media print{.plan-register-top{display:none!important}}\n";
+    document.head.appendChild(style);
+  })();
+  (function ensureFinalTestingStyles() {
+    const style=document.getElementById("mytrip-final-testing-refinement")||document.createElement("style");
+    style.id="mytrip-final-testing-refinement";
+    style.textContent="\n/* Final testing pass: shared mobile touch targets, readable headings and safe wrapping. */\n@media(max-width:760px){\n html body #dashboard #view .view-head{min-width:0!important;gap:8px!important;align-items:center!important}\n html body #dashboard #view .view-head>div{min-width:0!important;flex:1 1 auto!important}\n html body #dashboard #view .view-head h2{overflow-wrap:anywhere!important;word-break:normal!important}\n html body #dashboard #view .view-head :is(.kicker,p):empty{display:none!important}\n html body #dashboard #view .view-head>.primary{flex:0 0 auto!important;min-height:48px!important;max-width:48%!important;white-space:normal!important}\n html body #dashboard #view :is(.journey-mobile-bill-actions,.plan-row-actions,.settle-move-actions)>button{min-height:48px!important}\n html body #dashboard #view .journey-access>div :is(button,summary){min-height:48px!important}\n html body #dashboard #view .plan-filter-row>button,html body #dashboard #view .expense-view-tabs>button{min-height:48px!important}\n html body #dashboard #view .plan-table-tools>.plan-tool,html body #dashboard #view .plan-table-tools>.plan-print-menu>summary{min-height:48px!important}\n html body #modal .mobile-expense-entry :is(.expense-entry-actions>button,.expense-preset-strip button){min-height:48px!important}\n html body #modal :is(input,select,textarea){max-width:100%;box-sizing:border-box}\n html body #dashboard .sp-budget-values>div,html body #dashboard .journey-money-summary>article{min-width:0}\n}\n@media(prefers-reduced-motion:reduce){html body .mt-fade,html body .plan-row,html body .expense-row{animation:none!important;transition:none!important}}\n";
     document.head.appendChild(style);
   })();
   const requiredBackendVersion = "4.32.2";
@@ -776,12 +782,14 @@
     toast(message);
   }
 
+  let idleWarningDeadline = 0;
   function checkIdleTimeout() {
     if (!state.authenticated || !idleDeadline) return;
     const remaining = idleDeadline - Date.now();
     if (remaining <= 0) return performLogout(`Signed out after ${idleLabel(idleMinutes)} of inactivity. Please log in again.`);
+    if (remaining <= 60000 && idleWarningDeadline !== idleDeadline) { idleWarningDeadline = idleDeadline; toast("Session expires in one minute. Continue working to stay signed in."); }
     clearTimeout(idleTimer);
-    idleTimer = setTimeout(checkIdleTimeout, Math.min(remaining, 30000));
+    idleTimer = setTimeout(checkIdleTimeout, Math.min(remaining, remaining > 60000 ? remaining-60000 : 30000, 30000));
   }
 
   function recordActivity() {
@@ -1362,7 +1370,20 @@
     if (event.target.closest("[data-mt-sticky]") && typeof openStickyPanel === "function") openStickyPanel();
   });
   let mtPhoneWas = mtIsPhone();
-  addEventListener("resize", () => { const p = mtIsPhone(); if (p !== mtPhoneWas) { mtPhoneWas = p; if (state.data && state.tab === "overview") render(); } });
+  let responsiveRenderPending = false;
+  function refreshResponsiveView() {
+    if (!responsiveRenderPending || !state.data) return;
+    if (!$("#modal").classList.contains("hidden") || state.expenseRowEditId || state.planRowEditId || state.planRowDeleteId || state.planAddDate || activeRequests > 0) return;
+    responsiveRenderPending = false;
+    if (["overview","expenses","itinerary"].includes(state.tab)) render();
+  }
+  addEventListener("resize", () => {
+    const phone = mtIsPhone();
+    if (phone === mtPhoneWas) return;
+    mtPhoneWas = phone;
+    responsiveRenderPending = true;
+    refreshResponsiveView();
+  });
   /* Overview card: how much is still to settle and what has been paid back.
      Administrator always sees it (with a show/hide switch for travellers);
      travellers see it only when Settle up is shown to them. */
@@ -4377,9 +4398,10 @@
   }
   function renderInner() {
     if (!state.data) { try { hideTabbar(); } catch (error) {} return; }
+    responsiveRenderPending = false;
     updateTripHeaderCollage();
     const renderers = { overview: renderOverview, itinerary: renderItinerary, documents: renderDocuments, experiences: renderExperiences, photos: renderPhotos, places: renderPlaces, expenses: renderExpenses, people: renderPeople, checklist: renderChecklist, print: renderPrint, help: renderHelp };
-    $("#view").innerHTML = (state.tab === "overview" ? greetingStrip() : "") + accessNotice() + tripAnnouncementTicker() + renderers[state.tab]() + (state.tab === "overview" ? weatherSlot() + rateReminder() : "") + (state.demoMode ? '<div class="demo-feedback-bar demo-feedback-end"><span>Finished testing this feature?</span><button type="button" data-demo-feedback>★ Rate &amp; feedback</button></div>' : "");
+    $("#view").innerHTML = (state.tab === "overview" ? greetingStrip() : "") + accessNotice() + tripAnnouncementTicker() + renderers[state.tab]() + (state.tab === "overview" ? weatherSlot() + rateReminder() : "");
     maybeWelcome(); if (state.tab === "overview") loadWeather();
     if (state.tab === "itinerary" && planMapOpen()) { try { initPlanMap(); } catch (error) {} }
     if (state.tab === "places") { try { initPlacesMap(); } catch (error) {} }
@@ -4485,7 +4507,35 @@
     document.body.classList.add("overlay-open");
     requestAnimationFrame(() => $("#closeModal").focus());
   }
-  function closeModal() { $("#modal").classList.add("hidden"); $("#modalBody").innerHTML = ""; if ($("#quickFindLayer").classList.contains("hidden")) document.body.classList.remove("overlay-open"); }
+  // Guard intentional user dismissal, not successful programmatic save/close.
+  function requestModalClose() {
+    const form = document.querySelector('#modalBody form[data-form], #modalBody #editRecordForm');
+    if (form?.dataset.saving === "1") { toast("Saving in progress. Please wait for confirmation."); return false; }
+    if (form && (form.dataset.userEdited === "1" || expenseDraftActive(form))) {
+      const localDraft = Boolean(form.dataset.expenseDraftKey);
+      const question = localDraft
+        ? "Close this expense? Its text draft is kept on this device; unsaved receipt photos will need to be attached again."
+        : "Close without saving your changes?";
+      if (!window.confirm(question)) return false;
+      if (localDraft) storeExpenseDraft(form);
+    }
+    closeModal();
+    return true;
+  }
+  document.addEventListener("input", event => {
+    const form = event.target.closest?.('#modalBody form[data-form], #modalBody #editRecordForm');
+    if (form) form.dataset.userEdited = "1";
+  });
+  document.addEventListener("change", event => {
+    const form = event.target.closest?.('#modalBody form[data-form], #modalBody #editRecordForm');
+    if (form && event.isTrusted) form.dataset.userEdited = "1";
+  });
+  document.addEventListener("click", event => {
+    const cancel = event.target.closest?.("#modalBody [data-cancel]");
+    if (!cancel || !cancel.closest("form[data-form],#editRecordForm")) return;
+    event.preventDefault(); event.stopImmediatePropagation(); requestModalClose();
+  }, true);
+  function closeModal() { $("#modal").classList.add("hidden"); $("#modalBody").innerHTML = ""; if ($("#quickFindLayer").classList.contains("hidden")) document.body.classList.remove("overlay-open"); if (responsiveRenderPending) setTimeout(refreshResponsiveView,0); }
   const actions = `<div class="form-actions"><button type="button" data-cancel>Cancel</button><button type="submit">Save for everyone</button></div>`;
 
   function stickyStorageKey() {
@@ -6655,7 +6705,7 @@
     if (type === "place") showModal("Save a place", `<form class="modal-form" data-form="place"><label>Place name<input name="name" placeholder="e.g. Dudhsagar Falls" required></label><label>Area or address<input name="area" placeholder="Goa" required></label><div class="form-row"><label>Category<select name="category"><option>Beach</option><option>Food</option><option>Culture</option><option>Nature</option><option>Shopping</option><option>Stay</option></select></label><label>Plan for<select name="plannedDay"><option>Unplanned</option><option>Day 1</option><option>Day 2</option><option>Day 3</option><option>Day 4</option><option>Day 5</option></select></label></div>${actions}</form>`);
     if (type === "expense") showModal("Add expense", mtExpenseSheet());
     if (type === "traveller") showModal("Add a traveller", `<form class="modal-form" data-form="member"><label>Name<input name="name" placeholder="Traveller’s name" required></label><label>Access role<select name="role"><option>Editor</option><option>Viewer</option></select></label>${actions}</form>`);
-    const form = $('#modalBody [data-form]'); if (type === "expense") { prepareExpenseSharing(form); bindQuickExpenseEntry(form); watchExpenseDraft(form); if (window.matchMedia("(max-width: 760px)").matches && form) { const footer=form.querySelector(".expense-entry-actions"); if(footer){ const scroll=document.createElement("div"); scroll.className="expense-entry-scroll"; while(form.firstChild && form.firstChild!==footer) scroll.appendChild(form.firstChild); form.insertBefore(scroll,footer); form.classList.add("mobile-expense-entry"); } } } if (form) form.addEventListener("submit", saveForm); const cancel = $('[data-cancel]'); if (cancel) cancel.addEventListener("click", closeModal);
+    const form = $('#modalBody [data-form]'); if (type === "expense") { prepareExpenseSharing(form); bindQuickExpenseEntry(form); watchExpenseDraft(form); if (form) { const footer=form.querySelector(".expense-entry-actions"); if(footer){ const scroll=document.createElement("div"); scroll.className="expense-entry-scroll"; while(form.firstChild && form.firstChild!==footer) scroll.appendChild(form.firstChild); form.insertBefore(scroll,footer); form.classList.add("mobile-expense-entry"); } } } if (form) form.addEventListener("submit", saveForm); const cancel = $('[data-cancel]'); if (cancel) cancel.addEventListener("click", closeModal);
   }
 
   // Reuse the reference for an unchanged retry, not for a separate new bill.
@@ -7239,7 +7289,7 @@
     try { await ensureCurrentBackend(); showCreateTrip(); }
     catch (error) { toast(error.message, true); showBackendSetup(() => $("#showCreateButton").click()); }
   });
-  $("#closeModal").addEventListener("click", closeModal); $("#modal").addEventListener("mousedown", (event) => { if (event.target === event.currentTarget) closeModal(); });
+  $("#closeModal").addEventListener("click", requestModalClose); $("#modal").addEventListener("mousedown", (event) => { if (event.target === event.currentTarget) requestModalClose(); });
 
   const mtIcons = { checklist: '<rect x="4" y="4" width="16" height="16" rx="4"></rect><path d="M8.5 12.2l2.4 2.4 4.6-5"></path>', help: '<circle cx="12" cy="12" r="9"></circle><path d="M9.5 9.5a2.5 2.5 0 1 1 3.3 2.4c-.5.2-.8.7-.8 1.2V14"></path><path d="M12 17.2v.1"></path>', feedback: '<path d="M12 3.5l2.6 5.3 5.8.8-4.2 4.1 1 5.8L12 16.8l-5.2 2.7 1-5.8-4.2-4.1 5.8-.8z"></path>',
     overview: '<path d="M4 11l8-6 8 6v8a1 1 0 0 1-1 1h-4v-6h-6v6H5a1 1 0 0 1-1-1z"/>',
@@ -7379,7 +7429,7 @@
     if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") { event.preventDefault(); openQuickFind(); return; }
     if (event.key !== "Escape") return;
     if (!$("#quickFindLayer").classList.contains("hidden")) closeQuickFind();
-    else if (!$("#modal").classList.contains("hidden")) closeModal();
+    else if (!$("#modal").classList.contains("hidden")) requestModalClose();
     else if ($("#stickyPanel").classList.contains("open")) closeStickyPanel();
     else { const openMenu = $(".trip-tools[open]"); if (openMenu) openMenu.removeAttribute("open"); }
   });
