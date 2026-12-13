@@ -48,3 +48,17 @@ test("Simple Premium keeps secondary dashboard information accessible",()=>{
  assert.ok(source.includes("Payment details"));
  assert.ok(source.includes('data-sp-more'));
 });
+
+test("Experience redesign makes the library the primary screen and keeps admin tools",()=>{
+ assert.ok(source.includes('class="account-hub-shell ex-library"'));
+ assert.ok(source.includes('class="ex-library-list"'));
+ assert.ok(source.includes('class="ex-library-secondary"'));
+ assert.ok(source.includes("Account & profile"));
+ assert.ok(source.includes("data-open-admin-trip"));
+});
+test("Trip notices preserve full escaped content, including mandatory ratings",()=>{
+ const state={data:{trip:{announcementStyle:"warning"}}};
+ const c=vm.createContext({state,activeTripAnnouncement:()=>"<notice>",ratingTickerText:()=>"Rate now",esc:x=>String(x).replace(/</g,"&lt;"),isAdmin:()=>true});
+ vm.runInContext(between("  function tripAnnouncementTicker(","  function quickFindEntries("),c);
+ const html=c.tripAnnouncementTicker();assert.ok(html.includes("&lt;notice>")&&html.includes("Rating reminder")&&html.includes("data-announcement")&&html.includes('data-go="help"'));assert.ok(!html.includes("announcement-track"));
+});
