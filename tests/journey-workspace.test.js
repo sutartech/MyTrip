@@ -32,3 +32,19 @@ test("Dashboard and Quick Expense cache the scoped design sheet at the release v
  for(const file of ["index.html","quick-expense/index.html","sw.js"]){assert.ok(fs.readFileSync(path.join(__dirname,"..",file),"utf8").includes(`journey.css?v=${version}`),file);}
  const build=fs.readFileSync(path.join(__dirname,"../tools/build-separate-quick-app.js"),"utf8");assert.ok(build.includes('${main}journey.css?v=${version}'));
 });
+
+test("Simple Premium budget respects expense access and reports overspending accurately",()=>{
+ const c=vm.createContext({canViewExpenses:()=>false,money:{format:n=>"INR "+n}});
+ vm.runInContext(between("  function simpleBudgetSummary(","  function renderOverview("),c);
+ assert.equal(c.simpleBudgetSummary(100,130),"");
+ c.canViewExpenses=()=>true;
+ const over=c.simpleBudgetSummary(100,130);assert.ok(over.includes("Over budget")&&over.includes("INR 30")&&over.includes("130%"));
+ assert.ok(c.simpleBudgetSummary(0,100).includes("Not set"));
+});
+test("Simple Premium keeps secondary dashboard information accessible",()=>{
+ assert.ok(source.includes("Spending details & traveller balances"));
+ assert.ok(source.includes("Trip details & memories"));
+ assert.ok(source.includes("Administration & statistics"));
+ assert.ok(source.includes("Payment details"));
+ assert.ok(source.includes('data-sp-more'));
+});
