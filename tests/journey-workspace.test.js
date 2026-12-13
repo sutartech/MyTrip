@@ -136,3 +136,10 @@ test("Recent expense shortcuts are limited to three distinct eligible labels fro
  assert.equal(JSON.stringify(c.recentExpensePresets(rows)),JSON.stringify([["Boat hire","Activities"],["parking","Local travel"],["Museum pass","Activities"]]));
  assert.equal(c.recentExpensePresets([]).length,0);
 });
+
+test("Scenic artwork overrides the legacy administrator cover background",()=>{
+ const css=fs.readFileSync(path.join(__dirname,"../app.css"),"utf8");
+ const old=css.indexOf("html body .trip-library.admin-library .trip-library-card .library-cover{height:148px");
+ const fix=css.indexOf('html body .trip-library.admin-library .trip-library-card .library-cover[class*="cover-theme-"]:not(.has-photo){background:var(--scenic-art)');
+ assert.ok(old>=0&&fix>old);
+});

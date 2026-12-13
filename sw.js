@@ -1,12 +1,12 @@
 "use strict";
 
-const STATIC_CACHE = "mytrip-static-v4.100.17-brand-banner-feedback-cache12";
+const STATIC_CACHE = "mytrip-static-v4.100.18-brand-banner-feedback-cache12";
 const VERSIONED_ASSETS = [
   "./index.html",
   "./02-MyTrip-Feature-Graphic-1024x500.png",
-  "./app.css?v=4.100.17&fix=journey-archive-columns",
-  "./app.js?v=4.100.17",
-  "./journey.css?v=4.100.17",
+  "./app.css?v=4.100.18&fix=journey-archive-columns",
+  "./app.js?v=4.100.18",
+  "./journey.css?v=4.100.18",
   "./mobile-accessibility.css?v=5",
   "./favicon.svg", "./manifest.webmanifest", "./apple-touch-icon.png",
   "./icon-192.png", "./icon-512.png", "./icon-maskable-512.png", "./quick-expense-icon.svg", "./quick-expense-icon-192.png", "./quick-expense-icon-512.png", "./quick-expense-install.html", "./quick-expense.webmanifest",
