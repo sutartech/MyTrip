@@ -1580,6 +1580,10 @@
 
   function addModalTextSizeControl() {
     const header = $("#modal > section > header");
+    if ($("#testerDirectDone")) {
+      header?.querySelector(".modal-text-size")?.remove();
+      return;
+    }
     if (!header || header.querySelector(".modal-text-size")) { applyTextScale(); return; }
     const control = document.createElement("span");
     control.className = "text-size-control modal-text-size";
@@ -1963,7 +1967,21 @@
         if(!response.ok)throw Error("Server unavailable.");
         const result=await response.json();
         if(result.ok!==true)throw Error(result.error||"Feedback not saved.");
-        showModal("Thank you",'<div class="modal-form"><p>Your feedback has been received successfully.</p><div class="form-actions"><button type="button" id="testerDirectDone">Continue testing</button></div></div>');
+        showModal("Thank you!", `
+          <style>
+            #modal{z-index:2147483647!important;place-items:center!important;padding:16px!important}
+            #modal>section{width:min(100%,390px)!important;max-height:90dvh!important;min-height:0!important;height:auto!important;overflow:auto!important;border-radius:22px!important}
+            #modal>section::before,#modal>section>header .kicker,#modal .modal-text-size{display:none!important}
+            #modal>section>header{display:flex!important;justify-content:center!important;position:relative!important;padding:26px 46px 0!important;text-align:center!important;border:0!important}
+            #modalTitle{margin:0!important;text-align:center!important;line-height:1.25!important}
+            #modalTitle::before{content:"✓";display:grid;place-items:center;margin:0 auto 12px;width:52px;height:52px;border-radius:50%;background:#dff6ef;color:#087666;font:700 28px system-ui}
+            #modal #closeModal{position:absolute!important;right:8px;top:8px}
+            #modal #modalBody{padding:10px 22px 22px!important;text-align:center;overflow:visible!important}
+            #modal #modalBody p{line-height:1.5;margin:0 auto 18px;color:#40546a}
+            #testerDirectDone{width:100%;min-height:46px;border-radius:12px;background:#086a60;color:white;font-weight:700}
+          </style>
+          <p role="status">We received your feedback. Your suggestions help us improve MyTrip.</p>
+          <button type="button" class="primary" id="testerDirectDone">Done</button>`);
         $("#testerDirectDone").addEventListener("click",closeModal);
       }catch(error){status.textContent="Feedback was not confirmed. Please try again. "+String(error.message||"");submit.disabled=false;submit.textContent="Submit feedback";}
     });
