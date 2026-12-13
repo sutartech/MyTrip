@@ -15,7 +15,8 @@ test("Waiting expense additions are kept outside confirmed totals and do not upl
  let renders=0,closed=0,waiting=0;
  class FormData {constructor(){return new Map(Object.entries({amount:"300",label:"Offline dinner",paidBy:"Sarada",date:"2026-11-20"}));}}
  const c=vm.createContext({state,FormData,uid:()=>"new-bill",canAdd:()=>true,expenseSharedByFromForm:()=>"",isAdmin:()=>true,authPayload:p=>p,api:async()=>({queued:true}),journeyExpenseWaiting:r=>{assert.equal(r.queued,true);waiting++;return true},financialMutationRevision:0,receiptFileByForm:new Map(),toast:()=>{},closeModal:()=>closed++,render:()=>renders++});
- vm.runInContext(between("  async function saveFormInner(","  function inviteMessage("),c);
+ c.window={addEventListener(){}};
+ vm.runInContext(between("  // Reuse the reference for an unchanged retry","  async function persistVerifiedSettlement(")+between("  async function saveFormInner(","  function inviteMessage("),c);
  await c.saveFormInner({submitter:null},{dataset:{form:"expense"}});
  assert.equal(state.data.expenses.length,0);assert.equal(waiting,1);assert.equal(closed,0);assert.equal(renders,0);assert.equal(c.financialMutationRevision,0);
 });
@@ -174,4 +175,15 @@ test("Expense register offers direct permission-checked edit and expense details
  assert.ok(view.includes('expense-view-scroll')&&view.includes('expense-view-receipt')&&view.includes('expense-view-disclosure'));
  assert.ok(view.indexOf('expense-view-receipt')<view.indexOf('id="editExpenseFromView"'));
  assert.ok(view.includes('canEditRecords("Expenses", expense)'));
+});
+
+
+test("Unchanged expense retry keeps its ID, while changed or separate entries get a new reference",()=>{
+ const c=vm.createContext({window:{addEventListener(){}}});
+ vm.runInContext(between("  // Reuse the reference for an unchanged retry","  async function persistVerifiedSettlement("),c);
+ const form={dataset:{}}, other={dataset:{}};
+ assert.equal(c.expenseAttemptId(form,{id:"a",amount:100,label:"Lunch"}),"a");
+ assert.equal(c.expenseAttemptId(form,{id:"b",amount:100,label:"Lunch"}),"a");
+ assert.equal(c.expenseAttemptId(form,{id:"c",amount:200,label:"Lunch"}),"c");
+ assert.equal(c.expenseAttemptId(other,{id:"d",amount:100,label:"Lunch"}),"d");
 });
