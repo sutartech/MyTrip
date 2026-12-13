@@ -62,3 +62,10 @@ test("Trip notices preserve full escaped content, including mandatory ratings",(
  vm.runInContext(between("  function tripAnnouncementTicker(","  function quickFindEntries("),c);
  const html=c.tripAnnouncementTicker();assert.ok(html.includes("&lt;notice>")&&html.includes("Rating reminder")&&html.includes("data-announcement")&&html.includes('data-go="help"'));assert.ok(!html.includes("announcement-track"));
 });
+
+test("Original MyTrip artwork is retained in both trip libraries and login",()=>{
+ const c=vm.createContext({});vm.runInContext(between("  function tripLibraryBrandGraphic(","  function renderAllTrips("),c);
+ const graphic=c.tripLibraryBrandGraphic();assert.ok(graphic.includes('02-MyTrip-Feature-Graphic-1024x500.png')&&graphic.includes('width="1024" height="500"'));
+ assert.equal((source.match(/\$\{tripLibraryBrandGraphic\(\)\}/g)||[]).length,2);
+ assert.ok(fs.readFileSync(path.join(__dirname,"../index.html"),"utf8").includes('class="mytrip-welcome-graphic"'));
+});
