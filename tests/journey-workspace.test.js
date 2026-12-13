@@ -69,3 +69,16 @@ test("Original MyTrip artwork is retained in both trip libraries and login",()=>
  assert.equal((source.match(/\$\{tripLibraryBrandGraphic\(\)\}/g)||[]).length,2);
  assert.ok(fs.readFileSync(path.join(__dirname,"../index.html"),"utf8").includes('class="mytrip-welcome-graphic"'));
 });
+
+test("Original travel banner remains a real 1024 by 500 PNG available offline",()=>{
+ const root=path.join(__dirname,".."), asset="02-MyTrip-Feature-Graphic-1024x500.png";
+ const png=fs.readFileSync(path.join(root,asset));
+ assert.equal(png.subarray(0,8).toString("hex"),"89504e470d0a1a0a");
+ assert.equal(png.toString("ascii",12,16),"IHDR");
+ assert.equal(png.readUInt32BE(16),1024);
+ assert.equal(png.readUInt32BE(20),500);
+ const html=fs.readFileSync(path.join(root,"index.html"),"utf8");
+ assert.ok(html.includes('class="mytrip-welcome-graphic" src="./'+asset+'"'));
+ const sw=fs.readFileSync(path.join(root,"sw.js"),"utf8");
+ assert.ok(sw.includes('"./'+asset+'"'));
+});
