@@ -166,3 +166,12 @@ test("Opening a trip renders Overview even when it is already the selected tab",
  const c=vm.createContext({state,canViewItinerary:()=>true,canViewExperiences:()=>true,canViewPlaces:()=>true,canViewExpenses:()=>true,canViewTravellers:()=>true,canPrintReports:()=>true,persistSession:()=>{},mtFadeView:()=>{},document:{documentElement:{style:{},scrollTo(){}}},window:{scrollTo(){}},$:()=>el,$$:()=>[],labels:{overview:"Overview"},render:()=>calls.push("render"),loadTripSection:tab=>calls.push(tab)});
  vm.runInContext(between("  function setTab(","  function heading("),c);c.setTab("overview");assert.deepEqual(calls,["render","overview"]);
 });
+
+test("Expense register offers direct permission-checked edit and expense details place disclosure sections above actions",()=>{
+ const rows=source.slice(source.indexOf('const editable = canEditRecords("Expenses", expense)'),source.indexOf('const mobileRows = [...visibleExpenses]'));
+ assert.ok(rows.includes('const directEdit = editable ?')&&rows.includes('data-view-expense')&&rows.includes('${directEdit}'));
+ const view=between("  function showExpenseDetailsInner(","  async function saveExpenseRow(");
+ assert.ok(view.includes('expense-view-scroll')&&view.includes('expense-view-receipt')&&view.includes('expense-view-disclosure'));
+ assert.ok(view.indexOf('expense-view-receipt')<view.indexOf('id="editExpenseFromView"'));
+ assert.ok(view.includes('canEditRecords("Expenses", expense)'));
+});
