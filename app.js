@@ -1258,7 +1258,7 @@
       const spentToday = canViewExpenses() ? state.data.expenses.filter((x) => String(x.date || "").slice(0, 10) === today).reduce((a, x) => a + Number(x.amount || 0), 0) : 0;
       const nextTxt = next ? `<button type="button" class="gs-chip" data-go="itinerary"><i>›</i><b>Next</b> ${esc(next.time || "")} ${esc(next.title || "")}${next.date !== today ? ` · ${esc(displayDate(next.date, { day: "numeric", month: "short" }))}` : ""}</button>` : "";
       const spentTxt = canViewExpenses() ? `<button type="button" class="gs-chip" data-go="expenses"><i>₹</i><b>Today</b> ${money.format(Math.round(spentToday))}</button>` : "";
-      return `<section class="ex-trip-heading"><div><h1>${esc(t.name || "Trip overview")}</h1><p>${esc(t.destination || "")} · ${displayDate(t.startDate,{day:"numeric",month:"short"})}–${displayDate(t.endDate,{day:"numeric",month:"short",year:"numeric"})} · ${esc(when)}</p></div><button type="button" class="gs-chip gs-share" data-share-day><i>↗</i> Share day</button></section>`;
+      return `<section class="ex-trip-heading"><div class="ex-trip-heading-copy"><h1>${esc(t.name || "Trip overview")}</h1><p>${esc(t.destination || "")} · ${displayDate(t.startDate,{day:"numeric",month:"short"})}–${displayDate(t.endDate,{day:"numeric",month:"short",year:"numeric"})} · ${esc(when)}</p><span class="ex-mobile-trip-stage">${esc(when || t.destination || "Trip overview")}</span></div><button type="button" class="gs-chip gs-share" data-share-day aria-label="Share day"><i aria-hidden="true">↗</i><span>Share day</span></button></section>`;
     } catch (error) { return ""; }
   }
   document.addEventListener("click", (e) => { const g = e.target.closest(".gs-chip[data-go]"); if (!g) return; e.preventDefault(); setTab(g.dataset.go); }, true);
@@ -1339,14 +1339,15 @@
     const pending = plan.transfers.reduce((sum, t) => sum + Number(t.amount || 0), 0);
     const done = (state.data.settlements || []).slice().sort((a, b) => String(b.createdAt || "").localeCompare(String(a.createdAt || "")));
     const paidBack = done.reduce((sum, x) => sum + Number(x.amount || 0), 0);
-    const pendingList = plan.transfers.slice(0, 3).map((t) => `<li><b>${esc(t.from)}</b> pays <b>${esc(t.to)}</b><strong>${money.format(t.amount)}</strong></li>`).join("");
-    const doneList = done.slice(0, 2).map((x) => `<li class="done"><em>✓ SETTLED</em><b>${esc(x.fromPerson)}</b> → <b>${esc(x.toPerson)}</b><strong>${money.format(x.amount)}</strong></li>`).join("");
+    const settlementMoney = new Intl.NumberFormat("en-IN", { style: "currency", currency: config.DEFAULT_CURRENCY || "INR", minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    const pendingList = plan.transfers.slice(0, 3).map((t) => `<li><b>${esc(t.from)}</b> pays <b>${esc(t.to)}</b><strong>${settlementMoney.format(t.amount)}</strong></li>`).join("");
+    const doneList = done.slice(0, 2).map((x) => `<li class="done"><em>✓ SETTLED</em><b>${esc(x.fromPerson)}</b> → <b>${esc(x.toPerson)}</b><strong>${settlementMoney.format(x.amount)}</strong></li>`).join("");
     const visibility = !isAdmin() ? "" : forced
       ? `<div class="settle-status-vis"><span>👁 Shown to travellers</span><button type="button" data-settle-toggle="hide">Hide from travellers</button></div>`
       : shown
         ? `<div class="settle-status-vis"><span>👁 Shown to travellers (trip has ended)</span></div>`
         : `<div class="settle-status-vis off"><span>🙈 Hidden from travellers until the trip ends</span><button type="button" data-settle-toggle="show">Show to travellers</button></div>`;
-    return `<section class="settle-status-card ${pending ? "pending" : "clear"}"><div class="settle-status-head"><div><h3>${pending ? `${money.format(pending)} still to settle` : "All settled ✓"}</h3></div><button type="button" class="ghost-button" data-money-view="settle">Settle up</button></div><details class="mp-disclosure mp-settle-details"><summary>Payment details${isAdmin() ? " & visibility" : ""}</summary><div class="settle-status-nums"><div><small>STILL TO PAY</small><b>${money.format(pending)}</b></div><div><small>PAID BACK</small><b>${money.format(paidBack)}</b></div><div><small>SETTLEMENTS SAVED</small><b>${done.length}</b></div></div>${pendingList || doneList ? `<ul class="settle-status-list">${pendingList}${doneList}</ul>` : ""}${visibility}</details></section>`;
+    return `<section class="settle-status-card ${pending ? "pending" : "clear"}"><div class="settle-status-head"><div><h3>${pending ? `${settlementMoney.format(pending)} still to settle` : "All settled ✓"}</h3></div><button type="button" class="ghost-button" data-money-view="settle">Settle up</button></div><details class="mp-disclosure mp-settle-details"><summary>Payment details${isAdmin() ? " & visibility" : ""}</summary><div class="settle-status-nums"><div><small>STILL TO PAY</small><b>${settlementMoney.format(pending)}</b></div><div><small>PAID BACK</small><b>${settlementMoney.format(paidBack)}</b></div><div><small>SETTLEMENTS SAVED</small><b>${done.length}</b></div></div>${pendingList || doneList ? `<ul class="settle-status-list">${pendingList}${doneList}</ul>` : ""}${visibility}</details></section>`;
   }
   function simpleBudgetSummary(budget, total) {
     if (!canViewExpenses()) return "";
