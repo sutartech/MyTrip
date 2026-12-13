@@ -13,16 +13,16 @@
   "backgroundColor": "#F2F5F9",
   "enableNotifications": false,
   "startUrl": "/index.html?source=android",
-  "iconUrl": "https://mytrip.sutartech.com/icon-512.png",
-  "maskableIconUrl": "https://mytrip.sutartech.com/icon-maskable-512.png",
+  "iconUrl": "https://raw.githubusercontent.com/sutartech/MyTrip/5b85934fdb29a8124f967d8f3f6e05ea9c20de4a/icon-512.png",
+  "maskableIconUrl": "https://raw.githubusercontent.com/sutartech/MyTrip/5b85934fdb29a8124f967d8f3f6e05ea9c20de4a/icon-maskable-512.png",
   "splashScreenFadeOutDuration": 300,
   "signingKey": {
     "path": "mytrip-upload.jks",
     "alias": "mytrip-upload"
   },
-  "appVersionCode": 1,
-  "appVersionName": "1.0.0",
-  "appVersion": "1.0.0",
+  "appVersionCode": 2,
+  "appVersionName": "1.0.1",
+  "appVersion": "1.0.1",
   "shortcuts": [
     {
       "name": "Quick Expense",
