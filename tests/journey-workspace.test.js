@@ -143,3 +143,10 @@ test("Scenic artwork overrides the legacy administrator cover background",()=>{
  const fix=css.indexOf('html body .trip-library.admin-library .trip-library-card .library-cover[class*="cover-theme-"]:not(.has-photo){background:var(--scenic-art)');
  assert.ok(old>=0&&fix>old);
 });
+
+test("Signature trip finances preserve amounts and handle overspending and missing budgets",()=>{
+ const c=vm.createContext({money:{format:n=>"₹"+n}});vm.runInContext(between("  function signatureTripFinance(","  function signatureJourneyArt("),c);
+ const normal=c.signatureTripFinance({budget:85000,spent:32450});assert.ok(normal.includes("₹52550")&&normal.includes("38% used"));
+ const over=c.signatureTripFinance({budget:100,spent:125});assert.ok(over.includes("Over budget")&&over.includes("₹25")&&over.includes("width:100%"));
+ assert.ok(c.signatureTripFinance({budget:0,spent:20}).includes("No budget set"));
+});
