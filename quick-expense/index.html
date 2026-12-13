@@ -531,23 +531,30 @@ html body .ex-mobile-trip-stage{display:none}
  html body #dashboard #view .sp-home .mp-settle-details>summary{min-height:44px!important;padding:5px 0!important;font-size:12px!important;line-height:1.3!important}
 }
 </style>
+<style>
+html body.journey-release :is(#dashboard,#accountHub,#accessScreen,#quickExpenseScreen) i.prism-mark{
+  background:none!important;box-shadow:none!important;border:0!important;border-radius:0!important;
+  padding:0!important;transform:none!important;filter:none!important;flex-shrink:0;
+}
+i.prism-mark>img{display:block;width:100%;height:100%;object-fit:contain}
+</style>
 </head>
 <body class="journey-release">
   <a class="skip-link" href="#view">Skip to trip content</a>
   <div class="app-progress hidden" id="appProgress" role="progressbar" aria-label="MyTrip is working" aria-hidden="true"><i></i></div>
   <section class="quick-expense-screen hidden" id="quickExpenseScreen" aria-label="Quick expense entry">
-            <header class="quick-expense-topbar"><a class="brand" href="./"><i>↗</i> mytrip</a><div class="quick-expense-versions"><span>FE <b id="quickExpenseFrontendVersion">v4.100.27</b></span><span>BE <b id="quickExpenseBackendVersion">—</b></span></div><a class="quick-expense-login-link" href="./?account=1">Account sign in</a></header>
+            <header class="quick-expense-topbar"><a class="brand" href="./"><i class="prism-mark" aria-hidden="true"><img src="quick-expense-icon.svg" alt=""></i> mytrip</a><div class="quick-expense-versions"><span>FE <b id="quickExpenseFrontendVersion">v4.100.27</b></span><span>BE <b id="quickExpenseBackendVersion">—</b></span></div><a class="quick-expense-login-link" href="./?account=1">Account sign in</a></header>
     <main id="quickExpenseContent"><div class="quick-expense-loading"><i>₹</i><h1>Opening your expense form…</h1><p>Checking this personal link securely.</p></div></main>
   </section>
   <section class="access-screen" id="accessScreen">
     <div class="access-shell">
       <div class="access-art">
-        <div class="brand"><i>↗</i> mytrip</div>
+        <div class="brand"><i class="prism-mark" aria-hidden="true"><img src="favicon.svg" alt=""></i> mytrip</div>
         <div class="access-copy"><span>PLAN · SHARE · GO</span><h1>MyTrip<br>Travel<br>Dashboard</h1><p>Secure access to every trip, itinerary, expense, reminder and travel memory permitted for your account.</p><div class="feature-chips"><b>⌖ Places &amp; Maps</b><b>✍ Experiences</b><b>₹ Expenses</b><b>▤ Trip Book</b></div></div>
       </div>
       <div class="access-panel">
         <div class="access-card">
-          <div class="mobile-logo"><i>↗</i> mytrip</div>
+          <div class="mobile-logo"><i class="prism-mark" aria-hidden="true"><img src="favicon.svg" alt=""></i> mytrip</div>
           <img class="mytrip-welcome-graphic" src="./02-MyTrip-Feature-Graphic-1024x500.png" width="1024" height="500" alt="MyTrip group trip planner. Travel together. Stay organised. Plan trips, split expenses and settle balances." hidden onload="this.hidden=false" onerror="this.hidden=true" decoding="async">
           <span class="kicker login-kicker">SECURE ACCESS</span>
           <h2>Welcome</h2>
@@ -583,13 +590,13 @@ html body .ex-mobile-trip-stage{display:none}
   </section>
 
   <section class="account-hub hidden" id="accountHub">
-    <header class="account-hub-topbar"><a class="brand" href="#"><i>↗</i> mytrip</a><div><span id="hubAccountLabel">MY ACCOUNT</span><b id="hubVersion">FE v4.100.27 · BE —</b></div><time class="header-date-time" id="hubDateTime" aria-label="Current date and time">◆ Loading date and time…</time><span class="connection-status" id="hubConnectionStatus" role="status"><i></i><b>Online</b></span><button class="account-signout" id="hubSignOut" type="button">↪ Sign out</button></header>
+    <header class="account-hub-topbar"><a class="brand" href="#"><i class="prism-mark" aria-hidden="true"><img src="favicon.svg" alt=""></i> mytrip</a><div><span id="hubAccountLabel">MY ACCOUNT</span><b id="hubVersion">FE v4.100.27 · BE —</b></div><time class="header-date-time" id="hubDateTime" aria-label="Current date and time">◆ Loading date and time…</time><span class="connection-status" id="hubConnectionStatus" role="status"><i></i><b>Online</b></span><button class="account-signout" id="hubSignOut" type="button">↪ Sign out</button></header>
     <div id="demoHubFeedback" class="demo-feedback-bar" hidden><span>Demo mode · Sample data</span><button type="button" data-demo-feedback>★ Google Play feedback</button></div><main id="accountHubContent"></main>
   </section>
 
   <section class="dashboard hidden" id="dashboard">
     <aside class="sidebar">
-      <a class="brand" href="#"><i>↗</i> mytrip</a>
+      <a class="brand" href="#"><i class="prism-mark" aria-hidden="true"><img src="favicon.svg" alt=""></i> mytrip</a>
       <nav id="mainNav">
         <button data-tab="overview" class="active"><i>⌂</i><span>Overview</span></button>
         <button data-tab="itinerary"><i>▦</i><span>Itinerary</span></button>
@@ -610,7 +617,7 @@ html body .ex-mobile-trip-stage{display:none}
 
     <main class="workspace">
       <header class="topbar">
-        <div class="mobile-brand"><i>↗</i><span>mytrip</span></div>
+        <div class="mobile-brand"><i class="prism-mark" aria-hidden="true"><img src="favicon.svg" alt=""></i><span>mytrip</span></div>
         <div class="top-trip-summary" aria-label="Current trip">
           <span class="trip-status" id="tripStatus">● ACTIVE</span>
           <span class="trip-id-chip" id="tripIdChip"><small>TRIP ID</small><strong>GOA26</strong></span>

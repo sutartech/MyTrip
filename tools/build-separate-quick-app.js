@@ -35,7 +35,7 @@ for (const name of ["standalone.js", "standalone.css", "sw.js", "INSTALL.md"]) {
   if (name === "sw.js") fs.writeFileSync(path.join(output, name), fs.readFileSync(sourcePath, "utf8").replace(/v\d+\.\d+\.\d+/g, "v" + version));
   else fs.copyFileSync(sourcePath, path.join(output, name));
 }
-for (const name of ["quick-expense-icon.svg", "quick-expense-icon-192.png", "quick-expense-icon-512.png"]) fs.copyFileSync(path.join(root, name), path.join(output, name));
+for (const name of ["favicon.svg", "quick-expense-icon.svg", "quick-expense-icon-192.png", "quick-expense-icon-512.png"]) fs.copyFileSync(path.join(root, name), path.join(output, name));
 (async () => {
   const sharp = process.env.MYTRIP_BUILD_DEPENDENCIES ? require(path.join(process.env.MYTRIP_BUILD_DEPENDENCIES, "sharp")) : require("sharp");
   const centered = await sharp(path.join(root, "quick-expense-icon-512.png")).resize(384, 384).png().toBuffer();
