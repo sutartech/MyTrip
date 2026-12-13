@@ -3080,12 +3080,23 @@
     const s = String(state.data.trip.startDate || ""), e = String(state.data.trip.endDate || "");
     return (!s || today >= s) && (!e || today <= e) ? today : (s || today);
   }
+  function bindQuickExpenseEntry(form) {
+    if (!form) return;
+    const label = form.elements.label, category = form.elements.category;
+    let manualCategory = false;
+    category.addEventListener("change", () => { manualCategory = true; });
+    label.addEventListener("input", () => {
+      if (manualCategory) return;
+      const suggested = expenseCategoryFromText(label.value);
+      if (suggested !== "Other" && Array.from(category.options).some(option => option.value === suggested)) category.value = suggested;
+    });
+  }
   function mtExpenseSheet() {
     let last = {}; try { last = JSON.parse(localStorage.getItem("mytrip_last_expense") || "{}") || {}; } catch {}
     const categories = ["Food", "Stay", "Travel", "Local travel", "Activities", "Shopping", "Other"];
     const members = visibleTripMembers(), payers = members.length ? members : [{ name: state.currentUser }];
     const payer = payers.some(member => member.name === last.paidBy) ? last.paidBy : payers.some(member => member.name === state.currentUser) ? state.currentUser : payers[0].name;
-    return `<form class="modal-form quick-expense-form expense-entry-form" data-form="expense">${postSettlementExpenseHelp()}<header><span><small>ADD TO TRIP REGISTER</small><h2>Quick expense</h2></span><button type="button" data-expense-jump="entry-paid">Who paid</button></header><label class="quick-expense-amount"><span>₹</span><input name="amount" type="number" inputmode="decimal" min="0.01" step="0.01" placeholder="0" aria-label="Expense amount" required autofocus></label><label>What was it for?<input name="label" maxlength="180" placeholder="e.g. Lunch, taxi, tickets" required></label><label>Paid by<select name="paidBy" required>${payers.map(member => `<option${member.name === payer ? " selected" : ""}>${esc(member.name)}</option>`).join("")}</select></label>${quickExpenseShareFields({}, shareUnits())}<div class="quick-expense-two"><label>Category<select name="category">${categories.map(category => `<option${category === last.category ? " selected" : ""}>${esc(category)}</option>`).join("")}</select></label><label>Date<input name="date" type="date" value="${esc(mtDefaultDate())}" required></label></div><label>Note <small>(optional)</small><textarea name="notes" rows="2" maxlength="1000" placeholder="Any useful detail"></textarea></label>${receiptCaptureField()}<div class="form-actions expense-entry-actions"><button type="submit" class="quick-expense-save">Save expense</button><button type="submit" class="quick-expense-save-again" data-again>Save &amp; add another</button><button type="button" data-cancel>Cancel</button></div></form>`;
+    return `<form class="modal-form quick-expense-form expense-entry-form" data-form="expense">${postSettlementExpenseHelp()}<header><span><small>ADD TO TRIP REGISTER</small><h2>Quick expense</h2></span><button type="button" data-expense-jump="entry-paid">Who paid</button></header><label class="quick-expense-amount"><span>₹</span><input name="amount" type="number" inputmode="decimal" min="0.01" step="0.01" placeholder="0" aria-label="Expense amount" required autofocus></label><label>What was it for?<input name="label" maxlength="180" placeholder="e.g. Lunch, taxi, tickets" required></label><label>Paid by<select name="paidBy" required>${payers.map(member => `<option${member.name === payer ? " selected" : ""}>${esc(member.name)}</option>`).join("")}</select></label>${quickExpenseShareFields({}, shareUnits())}<div class="quick-expense-two"><label>Category<select name="category">${categories.map(category => `<option${category === last.category ? " selected" : ""}>${esc(category)}</option>`).join("")}</select></label><label>Date<input name="date" type="date" value="${esc(mtDefaultDate())}" required></label></div><details class="plan-extra-fields"><summary>Optional note &amp; receipt</summary><label>Note <small>(optional)</small><textarea name="notes" rows="2" maxlength="1000" placeholder="Any useful detail"></textarea></label>${receiptCaptureField()}</details><div class="form-actions expense-entry-actions"><button type="submit" class="quick-expense-save">Save expense</button><button type="submit" class="quick-expense-save-again" data-again>Save &amp; add another</button><button type="button" data-cancel>Cancel</button></div></form>`;
   }
   function renderCompactExpenseContent(expense, { quick = false, payer = "", enteredBy = "" } = {}) {
     const units = quick ? quickExpenseShareGroups().map((members, index) => ({ members, short: members[0], name: members.length > 1 ? `${members[0]} family` : members[0], code: String.fromCharCode(65 + index) })) : expenseSharingUnits();
@@ -6513,7 +6524,7 @@
     if (type === "place") showModal("Save a place", `<form class="modal-form" data-form="place"><label>Place name<input name="name" placeholder="e.g. Dudhsagar Falls" required></label><label>Area or address<input name="area" placeholder="Goa" required></label><div class="form-row"><label>Category<select name="category"><option>Beach</option><option>Food</option><option>Culture</option><option>Nature</option><option>Shopping</option><option>Stay</option></select></label><label>Plan for<select name="plannedDay"><option>Unplanned</option><option>Day 1</option><option>Day 2</option><option>Day 3</option><option>Day 4</option><option>Day 5</option></select></label></div>${actions}</form>`);
     if (type === "expense") showModal("Add expense", mtExpenseSheet());
     if (type === "traveller") showModal("Add a traveller", `<form class="modal-form" data-form="member"><label>Name<input name="name" placeholder="Traveller’s name" required></label><label>Access role<select name="role"><option>Editor</option><option>Viewer</option></select></label>${actions}</form>`);
-    const form = $('#modalBody [data-form]'); if (type === "expense") prepareExpenseSharing(form); if (form) form.addEventListener("submit", saveForm); const cancel = $('[data-cancel]'); if (cancel) cancel.addEventListener("click", closeModal);
+    const form = $('#modalBody [data-form]'); if (type === "expense") { prepareExpenseSharing(form); bindQuickExpenseEntry(form); } if (form) form.addEventListener("submit", saveForm); const cancel = $('[data-cancel]'); if (cancel) cancel.addEventListener("click", closeModal);
   }
 
   async function persistVerifiedSettlement(form, record) {

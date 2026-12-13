@@ -101,3 +101,14 @@ test("Quick Find opens exact expense details without resetting the current page 
  c.openQuickFindResult(0);c.openQuickFindResult(1);c.openQuickFindResult(2);allowed=false;c.openQuickFindResult(0);
  assert.deepEqual(calls,[["detail","E2"],["tab","expenses"],["notice","Expense not found"],["notice","Expense access is not available"]]);
 });
+
+test("Quick expense suggests recognised categories but preserves explicit choices",()=>{
+ const handlers={}, label={value:"",addEventListener:(event,fn)=>handlers.label=fn};
+ const category={value:"Stay",options:["Stay","Food","Local travel","Other"].map(value=>({value})),addEventListener:(event,fn)=>handlers.category=fn};
+ const c=vm.createContext({});vm.runInContext(between("  function expenseCategoryFromText(","  function importPayerFromText("),c);
+ vm.runInContext(between("  function bindQuickExpenseEntry(","  function mtExpenseSheet("),c);
+ c.bindQuickExpenseEntry({elements:{label,category}});
+ label.value="Lunch";handlers.label();assert.equal(category.value,"Food");
+ label.value="Taxi";handlers.label();assert.equal(category.value,"Local travel");
+ category.value="Stay";handlers.category();label.value="Dinner";handlers.label();assert.equal(category.value,"Stay");
+});
