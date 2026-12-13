@@ -454,3 +454,35 @@ test("Mobile expense sheet keeps essential fields in one form, save actions sepa
     assert.equal(app.errors.length,0,app.errors.map(e=>e.message).join("\n"));
   } finally {app.dispose();}
 });
+
+test("Final Testing Edition protects unsaved modal entries and keeps successful saves unblocked", async () => {
+ const app=setup();
+ try {
+  app.document.querySelector("#previewDemoButton").click();await tick();
+  (app.document.querySelector('[data-open-admin-trip="GOA26"]')||app.document.querySelector("[data-open-admin-trip]")).click();await tick();
+  app.document.querySelector('#view [data-add="expense"]').click();await tick();
+  const form=app.document.querySelector('#modalBody form[data-form="expense"]');assert.ok(form);
+  form.elements.amount.value="25";form.elements.label.value="Final testing sample";
+  form.elements.label.dispatchEvent(new app.win.Event("input",{bubbles:true}));
+  let prompts=0;app.win.confirm=()=>{prompts++;return false;};
+  app.document.querySelector("#closeModal").click();
+  assert.equal(prompts,1);assert.equal(app.document.querySelector("#modal").classList.contains("hidden"),false);
+  assert.equal(form.elements.label.value,"Final testing sample");
+  form.dataset.saving="1";
+  app.document.querySelector("#closeModal").click();
+  assert.equal(prompts,1);assert.equal(app.document.querySelector("#modal").classList.contains("hidden"),false);
+  delete form.dataset.saving;
+  form.dispatchEvent(new app.win.Event("submit",{bubbles:true,cancelable:true}));await tick();
+  assert.equal(app.document.querySelector("#modal").classList.contains("hidden"),true);
+  assert.equal(prompts,1);
+  app.document.querySelector('#mainNav [data-tab="expenses"]').click();await tick();
+  assert.ok(app.document.querySelector("#view").textContent.includes("Final testing sample"));
+  app.win.matchMedia=query=>({matches:/max-width:\s*760px/.test(query),addEventListener(){},removeEventListener(){},addListener(){}});
+  app.win.dispatchEvent(new app.win.Event("resize"));await tick();
+  assert.ok(app.document.querySelector("#view .journey-mobile-bill"));
+  app.win.matchMedia=()=>({matches:false,addEventListener(){},removeEventListener(){},addListener(){}});
+  app.win.dispatchEvent(new app.win.Event("resize"));await tick();
+  assert.ok(app.document.querySelector("#view .expense-action-table"));
+  assert.equal(app.errors.length,0,app.errors.map(e=>e.message).join("\n"));
+ } finally {app.dispose();}
+});
