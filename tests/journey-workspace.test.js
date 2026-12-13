@@ -129,3 +129,10 @@ test("One-tap expense presets set a description and category and focus amount wi
  c.bindQuickExpenseEntry({elements:{label,category,amount},querySelectorAll:()=>[button]});
  clicked();assert.equal(label.value,"Entry tickets");assert.equal(category.value,"Activities");assert.equal(focused,1);
 });
+
+test("Recent expense shortcuts are limited to three distinct eligible labels from current trip records",()=>{
+ const c=vm.createContext({});vm.runInContext(between("  function expenseEntryPresets(","  function bindQuickExpenseEntry("),c);
+ const rows=[{label:"Old meal",category:"Food"},{label:"Parking",category:"Local travel"},{label:"Museum pass",category:"Activities"},{label:"Lunch",category:"Food"},{label:"parking",category:"Local travel"},{label:"Boat hire",category:"Activities"},{label:"Invalid",category:"Unknown"}];
+ assert.equal(JSON.stringify(c.recentExpensePresets(rows)),JSON.stringify([["Boat hire","Activities"],["parking","Local travel"],["Museum pass","Activities"]]));
+ assert.equal(c.recentExpensePresets([]).length,0);
+});

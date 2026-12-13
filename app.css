@@ -6320,3 +6320,13 @@ html body .expense-preset-strip{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 4
 html body .expense-preset-strip button{min-height:38px;border:1px solid #8cb9b2;border-radius:18px;padding:7px 12px;background:transparent;color:inherit;font-size:13px;font-weight:650}
 html body .expense-preset-strip button:focus-visible{outline:2px solid #158078;outline-offset:2px}
 @media(max-width:600px){html body .ex-library .ex-hero-stats{gap:4px}html body .ex-library .ex-hero-stats span{padding:4px 6px;font-size:10px}html body .ex-library .ex-hero-stats b{font-size:13px}html body .expense-preset-strip button{min-height:44px}}
+
+/* Scenic refinement: compact traveller cards and readable, responsive entry shortcuts. */
+html body .scenic-traveller-card{display:grid!important;grid-template-columns:116px minmax(0,1fr) auto;gap:12px;align-items:center}
+html body .scenic-traveller-card .library-cover{width:116px!important;height:86px!important;min-height:0!important;margin:0!important;border-radius:10px;overflow:hidden}
+html body .scenic-traveller-card .library-cover img{width:100%;height:100%;object-fit:cover}
+html body .scenic-traveller-card>div:nth-child(2){min-width:0;overflow-wrap:anywhere}
+html body .scenic-traveller-card>button{min-height:44px;white-space:nowrap}
+html body .expense-preset-strip .recent-expense-preset{border-style:dashed;max-width:100%;overflow-wrap:anywhere}
+@media(min-width:900px){html body .ex-library .trip-library.admin-library .trip-library-card{grid-template-columns:190px minmax(0,1fr) 130px!important;gap:18px!important}html body .ex-library .trip-library.admin-library .trip-library-card .library-cover{height:126px!important}html body .ex-library .trip-budget-meter{max-width:560px!important}}
+@media(max-width:480px){html body .scenic-traveller-card{grid-template-columns:86px minmax(0,1fr);gap:8px}html body .scenic-traveller-card .library-cover{width:86px!important;height:76px!important}html body .scenic-traveller-card>button{grid-column:1/-1;width:100%}}
