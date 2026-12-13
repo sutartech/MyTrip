@@ -6,3 +6,22 @@ window.MYTRIP_CONFIG = {
   APP_NAME: "MyTrip",
   DEFAULT_CURRENCY: "INR"
 };
+
+// Load only for an invited tester. The main app and Quick Expense stay independent.
+if (typeof document !== 'undefined' && typeof location !== 'undefined' && !/quick-expense/i.test(location.pathname)) {
+  let dailyInvite = /^#st-test=[a-f0-9]{64}$/.test(location.hash);
+  try { dailyInvite ||= !!sessionStorage.getItem('st.daily.mytrip'); } catch {}
+  if (dailyInvite) {
+    const daily = document.createElement('script');
+    if (/^#st-test=[a-f0-9]{64}$/.test(location.hash)) {
+      try {
+        sessionStorage.setItem('st.daily.mytrip', location.hash.slice(9));
+        history.replaceState(history.state, '', location.pathname + location.search);
+      } catch {}
+    }
+    daily.dataset.app = 'mytrip';
+    daily.dataset.endpoint = window.MYTRIP_CONFIG.TESTING_FEEDBACK_URL;
+    daily.src = './SutarTech-Daily.js?v=1';
+    document.head.append(daily);
+  }
+}
