@@ -1,6 +1,6 @@
 "use strict";
 
-const STATIC_CACHE = "mytrip-static-v4.100.26-brand-banner-feedback-cache12";
+const STATIC_CACHE = "mytrip-static-v4.100.26-brand-banner-feedback-cache13";
 const VERSIONED_ASSETS = [
   "./index.html",
   "./02-MyTrip-Feature-Graphic-1024x500.png",
@@ -88,7 +88,7 @@ async function staticResponse(event, freshFirst) {
   const cached = validStaticResponse(url, entry) ? entry : null;
   const fresh = (async () => {
     try {
-      const response = await fetch(request);
+      const response = await fetch(request, freshFirst ? { cache: "reload" } : undefined);
       if (validStaticResponse(url, response)) {
         await cache.put(request, response.clone()).catch(() => {});
         return response;
@@ -98,7 +98,7 @@ async function staticResponse(event, freshFirst) {
       return cached || response;
     } catch { return cached || Response.error(); }
   })();
-  if (cached && (url.searchParams.has("v") || !freshFirst)) {
+  if (cached && !freshFirst) {
     event.waitUntil(fresh);
     return cached;
   }
