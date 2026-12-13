@@ -428,3 +428,29 @@ test("Custom-domain Quick Expense installer preserves separate app link and toke
     assert.equal(launch.hash, "#qe=" + token);
   } finally { dom.window.close(); }
 });
+
+test("Mobile expense sheet keeps essential fields in one form, save actions separate and recent presets collapsed", async () => {
+  const app=setup();
+  try {
+    app.win.matchMedia=query=>({matches:/max-width:\s*760px/.test(query),addEventListener(){},removeEventListener(){},addListener(){}});
+    app.document.querySelector("#previewDemoButton").click(); await tick();
+    (app.document.querySelector('[data-open-admin-trip="GOA26"]')||app.document.querySelector("[data-open-admin-trip]")).click(); await tick();
+    const add=app.document.querySelector('#view [data-add="expense"]'); assert.ok(add); add.click(); await tick();
+    const form=app.document.querySelector('#modalBody form[data-form="expense"].mobile-expense-entry'); assert.ok(form);
+    const scroll=form.querySelector(".expense-entry-scroll"), actions=form.querySelector(".expense-entry-actions");
+    assert.ok(scroll&&actions); assert.equal(scroll.parentElement,form); assert.equal(actions.parentElement,form); assert.ok(!scroll.contains(actions));
+    for (const name of ["amount","label","paidBy","category","date","notes"]) { assert.ok(form.elements[name],name); assert.ok(scroll.contains(form.elements[name]),name); }
+    assert.equal(scroll.querySelectorAll('.expense-preset-strip[aria-label="Common expenses"] button').length,6);
+    const recent=scroll.querySelector(".expense-recent-presets"); if(recent) assert.equal(recent.open,false);
+    assert.ok(scroll.querySelector(".quick-expense-share-disclosure")); assert.ok(scroll.querySelector(".entry-paid-view"));
+    assert.equal(actions.querySelectorAll('button[type="submit"]').length,2);
+    form.elements.amount.value="123.45";
+    form.elements.label.value="Android regression coffee";
+    form.dispatchEvent(new app.win.Event("submit",{bubbles:true,cancelable:true})); await tick();
+    assert.equal(app.document.querySelector("#modal").classList.contains("hidden"),true);
+    app.document.querySelector('#mainNav [data-tab="expenses"]').click(); await tick();
+    assert.ok(app.document.querySelector("#view").textContent.includes("Android regression coffee"));
+    assert.equal(app.requests.filter(url=>/script\.google/.test(url)).length,0);
+    assert.equal(app.errors.length,0,app.errors.map(e=>e.message).join("\n"));
+  } finally {app.dispose();}
+});
