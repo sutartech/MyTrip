@@ -111,3 +111,26 @@ test("community guidelines have an isolated offline route",async()=>{
   assert.equal((await w.navigate("")).body,"dashboard");
   assert.equal((await w.navigate("community-guidelines.html")).body,"guidelines");
 });
+
+for (const [file,scope] of [["quick-expense/sw.js","https://sutartech.github.io/MyTrip/quick-expense/"],["tools/separate-quick-app/sw.js","https://sutartech.github.io/QuickExpense/"]]) {
+  test("Quick Expense serves fresh scripts and rejects HTML cache poisoning: "+file,async()=>{
+    const w=setup(file,scope);
+    w.state({body:"old",type:"application/javascript"});
+    await w.navigate("standalone.js?v=1","cors");
+    w.state({body:"new"});
+    assert.equal((await w.navigate("standalone.js?v=1","cors")).body,"new");
+    w.state({body:"login page",type:"text/html"});
+    assert.equal((await w.navigate("standalone.js?v=1","cors")).body,"new");
+    w.state({online:false});
+    assert.equal((await w.navigate("standalone.js?v=1","cors")).body,"new");
+  });
+  test("Quick Expense installer and app shell stay separate: "+file,async()=>{
+    const w=setup(file,scope);
+    w.state({body:"app"});await w.navigate("");
+    w.state({body:"installer"});await w.navigate("install.html");
+    w.state({online:false});
+    assert.equal((await w.navigate("")).body,"app");
+    assert.equal((await w.navigate("install.html")).body,"installer");
+    assert.equal(await w.navigate("other.html"),null);
+  });
+}
