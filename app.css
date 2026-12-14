@@ -6402,6 +6402,24 @@ html body #modal #modalBody .mobile-expense-entry .quick-expense-amount>input{
 #modal #modalBody .mobile-expense-entry .expense-preset-strip button[aria-pressed=true]{
  background:#116c66!important;color:white!important;border-color:#116c66!important
 }
+/* Only the six common shortcuts share this row. Recent labels can wrap. */
+#modal #modalBody .mobile-expense-entry .expense-entry-scroll>.expense-preset-strip{
+ display:flex!important;flex-flow:row nowrap;flex:none;gap:clamp(2px,1vw - 1.2px,5px)!important;
+ width:100%;min-width:0;max-width:100%;margin:0!important;overflow-x:auto;
+ overscroll-behavior-x:contain;scrollbar-width:thin;container:expense-shortcuts / inline-size
+}
+#modal #modalBody .mobile-expense-entry .expense-entry-scroll>.expense-preset-strip>button{
+ flex:1 0 auto;flex-wrap:nowrap;width:auto!important;min-width:38px!important;min-height:38px!important;
+ padding:4px 3px!important;border-radius:10px!important;white-space:nowrap!important;
+ font-family:system-ui,sans-serif;font-size:11px!important;font-weight:600;outline-offset:-3px
+}
+#modal #modalBody .expense-entry-scroll>.expense-preset-strip>button>span{display:none}
+@container expense-shortcuts (min-width:330px){
+ #modal #modalBody .mobile-expense-entry .expense-entry-scroll>.expense-preset-strip>button{font-size:12px!important}
+}
+@container expense-shortcuts (min-width:500px){
+ #modal #modalBody .expense-entry-scroll>.expense-preset-strip>button>span{display:inline}
+}
 #modal #modalBody .mobile-expense-entry .expense-entry-actions button[data-again]{
  background:#fff!important;border:1.5px solid #116c66!important;color:#116c66!important
 }
