@@ -3197,11 +3197,6 @@
   document.addEventListener("click", (event) => { const c = event.target.closest("[data-mt-xfilter]"); if (c) { state.mtExpFilter = c.dataset.mtXfilter; render(); } });
   document.addEventListener("click", (event) => { const c = event.target.closest("[data-mt-xtraveller]"); if (c) { state.expenseTravellerFilter = c.dataset.mtXtraveller; render(); } });
   (() => {
-    let timer = 0, long = false;
-    document.addEventListener("pointerdown", (e) => { const p = e.target.closest("[data-mt-plus]"); if (!p) return; long = false; clearTimeout(timer); timer = setTimeout(() => { long = true; if (canViewItinerary() && canAdd("plan")) { navigator.vibrate && navigator.vibrate(15); showAddModal("plan"); } }, 520); });
-    ["pointerup", "pointercancel", "pointerleave"].forEach((t) => document.addEventListener(t, () => clearTimeout(timer)));
-    document.addEventListener("click", (e) => { const p = e.target.closest("[data-mt-plus]"); if (!p) return; e.preventDefault(); if (long) { long = false; return; } openQuickAddSheet(); });
-    document.addEventListener("contextmenu", (e) => { if (e.target.closest("[data-mt-plus]")) e.preventDefault(); });
     let sx = 0, sy = 0, row = null;
     document.addEventListener("touchstart", (e) => { const r = e.target.closest(".mt-xrow"); document.querySelectorAll(".mt-xrow-wrap.swiped").forEach((w) => { if (!r || w !== r.parentElement) w.classList.remove("swiped"); }); if (!r || !r.parentElement.querySelector(".mt-xrow-del")) { row = null; return; } row = r; sx = e.touches[0].clientX; sy = e.touches[0].clientY; }, { passive: true });
     document.addEventListener("touchend", (e) => { if (!row) return; const t = e.changedTouches[0], dx = t.clientX - sx, dy = Math.abs(t.clientY - sy); if (dy < 30 && dx < -50) row.parentElement.classList.add("swiped"); else if (dy < 30 && dx > 40) row.parentElement.classList.remove("swiped"); row = null; }, { passive: true });
@@ -4472,7 +4467,9 @@
     requestAnimationFrame(addModalTextSizeControl);
     $("#modalTitle").textContent = title; $("#modalBody").innerHTML = accountWording; $("#modal").classList.remove("hidden");
     document.body.classList.add("overlay-open");
-    requestAnimationFrame(() => $("#closeModal").focus());
+    requestAnimationFrame(() => {
+      if (!$("#modal").classList.contains("hidden") && !$("#modal").contains(document.activeElement)) $("#closeModal").focus();
+    });
   }
   // Guard intentional user dismissal, not successful programmatic save/close.
   function requestModalClose() {
@@ -7290,7 +7287,7 @@
     const sidePhotos = $('#mainNav [data-tab="photos"]'); if (sidePhotos) allowed.photos = !sidePhotos.hidden && sidePhotos.style.display !== "none";
     const addType = state.tab === "expenses" ? (allowed.expenses ? "expense" : "") : state.tab === "places" ? (allowed.places ? "place" : "") : state.tab === "experiences" ? (allowed.experiences ? "experience" : "") : (state.tab === "overview" || state.tab === "itinerary") && allowed.itinerary ? "plan" : "";
     fab.dataset.add = addType; fab.hidden = !addType || !state.data;
-    const plus = bar.querySelector("[data-mt-plus]"); if (plus) { const canExpense = allowed.expenses && canAdd("expense"), canPlan = allowed.itinerary && canAdd("plan"); const hasActions = canExpense || canPlan || canAdd("place") || canAdd("experience") || allowed.expenses || (photoUploadsEnabled() && (isAdmin() || state.permissions.addPhotos)); plus.hidden = !hasActions; plus.setAttribute("aria-label", "Open add menu"); plus.title = "Add expense, plan, place or memory"; }
+    const plus = bar.querySelector("[data-mt-plus]"); if (plus) { const canExpense = allowed.expenses && canAdd("expense"), canPlan = allowed.itinerary && canAdd("plan"); const hasActions = canExpense || canPlan || canAdd("place") || canAdd("experience") || allowed.expenses || (photoUploadsEnabled() && (isAdmin() || state.permissions.addPhotos)); plus.hidden = !hasActions; plus.title = canExpense ? "Add expense" : "Open add menu"; plus.setAttribute("aria-label", plus.title); }
     bar.hidden = !state.data;
     const quick = $("#globalQuickAdd"); if (quick) quick.classList.toggle("hidden", !state.data || !(["plan", "expense", "place", "experience"].some(canAdd) || canViewExpenses() || (photoUploadsEnabled() && (isAdmin() || state.permissions.addPhotos))));
     document.body.classList.toggle("mt-has-tabbar", Boolean(state.data));
@@ -7348,6 +7345,14 @@
   if ($("#mtTabbar")) {
     $("#mtTabbar").addEventListener("click", (event) => {
       const tab = event.target.closest("[data-tab]"); if (tab) { setTab(tab.dataset.tab); return; }
+      if (event.target.closest("[data-mt-plus]")) {
+        if (!state.data) return;
+        if (!canAdd("expense")) return openQuickAddSheet();
+        showAddModal("expense");
+        // Focus during the tap so mobile browsers can open the decimal keypad.
+        $('#modalBody [data-form="expense"] input[name="amount"]')?.focus();
+        return;
+      }
       if (event.target.closest("[data-mt-more]")) openMoreSheet();
     });
     $("#mtFab").addEventListener("click", () => { if ($("#mtFab").dataset.add) showAddModal($("#mtFab").dataset.add); });

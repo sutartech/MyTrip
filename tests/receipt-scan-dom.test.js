@@ -563,3 +563,21 @@ test("More shortcuts and pausable trip notice",async()=>{
     assert.deepEqual(a.errors,[]);
   } finally { a.dispose(); }
 });
+
+test("Centre plus opens expense amount directly and keeps other actions available",async()=>{
+  const a=setup(), q=s=>a.document.querySelector(s);
+  try {
+    q("#previewDemoButton").click(); await tick();
+    (q('[data-open-admin-trip="GOA26"]')||q('[data-open-admin-trip]')).click(); await tick();
+    assert.equal(q("[data-mt-plus]").getAttribute("aria-label"),"Add expense");
+    q("[data-mt-plus] b").click(); await tick(); await tick();
+    const amount=q('#modalBody [data-form="expense"] input[name="amount"]');
+    assert.ok(amount);
+    assert.equal(a.document.activeElement,amount);
+    assert.equal(q(".quick-add-sheet"),null);
+    q("#closeModal").click();
+    q("[data-ex-add-menu]").click();
+    assert.ok(q('[data-quick-add="plan"]'));
+    assert.deepEqual(a.errors,[]);
+  } finally { a.dispose(); }
+});
