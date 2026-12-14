@@ -226,3 +226,18 @@ test("Non-register money views do not build unused expense rows or filter data",
  assert.ok(c.renderExpenseWorkspace(false).includes("money-summary-budget"));
  assert.ok(!c.renderExpenseWorkspace(true).includes("expense-record-panel"));
 });
+test("Plan actions follow trip permissions, including read-only access",()=>{
+ const c=vm.createContext({esc:String,mtIcon:()=>"",canAdd:()=>false,canViewExpenses:()=>false,isAdmin:()=>false});
+ vm.runInContext(between("  function planCardActions(", "  /** One itinerary row,"),c);
+ const plan={id:"p1",title:"Beach"};
+ assert.equal(c.planCardActions(plan,false,false),"");
+ c.canAdd=()=>true;
+ const copyOnly=c.planCardActions(plan,false,false);
+ assert.match(copyOnly,/data-duplicate-plan/);
+ assert.doesNotMatch(copyOnly,/data-edit|data-row-edit-plan|data-toggle-plan-done|data-row-delete-plan|data-plan-pay/);
+ c.canViewExpenses=()=>true;
+ const member=c.planCardActions(plan,true,false);
+ assert.match(member,/data-plan-pay/);
+ assert.match(member,/data-row-edit-plan/);
+ assert.doesNotMatch(member,/data-row-delete-plan/);
+});

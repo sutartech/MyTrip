@@ -44,7 +44,110 @@
   (function ensureItineraryCardStyles() {
     const style=document.getElementById("mytrip-itinerary-card-refinement")||document.createElement("style");
     style.id="mytrip-itinerary-card-refinement";
-    style.textContent="\n/* Shared action colours; retain the full desktop table and all row permissions. */\nhtml body #dashboard .plan-row-actions :is([data-edit],[data-row-edit-plan]){color:#096456!important;background:#e3f4ee!important;border:1px solid #70ad9e!important;font-weight:800!important}\nhtml body #dashboard .plan-row-actions :is([data-row-delete-plan],.delete){color:#a92330!important;background:#fff0f1!important;border:1px solid #db8a91!important;font-weight:800!important}\nhtml body #dashboard .plan-row-deleting .plan-row-actions [data-confirm-plan-delete]{background:#a92330!important;color:white!important;border-color:#a92330!important}\nhtml body #dashboard .plan-row-actions :is([data-toggle-plan-done],[data-plan-pay],[data-duplicate-plan]){color:#435d68!important;background:#f1f5f6!important;border:1px solid #bacbd1!important;font-weight:700!important}\nhtml body #dashboard .plan-row-actions :is(.plan-tick.on,.plan-pay.on){color:#096456!important;background:#e3f4ee!important;border-color:#70ad9e!important}\nhtml body #dashboard .plan-row-actions button:focus-visible,html body #dashboard .plan-move button:focus-visible{outline:2px solid currentColor!important;outline-offset:2px}\nhtml body #dashboard .plan-action-label,html body #dashboard .plan-register-top{display:none}\nhtml[data-theme=\"dark\"] body #dashboard .plan-row-actions :is([data-edit],[data-row-edit-plan],.plan-tick.on,.plan-pay.on){color:#a6f2da!important;background:#173e37!important;border-color:#519c88!important}\nhtml[data-theme=\"dark\"] body #dashboard .plan-row-actions :is([data-row-delete-plan],.delete){color:#ffb5bb!important;background:#49282f!important;border-color:#ab626d!important}\nhtml[data-theme=\"dark\"] body #dashboard .plan-row-actions :is([data-toggle-plan-done]:not(.on),[data-plan-pay]:not(.on),[data-duplicate-plan]){color:#c3d6df!important;background:#243945!important;border-color:#607d8a!important}\n@media(max-width:760px){\n html body #dashboard #view .plan-table:not(.plan-table-wide)>.plan-row[data-plan-row]:not(.plan-row-editing):not(.plan-row-deleting){display:grid!important;grid-template-columns:minmax(0,1fr) auto!important;grid-template-areas:\"day time\" \"title title\" \"place place\" \"remark remark\" \"actions actions\"!important;gap:4px 8px!important;padding:8px 10px!important;margin:5px 7px!important;min-height:0!important;border-radius:10px!important;align-items:center!important}\n html body #dashboard #view .plan-table:not(.plan-table-wide)>.plan-row[data-plan-row]>.plan-cell-day{grid-area:day!important;display:flex!important;flex-wrap:wrap!important;align-items:center!important;gap:4px!important;min-width:0!important;padding:0!important}\n html body #dashboard #view .plan-table:not(.plan-table-wide)>.plan-row[data-plan-row]>.plan-cell-day>span:not(.plan-move){display:flex!important;flex-wrap:wrap!important;align-items:center!important;gap:4px!important;order:-1!important}\n html body #dashboard #view .plan-table:not(.plan-table-wide) .plan-cell-day small{font-size:10px!important;letter-spacing:0!important}\n html body #dashboard #view .plan-table:not(.plan-table-wide) .plan-cell-day b{font-size:12px!important;white-space:nowrap!important}\n html body #dashboard #view .plan-table:not(.plan-table-wide) .plan-same-day{font-size:10px!important;color:var(--muted,#526374)!important}\n html body #dashboard #view .plan-table:not(.plan-table-wide) .plan-move{display:flex!important;align-items:center!important;gap:2px!important;padding:0!important}\n html body #dashboard #view .plan-table:not(.plan-table-wide) .plan-move .plan-drag{display:none!important}\n html body #dashboard #view .plan-table:not(.plan-table-wide) .plan-move button{width:44px!important;height:44px!important;min-width:44px!important;min-height:44px!important;font-size:14px!important;line-height:1!important;padding:0!important;border-radius:7px!important}\n html body #dashboard #view .plan-table:not(.plan-table-wide)>.plan-row[data-plan-row]>.plan-cell-time{grid-area:time!important;min-height:0!important;padding:0!important;border:0!important;white-space:nowrap!important;font-size:13px!important;line-height:1.25!important;text-align:right!important;align-self:center!important}\n html body #dashboard #view .plan-table:not(.plan-table-wide)>.plan-row[data-plan-row]>.plan-cell-title{grid-area:title!important;min-width:0!important;line-height:1.3!important}\n html body #dashboard #view .plan-table:not(.plan-table-wide) .plan-cell-title>b{font-size:15px!important;overflow-wrap:anywhere}\n html body #dashboard #view .plan-table:not(.plan-table-wide)>.plan-row[data-plan-row]>.plan-cell-place{grid-area:place!important;font-size:12px!important;line-height:1.35!important;min-width:0!important;overflow-wrap:anywhere}\n html body #dashboard #view .plan-table:not(.plan-table-wide)>.plan-row[data-plan-row]>.plan-cell-remark{grid-area:remark!important;font-size:12px!important;line-height:1.35!important;min-width:0!important;overflow-wrap:anywhere}\n html body #dashboard #view .plan-table:not(.plan-table-wide)>.plan-row[data-plan-row]>.plan-row-actions{grid-area:actions!important;display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:4px!important;min-width:0!important;margin:3px 0 0!important;padding:5px 0 0!important}\n html body #dashboard #view .plan-table:not(.plan-table-wide)>.plan-row[data-plan-row]>.plan-row-actions>button{display:flex!important;justify-content:center!important;align-items:center!important;gap:3px!important;width:100%!important;min-width:0!important;min-height:44px!important;padding:5px 3px!important;font-size:11px!important;line-height:1.2!important;white-space:normal!important;box-sizing:border-box!important;border-radius:8px!important}\n html body #dashboard #view .plan-table:not(.plan-table-wide) .plan-action-label{display:inline!important}\n html body #dashboard #view .plan-register-top{display:flex!important;justify-content:center!important;padding:6px 10px 10px!important}\n html body #dashboard #view .plan-register-top button{min-height:44px!important;padding:6px 14px!important;border-radius:9px!important;border:1px solid var(--line,#dce5e5)!important;background:var(--panel,#fff)!important;color:inherit!important;font-weight:750!important;font-size:12px!important}\n html body:has(#dashboard:not(.hidden) #view .plan-record-panel) #backToTop{display:none!important}\n}\n@media print{.plan-register-top{display:none!important}}\n";
+    style.textContent = `
+/* Shared action colours; retain the full desktop table and all row permissions. */
+html body #dashboard .plan-row-actions :is([data-edit],[data-row-edit-plan]){color:#096456!important;background:#e3f4ee!important;border:1px solid #70ad9e!important;font-weight:800!important}
+html body #dashboard .plan-row-actions :is([data-row-delete-plan],.delete){color:#a92330!important;background:#fff0f1!important;border:1px solid #db8a91!important;font-weight:800!important}
+html body #dashboard .plan-row-deleting .plan-row-actions [data-confirm-plan-delete]{background:#a92330!important;color:white!important;border-color:#a92330!important}
+html body #dashboard .plan-row-actions :is([data-toggle-plan-done],[data-plan-pay],[data-duplicate-plan]){color:#435d68!important;background:#f1f5f6!important;border:1px solid #bacbd1!important;font-weight:700!important}
+html body #dashboard .plan-row-actions :is(.plan-tick.on,.plan-pay.on){color:#096456!important;background:#e3f4ee!important;border-color:#70ad9e!important}
+html body #dashboard .plan-row-actions button:focus-visible,html body #dashboard .plan-move button:focus-visible{outline:2px solid currentColor!important;outline-offset:2px}
+html body #dashboard .plan-register-top{display:none}
+html[data-theme="dark"] body #dashboard .plan-row-actions :is([data-edit],[data-row-edit-plan],.plan-tick.on,.plan-pay.on){color:#a6f2da!important;background:#173e37!important;border-color:#519c88!important}
+html[data-theme="dark"] body #dashboard .plan-row-actions :is([data-row-delete-plan],.delete){color:#ffb5bb!important;background:#49282f!important;border-color:#ab626d!important}
+html[data-theme="dark"] body #dashboard .plan-row-actions :is([data-toggle-plan-done]:not(.on),[data-plan-pay]:not(.on),[data-duplicate-plan]){color:#c3d6df!important;background:#243945!important;border-color:#607d8a!important}
+/* Only normal plan rows have these controls. Keep editing and confirmation separate. */
+html body #dashboard #view .plan-card-actions{
+  display:flex;flex-flow:row nowrap;min-width:0;container:plan-actions / inline-size;
+  gap:clamp(2px,.85vw,4px)
+}
+html body #dashboard #view .plan-card-actions>button{
+  flex:1 1 0;display:flex;flex-direction:column;justify-content:center;align-items:center;
+  gap:3px;min-width:0;min-height:48px;padding:4px 0;font:inherit;font-weight:700;
+  font-size:10px;font-size:clamp(10px,3.65cqi,12px);line-height:1.2;letter-spacing:-.01em;
+  white-space:nowrap;box-sizing:border-box;border-radius:9px;touch-action:manipulation
+}
+html body #dashboard #view .plan-card-actions>button>svg{
+  display:block;width:min(19px,90%);height:19px;flex:none;stroke-width:1.9
+}
+/* Give the two longer labels extra space, even when Payment becomes Paid. */
+html body #dashboard #view .plan-card-actions>.plan-pay{flex-grow:1.32}
+html body #dashboard #view .plan-card-actions>.row-edit{flex-grow:1.21}
+html body #dashboard #view .plan-card-actions>.row-edit{
+  color:#255589!important;background:#edf5ff!important;border-color:#b4cfe9!important
+}
+html body #dashboard #view .plan-card-actions>.plan-pay:not(.on){
+  color:#855111!important;background:#fff6e6!important;border-color:#e5c893!important
+}
+html body #dashboard #view .plan-card-actions>.on{
+  color:#fff!important;background:#096b5f!important;border-color:#096b5f!important
+}
+html[data-theme="dark"] body #dashboard #view .plan-card-actions>.row-edit{
+  color:#c0deff!important;background:#203954!important;border-color:#57799b!important
+}
+html[data-theme="dark"] body #dashboard #view .plan-card-actions>.plan-pay:not(.on){
+  color:#ffe2a9!important;background:#49371e!important;border-color:#977743!important
+}
+html body #dashboard #view .plan-card-actions>button:active{filter:brightness(.91)}
+/* At high text zoom keep the full row tappable, with accessible button names. */
+@container plan-actions (max-width:250px){
+  html body #dashboard #view .plan-card-actions:has(>button:nth-child(6))>button{flex-grow:1}
+  html body #dashboard #view .plan-card-actions:has(>button:nth-child(6))>button>span{display:none}
+}
+@container plan-actions (max-width:212px){
+  html body #dashboard #view .plan-card-actions:has(>button:nth-child(5))>button>span{display:none}
+}
+@media(min-width:1181px){
+  #dashboard #view .plan-table>.plan-table-header,
+  #dashboard #view .plan-table>.plan-row:not(.plan-row-deleting){
+    grid-template-columns:var(--plan-col-0) var(--plan-col-1) var(--plan-col-2) var(--plan-col-3) var(--plan-col-4) minmax(280px,1fr);
+    padding-inline:12px
+  }
+  #dashboard #view .plan-card-actions{max-width:480px}
+  #dashboard #view .plan-row-deleting{grid-template-columns:minmax(0,1fr) auto}
+}
+@media(max-width:1180px){
+ html body #dashboard #view .plan-table.plan-table-wide>.plan-table-header,
+ html body #dashboard #view .plan-table.plan-table-wide>.plan-row[data-plan-row]{
+   grid-template-columns:70px 64px 190px 150px 200px 290px!important;
+   gap:10px;padding-inline:12px
+ }
+ html body #dashboard #view .plan-table:not(.plan-table-wide) .plan-card-actions{
+   grid-area:actions;grid-column:1/-1;margin:3px -4px 0;padding:6px 0 0;border-top:1px solid var(--line,#dce5e5)
+ }
+ html body #dashboard #view .plan-table>.plan-row.plan-row-deleting{
+   display:flex!important;width:auto;flex-wrap:wrap;gap:8px 14px;align-items:center;justify-content:space-between
+ }
+ html body #dashboard #view .plan-table .plan-delete-message{min-width:0;overflow-wrap:anywhere}
+ html body #dashboard #view .plan-table .plan-row-deleting .plan-row-actions{flex:auto;margin:0;padding:0;border:0}
+ html body #dashboard #view .plan-table .plan-row-deleting button{flex:1 0 auto}
+}
+@media(max-width:760px){
+ html body #dashboard #view .plan-table.plan-table-wide>.plan-table-header,
+ html body #dashboard #view .plan-table.plan-table-wide>.plan-row[data-plan-row]{
+   grid-template-columns:60px 58px 160px 130px 170px clamp(210px,100vw - 112px,290px)!important;
+   gap:8px;padding-inline:9px
+ }
+ html body #dashboard #view .plan-table:not(.plan-table-wide)>.plan-row[data-plan-row]:not(.plan-row-editing):not(.plan-row-deleting){display:grid!important;grid-template-columns:minmax(0,1fr) auto!important;grid-template-areas:"day time" "title title" "place place" "remark remark" "actions actions"!important;gap:4px 8px!important;padding:8px 9px!important;margin:5px 4px!important;min-height:0!important;border-radius:10px!important;align-items:center!important}
+ html body #dashboard #view .plan-table:not(.plan-table-wide)>.plan-row[data-plan-row]>.plan-cell-day{grid-area:day!important;display:flex!important;flex-wrap:wrap!important;align-items:center!important;gap:4px!important;min-width:0!important;padding:0!important}
+ html body #dashboard #view .plan-table:not(.plan-table-wide)>.plan-row[data-plan-row]>.plan-cell-day>span:not(.plan-move){display:flex!important;flex-wrap:wrap!important;align-items:center!important;gap:4px!important;order:-1!important}
+ html body #dashboard #view .plan-table:not(.plan-table-wide) .plan-cell-day small{font-size:10px!important;letter-spacing:0!important}
+ html body #dashboard #view .plan-table:not(.plan-table-wide) .plan-cell-day b{font-size:12px!important;white-space:nowrap!important}
+ html body #dashboard #view .plan-table:not(.plan-table-wide) .plan-same-day{font-size:10px!important;color:var(--muted,#526374)!important}
+ html body #dashboard #view .plan-table:not(.plan-table-wide) .plan-move{display:flex!important;min-width:0;max-width:100%;align-items:center!important;gap:2px!important;padding:0!important}
+ html body #dashboard #view .plan-table:not(.plan-table-wide) .plan-move .plan-drag{display:none!important}
+ html body #dashboard #view .plan-table:not(.plan-table-wide) .plan-move button{width:44px!important;height:44px!important;min-width:0!important;flex:0 1 44px;min-height:44px!important;font-size:14px!important;line-height:1!important;padding:0!important;border-radius:7px!important}
+ html body #dashboard #view .plan-table:not(.plan-table-wide)>.plan-row[data-plan-row]>.plan-cell-time{grid-area:time!important;min-height:0!important;padding:0!important;border:0!important;white-space:nowrap!important;font-size:13px!important;line-height:1.25!important;text-align:right!important;align-self:center!important}
+ html body #dashboard #view .plan-table:not(.plan-table-wide)>.plan-row[data-plan-row]>.plan-cell-title{grid-area:title!important;min-width:0!important;line-height:1.3!important}
+ html body #dashboard #view .plan-table:not(.plan-table-wide) .plan-cell-title>b{font-size:15px!important;overflow-wrap:anywhere}
+ html body #dashboard #view .plan-table:not(.plan-table-wide)>.plan-row[data-plan-row]>.plan-cell-place{grid-area:place!important;font-size:12px!important;line-height:1.35!important;min-width:0!important;overflow-wrap:anywhere}
+ html body #dashboard #view .plan-table:not(.plan-table-wide)>.plan-row[data-plan-row]>.plan-cell-remark{grid-area:remark!important;font-size:12px!important;line-height:1.35!important;min-width:0!important;overflow-wrap:anywhere}
+ html body #dashboard #view .plan-register-top{display:flex!important;justify-content:center!important;padding:6px 10px 10px!important}
+ html body #dashboard #view .plan-register-top button{min-height:44px!important;padding:6px 14px!important;border-radius:9px!important;border:1px solid var(--line,#dce5e5)!important;background:var(--panel,#fff)!important;color:inherit!important;font-weight:750!important;font-size:12px!important}
+ html body:has(#dashboard:not(.hidden) #view .plan-record-panel) #backToTop{display:none!important}
+}
+@media print{.plan-register-top{display:none!important}}
+`;
     document.head.appendChild(style);
   })();
   (function ensureFinalTestingStyles() {
@@ -1472,7 +1575,15 @@
     if (!Array.isArray(saved) || saved.length !== planColumnDefaults.length) return [...planColumnDefaults];
     return saved.map((value, index) => Math.max(planColumnMinimums[index], Number(value) || planColumnDefaults[index]));
   }
-  function planColumnStyle() { return planColumnWidths().map((width, index) => `--plan-col-${index}:${Math.round(width)}px`).join(";"); }
+  function planColumnStyle() {
+    // The three default text columns can yield space to the action strip.
+    // An explicit column resize still sets its exact width.
+    return planColumnWidths().map((width, index) => {
+      const size = Math.round(width) + "px";
+      const flexible = index >= 2 && width === planColumnDefaults[index];
+      return `--plan-col-${index}:${flexible ? "minmax(" + planColumnMinimums[index] + "px," + size + ")" : size}`;
+    }).join(";");
+  }
   function savePlanColumns(widths) { try { localStorage.setItem(planColumnKey, JSON.stringify(widths.map(Math.round))); } catch {} }
 
   function bindPlanColumnResizers() {
@@ -1483,7 +1594,7 @@
         event.preventDefault(); event.stopPropagation();
         const index = Number(grip.dataset.planCol);
         const widths = planColumnWidths();
-        const startX = event.clientX, startWidth = widths[index];
+        const startX = event.clientX, startWidth = grip.parentElement.offsetWidth || widths[index];
         grip.setPointerCapture(event.pointerId);
         table.classList.add("resizing");
         const move = (moveEvent) => {
@@ -2475,6 +2586,23 @@
   function planCost(item) { return Number(item.cost) > 0 ? Number(item.cost) : 0; }
 
 
+  function planCardActions(item, canEdit, paid) {
+    const id = esc(item.id);
+    const done = item.status === "Done";
+    const buttons = [];
+    if (canEdit) {
+      buttons.push(`<button type="button" class="plan-tick${done ? " on" : ""}" data-toggle-plan-done="${id}" aria-label="Done" aria-pressed="${done}" title="${done ? "Mark as not done" : "Mark as done"}">${mtIcon(done ? "planChecked" : "planOpen")}<span class="plan-action-label">Done</span></button>`);
+    }
+    if (canViewExpenses() && canAdd("expense")) {
+      buttons.push(`<button type="button" class="plan-pay${paid ? " on" : ""}" data-plan-pay="${id}" title="${paid ? "Update who paid" : "Record who paid (saved in Expenses)"}" aria-label="${paid ? "Paid, update payment" : "Payment, record who paid"}">${mtIcon("planRupee")}<span class="plan-action-label">${paid ? "Paid" : "Payment"}</span></button>`);
+    }
+    if (canEdit) buttons.push(`<button type="button" class="row-edit" data-row-edit-plan="${id}" aria-label="Row edit" title="Edit this row in place">${mtIcon("planInline")}<span>Row edit</span></button>`);
+    if (canAdd("plan")) buttons.push(`<button type="button" data-duplicate-plan="${id}" aria-label="Copy plan" title="Duplicate this plan">${mtIcon("planCopy")}<span class="plan-action-label">Copy</span></button>`);
+    if (canEdit) buttons.push(`<button type="button" data-edit data-sheet="Itinerary" data-id="${id}" aria-label="Edit plan" title="Edit all plan details">${mtIcon("planEdit")}<span>Edit</span></button>`);
+    if (isAdmin()) buttons.push(`<button type="button" class="delete" data-row-delete-plan="${id}" aria-label="Delete plan" title="Delete this plan">${mtIcon("planDelete")}<span>Delete</span></button>`);
+    return buttons.length ? `<span class="plan-row-actions plan-card-actions" role="group" aria-label="Actions for ${esc(item.title)}">${buttons.join("")}</span>` : "";
+  }
+
   /** One itinerary row, reusable so a single row can be patched in place. */
   function planRowMarkup(item, previous, all) {
     const canEdit = canEditRecords("Itinerary", item);
@@ -2483,11 +2611,8 @@
       if (String(state.planRowEditId) === String(item.id)) return dayBreak + renderPlanRowEditor(item);
       if (String(state.planRowDeleteId) === String(item.id)) return dayBreak + `<div class="plan-row plan-row-deleting"><span class="plan-delete-message"><b>Delete “${esc(item.title)}”?</b><small>${displayDate(item.date, { weekday: "short", day: "numeric", month: "short" })}${item.time ? " · " + esc(displayTime(item.time)) : ""} · removed for everyone</small></span><span class="plan-row-actions"><button class="delete" data-confirm-plan-delete="${esc(item.id)}">Yes, delete row</button><button type="button" data-cancel-plan-delete>Keep row</button></span></div>`;
 
-      const done = String(item.status || "") === "Done";
-      const tick = canEdit ? `<button class="plan-tick${done ? " on" : ""}" data-toggle-plan-done="${esc(item.id)}" title="${done ? "Mark as not done" : "Mark as done"}" aria-pressed="${done}">${done ? "☑" : "☐"}<span class="plan-action-label">${done ? "Done" : "Done?"}</span></button>` : "";
       const paid = expenseForPlan(item);
-      const payButton = canViewExpenses() && canAdd("expense") ? `<button class="plan-pay${paid ? " on" : ""}" data-plan-pay="${esc(item.id)}" title="${paid ? "Update who paid" : "Record who paid (saved in Expenses)"}">₹<span class="plan-action-label">${paid ? "Paid" : "Payment"}</span></button>` : "";
-      const actions = `${tick}${payButton}${canEdit ? `<button class="row-edit" data-row-edit-plan="${esc(item.id)}">Row edit</button>` : ""}${canAdd("plan") ? `<button data-duplicate-plan="${esc(item.id)}" title="Duplicate this row">⧉<span class="plan-action-label">Copy</span></button>` : ""}${canEdit ? `<button data-edit data-sheet="Itinerary" data-id="${esc(item.id)}">Edit</button>` : ""}${isAdmin() ? `<button class="delete" data-row-delete-plan="${esc(item.id)}">Delete</button>` : ""}`;
+      const actions = planCardActions(item, canEdit, paid);
       const mapLink = item.place ? `<a href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(item.place)}" target="_blank" rel="noreferrer">⌖ ${esc(item.place)}</a>` : `<span class="plan-muted">Not set</span>`;
       const category = item.category && planCategories.includes(item.category) ? item.category : "";
       const chips = `${category ? `<em class="plan-chip" style="--chip:${planCategoryTint[category]}">${esc(category)}</em>` : ""}${item.status ? `<em class="plan-status status-${esc(String(item.status).toLowerCase().replace(/\s+/g, "-"))}">${esc(item.status)}</em>` : ""}`;
@@ -2496,7 +2621,7 @@
       const positionInDay = dayRowIds.indexOf(String(item.id));
       const handle = canEdit ? `<span class="plan-move"><i class="plan-drag" data-plan-drag="${esc(item.id)}" title="Drag to reorder inside this day">⠿</i><button type="button" data-move-plan="${esc(item.id)}" data-direction="-1"${positionInDay === 0 ? " disabled" : ""} title="Move up in this day">↑</button><button type="button" data-move-plan="${esc(item.id)}" data-direction="1"${positionInDay === dayRowIds.length - 1 ? " disabled" : ""} title="Move down in this day">↓</button></span>` : "";
       const photoThumb = item.photoUrl ? `<button type="button" class="plan-photo-thumb" data-plan-photo="${esc(item.id)}" title="Preview photo"><img src="${esc(item.photoUrl)}" alt="" loading="lazy" decoding="async"></button>` : "";
-      return `<div class="plan-row${firstOfDay ? " day-start" : ""}" draggable="false" data-plan-row="${esc(item.id)}" data-plan-date="${esc(item.date)}"><span class="plan-cell-day">${handle}<span>${firstOfDay ? `<small>${displayDate(item.date, { weekday: "short" }).toUpperCase()}</small><b>${displayDate(item.date, { day: "2-digit", month: "short" })}</b>` : `<em class="plan-same-day">same day</em>`}</span></span><span class="plan-cell-time">${item.time ? esc(displayTime(item.time)) : "Any time"}</span><span class="plan-cell-title">${photoThumb}<b>${esc(item.title)}</b>${chips ? `<span class="plan-chips">${chips}</span>` : ""}</span><span class="plan-cell-place">${mapLink}${meta ? `<span class="plan-meta">${meta}</span>` : ""}</span><span class="plan-cell-remark">${esc(item.notes || "—")}</span><span class="plan-row-actions">${actions}</span></div>`;
+      return `<div class="plan-row${firstOfDay ? " day-start" : ""}" draggable="false" data-plan-row="${esc(item.id)}" data-plan-date="${esc(item.date)}"><span class="plan-cell-day">${handle}<span>${firstOfDay ? `<small>${displayDate(item.date, { weekday: "short" }).toUpperCase()}</small><b>${displayDate(item.date, { day: "2-digit", month: "short" })}</b>` : `<em class="plan-same-day">same day</em>`}</span></span><span class="plan-cell-time">${item.time ? esc(displayTime(item.time)) : "Any time"}</span><span class="plan-cell-title">${photoThumb}<b>${esc(item.title)}</b>${chips ? `<span class="plan-chips">${chips}</span>` : ""}</span><span class="plan-cell-place">${mapLink}${meta ? `<span class="plan-meta">${meta}</span>` : ""}</span><span class="plan-cell-remark">${esc(item.notes || "—")}</span>${actions}</div>`;
     }
 
 
@@ -3546,9 +3671,9 @@
       ["What is on Overview?", "Days to go or today's plan, trip progress, what's next and the pinned sticky note."]] },
     { group: "Itinerary", go: "itinerary", items: [
       ["How do I add a plan?", "Tap ＋ (bottom right on mobile) or Add plan. Enter day, time, what and an optional remark, then Save."],
-      ["How do I edit or delete a row?", "Tap Row edit to change it in place, then Save. Admins also see Delete. On mobile, tap a card to see its actions."],
+      ["How do I edit or delete a row?", "Use Row edit to change a row in place, or Edit to open all the details. Admins can tap Delete and confirm."],
       ["How do I change the order?", "Drag a row by its handle ⋮⋮ to a new place. Rows on the same day can also be sorted by time."],
-      ["How do I mark a plan done?", "Tick the box at the start of the row. Everyone sees it as done."],
+      ["How do I mark a plan done?", "Tap Done on the plan card. A tick confirms it for everyone. Tap again to undo."],
       ["How do I record who paid?", "Tap ₹ on the row. The amount is added to Expenses with the payer's name."],
       ["How do I resize columns?", "Drag the edge of a column heading. The width is remembered on that device."]] },
     { group: "Expenses & settle up", go: "expenses", items: [
@@ -7388,6 +7513,13 @@
   $("#closeModal").addEventListener("click", requestModalClose); $("#modal").addEventListener("mousedown", (event) => { if (event.target === event.currentTarget) requestModalClose(); });
 
   const mtIcons = {
+    planOpen: '<circle cx="12" cy="12" r="9"/>',
+    planChecked: '<circle cx="12" cy="12" r="9"/><path d="m8 12 2.6 2.6L16 9"/>',
+    planRupee: '<circle cx="12" cy="12" r="10"/><path d="M8.5 7h7m-7 3h7m-3.9-3a3 3 0 0 1 0 6H9l5 5"/>',
+    planInline: '<path d="M3 6h18M3 12h8M3 18h5m4 2 3-.6 6.5-6.5-2.6-2.6-6.5 6.5z"/>',
+    planCopy: '<rect x="8" y="8" width="13" height="13" rx="2"/><path d="M15 5V4a1 1 0 0 0-1-1H5a2 2 0 0 0-2 2v9a1 1 0 0 0 1 1h1"/>',
+    planEdit: '<path d="m4 16-.7 4.7L8 20 20.3 7.7a2 2 0 0 0 0-2.8l-1.2-1.2a2 2 0 0 0-2.8 0zM14 6l4 4"/>',
+    planDelete: '<path d="M3.5 6h17M9 6V3h6v3M6 6l1 14a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1l1-14M10 10v7m4-7v7"/>',
     documents: '<path d="M5 3h9l5 5v13H5zM14 3v6h5M9 13h6M9 17h4"/>',
     checklist: '<rect x="4" y="4" width="16" height="16" rx="4"></rect><path d="M8.5 12.2l2.4 2.4 4.6-5"></path>', help: '<circle cx="12" cy="12" r="9"></circle><path d="M9.5 9.5a2.5 2.5 0 1 1 3.3 2.4c-.5.2-.8.7-.8 1.2V14"></path><path d="M12 17.2v.1"></path>', feedback: '<path d="M12 3.5l2.6 5.3 5.8.8-4.2 4.1 1 5.8L12 16.8l-5.2 2.7 1-5.8-4.2-4.1 5.8-.8z"></path>',
     overview: '<path d="M4 11l8-6 8 6v8a1 1 0 0 1-1 1h-4v-6h-6v6H5a1 1 0 0 1-1-1z"/>',

@@ -768,3 +768,53 @@ test("A shortcut-only plan is protected on cancel and dates default to today dur
     assert.deepEqual(a.errors,[]);
   } finally { a.dispose(); }
 });
+
+test("A plan card keeps six named actions, inline edits and delete confirmation separate", async () => {
+  const a = setup(), q = selector => a.document.querySelector(selector);
+  try {
+    // jsdom has no CSS.escape. The demo uses simple alphanumeric plan IDs.
+    a.win.CSS ??= {};
+    a.win.CSS.escape ??= value => String(value);
+    q("#previewDemoButton").click(); await tick();
+    q('[data-open-admin-trip="GOA26"]').click(); await tick();
+    q('#mainNav [data-tab="itinerary"]').click();
+    const rows = () => a.document.querySelectorAll("#view [data-plan-row]");
+    const count = rows().length, first = rows()[0], id = first.dataset.planRow;
+    const card = () => q(`#view [data-plan-row="${id}"]`);
+    const action = name => card().querySelector(`.plan-card-actions [data-${name}]`);
+    const clickIcon = name => action(name).querySelector("svg").dispatchEvent(new a.win.MouseEvent("click", { bubbles: true }));
+    const bar = first.querySelector(".plan-card-actions");
+    assert.ok(bar.getAttribute("aria-label").includes(first.querySelector(".plan-cell-title b").textContent));
+    assert.deepEqual(Array.from(bar.children, b => b.textContent), ["Done", "Payment", "Row edit", "Copy", "Edit", "Delete"]);
+    for (const button of bar.children) {
+      assert.ok(button.getAttribute("aria-label").startsWith(button.textContent));
+      assert.ok(button.querySelector('svg[aria-hidden="true"]'));
+    }
+    clickIcon("toggle-plan-done"); await tick();
+    assert.equal(action("toggle-plan-done").getAttribute("aria-pressed"), "true");
+    clickIcon("toggle-plan-done"); await tick();
+    assert.equal(action("toggle-plan-done").getAttribute("aria-pressed"), "false");
+    clickIcon("row-edit-plan");
+    assert.ok(q("[data-plan-row-form] [data-cancel-plan-row]"));
+    assert.equal(q("[data-plan-row-form] .plan-card-actions"), null);
+    q("[data-cancel-plan-row]").click();
+    clickIcon("edit"); await tick();
+    assert.equal(q("#editRecordForm").elements.title.value, first.querySelector(".plan-cell-title b").textContent);
+    q("#closeModal").click();
+    clickIcon("row-delete-plan");
+    assert.equal(q(".plan-row-deleting .plan-card-actions"), null);
+    assert.equal(q("[data-confirm-plan-delete]").dataset.confirmPlanDelete, id);
+    q("[data-cancel-plan-delete]").click();
+    assert.equal(rows().length, count);
+    clickIcon("duplicate-plan"); await tick();
+    assert.equal(rows().length, count + 1);
+    clickIcon("plan-pay"); await tick();
+    const payment = q("#planPaymentForm");
+    payment.elements.amount.value = "420";
+    payment.requestSubmit(); await tick();
+    assert.equal(action("plan-pay").textContent, "Paid");
+    assert.ok(action("plan-pay").classList.contains("on"));
+    assert.ok(card().querySelector(".plan-paid-tag").textContent.includes("420"));
+    assert.deepEqual(a.errors, []);
+  } finally { a.dispose(); }
+});
