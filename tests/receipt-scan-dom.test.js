@@ -511,3 +511,22 @@ test("daily tester link survives navigation and records only intentional feedbac
  q('#exit').click();assert.equal(w.sessionStorage.getItem('st.daily.mytrip'),null);
  }finally{dom.window.close()}
 });
+
+test("Private invitation guides Play testers into demo without requesting trip access",async()=>{
+  const a=setup(), q=s=>a.document.querySelector(s);
+  try {
+    q("#joinTesterButton").click(); await tick(); await tick();
+    assert.equal(q("#modalTitle").textContent,"Join a private trip");
+    assert.equal(q("#modal .modal-text-size"),null);
+    const input=q("#testerLinkForm input");
+    input.value="https://play.google.com/apps/testing/com.sutartech.mytrip";
+    input.dispatchEvent(new a.win.Event("input"));
+    assert.match(q("#joinHint").textContent,/Google Play link/);
+    q("#testerLinkForm button[type=submit]").click();
+    assert.equal(input.getAttribute("aria-invalid"),"true");
+    q("#joinStartDemo").click(); await tick();
+    assert.ok(q("[data-open-admin-trip]"));
+    assert.equal(q("#testerLinkForm"),null);
+    assert.deepEqual(a.errors,[]);
+  } finally {a.dispose()}
+});

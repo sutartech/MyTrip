@@ -1580,6 +1580,7 @@
 
   function addModalTextSizeControl() {
     const header = $("#modal > section > header");
+    if ($("#testerLinkForm")) { header?.querySelector(".modal-text-size")?.remove(); return; }
     if (!header || header.querySelector(".modal-text-size")) { applyTextScale(); return; }
     const control = document.createElement("span");
     control.className = "text-size-control modal-text-size";
@@ -1920,13 +1921,38 @@
 
   function openTesterInvitation() {
     if (state.authenticated) return toast("Sign out before joining with a new tester account.", true);
-    showModal("Join a test trip", `<form class="modal-form" id="testerLinkForm"><p class="form-help">Installing MyTrip from Google Play does not create a MyTrip account. Paste the private trip invitation sent by your organiser to choose your own username and password.</p><label>Private invitation link<input name="link" type="url" required autocomplete="off" placeholder="https://mytrip.sutartech.com/?join=…"></label><p class="form-help">Already registered? Cancel and sign in using your existing MyTrip account. No shared password is needed for a new invitation.</p><div class="form-actions"><button type="button" data-cancel>Cancel</button><button type="submit">Continue</button></div></form>`);
-    const form = $("#testerLinkForm");
+    showModal("Join a private trip", `<form class="modal-form" id="testerLinkForm" novalidate>
+      <style>
+        #modal .modal-text-size{display:none!important}
+        #testerLinkForm .join-demo{background:#e7f6f3;color:#114b45;padding:12px;border-radius:14px;display:grid;gap:8px}
+        #testerLinkForm .join-demo button{min-height:44px;background:#08695f;color:white;width:100%;border-radius:10px}
+        #testerLinkForm #joinHint{font-size:15px;line-height:1.45;color:#164b49}
+        #testerLinkForm input{min-width:0;width:100%;box-sizing:border-box}
+      </style>
+      <label>Private invitation link<input name="link" type="url" required autocomplete="off" aria-describedby="joinHint" placeholder="Paste the organiser’s link"></label>
+      <div class="join-demo"><span id="joinHint" role="status">Testing MyTrip on Google Play? Try the demo without a link or login.</span>
+      <button type="button" id="joinStartDemo">Start Demo</button></div>
+      <details><summary>Where do I get a private link?</summary><p>Ask the trip administrator to open the trip and choose + Invite → Join by link → Create link → Copy. If a link already exists, they can copy it directly.</p></details>
+      <div class="form-actions"><button type="button" data-cancel>Cancel</button><button type="submit">Continue</button></div></form>`);
+    const form = $("#testerLinkForm"), input = form.elements.link, hint = $("#joinHint");
+    const initial = hint.textContent;
     form.querySelector("[data-cancel]").addEventListener("click", closeModal);
+    $("#joinStartDemo").addEventListener("click", () => {
+      closeModal();
+      $("#previewDemoButton").click();
+    });
+    function guide(submitted) {
+      let play = false;
+      try { play = new URL(input.value.trim()).hostname === "play.google.com"; } catch {}
+      input.setAttribute("aria-invalid", String(play || submitted));
+      hint.textContent = play ? "This Google Play link is for joining the testing programme. Tap Start Demo to explore MyTrip."
+        : submitted ? "Paste the complete private link from your trip administrator, or start the demo without one." : initial;
+    }
+    input.addEventListener("input", () => guide(false));
     form.addEventListener("submit", event => {
       event.preventDefault();
-      const code = inviteCodeFromLink(new FormData(form).get("link"));
-      if (!code) return toast("Paste the complete private MyTrip join link, not the Google Play link.", true);
+      const code = inviteCodeFromLink(input.value);
+      if (!code) { guide(true); input.blur(); $("#joinStartDemo").focus(); return; }
       showJoinByInvite(code);
     });
   }

@@ -1,6 +1,6 @@
 "use strict";
 
-const STATIC_CACHE = "mytrip-static-v4.100.27-final-testing-cache15-prism";
+const STATIC_CACHE = "mytrip-static-v4.100.27-final-testing-cache16-invite";
 const VERSIONED_ASSETS = [
   "./index.html",
   "./02-MyTrip-Feature-Graphic-1024x500.png",
