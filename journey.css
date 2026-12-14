@@ -345,3 +345,121 @@ html[data-theme=dark] :is(#view .family-overview,#splitForm) {
   --family-share:#8ae6cf; --family-surface:#152b39; --family-tint:#173e3c; --family-subtle:#1e3545;
   --family-warning:#ffd6bc; --family-attention:#472f25;
 }
+
+/* The mobile centre button opens expense entry directly. */
+@media screen and (max-width:760px) {
+  #mtTabbar.mt-tabbar>button.mt-plus:not([hidden]) {
+    display:grid!important;place-items:center;flex:0 0 56px!important;height:54px!important;
+    overflow:visible!important;padding:0!important;touch-action:manipulation;
+    -webkit-tap-highlight-color:transparent
+  }
+  #mtTabbar.mt-tabbar>button.mt-plus b {
+    display:block;position:relative;box-sizing:border-box;
+    width:50px!important;height:50px!important;margin:-9px 0 0!important;border-radius:18px!important;
+    color:#fff!important;font-size:0!important;line-height:0;border:2px solid #fff;
+    background:linear-gradient(145deg,#ff783b 0%,#f34a34 48%,#db2451 100%)!important;
+    box-shadow:0 5px 12px -3px rgb(213 47 46 / 42%),inset 0 1px 2px #ffffff5c!important
+  }
+  #mtTabbar .mt-plus b::before,#mtTabbar .mt-plus b::after {
+    content:"";display:block;position:absolute;inset:0;margin:auto;width:23px;height:3.5px;
+    background:currentColor;border-radius:4px
+  }
+  #mtTabbar .mt-plus b::after {transform:rotate(90deg)}
+  #mtTabbar .mt-plus:focus-visible {outline:3px solid #0a706a!important;outline-offset:1px!important}
+  #mtTabbar .mt-plus:active b {transform:scale(.94);filter:brightness(.94)}
+  html[data-theme=dark] #mtTabbar.mt-tabbar>button.mt-plus b {border-color:#183341}
+}
+@media screen and (max-width:340px) {
+  #mtTabbar.mt-tabbar>button.mt-plus:not([hidden]) {flex-basis:50px!important}
+  #mtTabbar.mt-tabbar>button.mt-plus b {width:46px!important;height:46px!important;border-radius:16px!important}
+}
+
+/* Expense details, trip context and per-share preview. */
+#modal:has(.mobile-expense-entry) {
+  --entry-ink:#18364a;--entry-muted:#4a6273;--entry-strong:#09665e;
+  --entry-line:#acc7c3;--entry-card:#fff;--entry-accent:#e8f6f2;--entry-soft:#f1f9f7
+}
+#modal:has(.mobile-expense-entry) #modalTitle {
+  display:flex;align-items:center;gap:10px;min-width:0;line-height:1.2
+}
+#modalTitle .expense-trip-name {
+  display:inline-block;flex:0 1 auto;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+  max-width:47%;border-radius:16px;background:var(--entry-accent);color:var(--entry-strong);
+  font-size:12px;letter-spacing:0;font-weight:750;padding:6px 10px;line-height:1.25
+}
+#modalTitle .expense-saved {background:#d8f7e3;color:#0c6344}
+#modal .expense-purpose {position:relative;min-width:0}
+#modal #modalBody .expense-purpose>label {display:grid;gap:4px!important;margin:0!important;min-width:0;font-size:13px;font-weight:750;line-height:26px}
+#modal #modalBody .expense-purpose:has(details)>label {display:block}
+#modal #modalBody .expense-purpose>label>input {display:block;width:100%;margin:3px 0 0}
+#modal #modalBody .expense-purpose .expense-recent-presets {border:0!important;background:transparent!important;padding:0!important;min-height:0!important}
+#modal #modalBody .expense-purpose .expense-recent-presets>summary {
+  position:absolute;right:0;top:-4px;display:flex;align-items:center;gap:5px;
+  color:var(--entry-strong)!important;cursor:pointer;min-height:34px!important;padding:0 6px!important;
+  font-size:13px;font-weight:750;list-style:none;border-radius:9px
+}
+#modal .expense-purpose summary::-webkit-details-marker {display:none}
+#modal #modalBody .expense-purpose .expense-recent-presets>summary::after {content:"";width:6px;height:6px;transform:rotate(45deg);border:solid currentColor;border-width:0 1.5px 1.5px 0;margin:-3px 1px 0 2px}
+#modal #modalBody .expense-purpose .expense-recent-presets[open]>summary {background:var(--entry-accent)}
+#modal #modalBody .expense-purpose .expense-recent-presets[open]>summary::after {transform:rotate(225deg);margin-top:3px}
+#modal #modalBody .expense-purpose .expense-recent-presets[open]>.expense-preset-strip {padding:7px 0 0!important;min-width:0}
+#modal .mobile-expense-entry .quick-expense-share-disclosure>summary small {overflow-wrap:anywhere}
+#modal .expense-each {display:inline-block;margin-inline-start:6px;font-weight:800;font-variant-numeric:tabular-nums}
+#modal .expense-entry-actions button {touch-action:manipulation;overflow-wrap:anywhere}
+#modal .expense-entry-actions [aria-busy=true] {cursor:progress;opacity:.86}
+@media screen and (max-width:760px) {
+  #modal #modalBody .mobile-expense-entry .expense-entry-scroll {gap:8px!important;padding:9px 12px 14px!important}
+  #modal #modalBody .mobile-expense-entry .expense-entry-scroll>* {flex-shrink:0}
+  #modal #modalBody .mobile-expense-entry .quick-expense-amount {
+    display:flex!important;align-items:center;border:1.5px solid var(--entry-line);border-radius:15px!important;
+    min-height:62px!important;background:linear-gradient(110deg,var(--entry-accent),var(--entry-soft))!important
+  }
+  #modal #modalBody .mobile-expense-entry .quick-expense-amount:focus-within {
+    box-shadow:0 0 0 3px #0d887d1c!important;border:2px solid var(--entry-strong)!important
+  }
+  html body #modal #modalBody .mobile-expense-entry .quick-expense-amount>input {
+    min-width:0;flex:1;font-size:30px!important;letter-spacing:-.5px;color:var(--entry-ink)!important;
+    font-weight:800!important;caret-color:var(--entry-strong);font-variant-numeric:tabular-nums
+  }
+  #modal #modalBody .mobile-expense-entry .quick-expense-amount>span {color:var(--entry-strong)!important}
+  #modal #modalBody .mobile-expense-entry .expense-entry-scroll label {color:var(--entry-muted);font-weight:750}
+  #modal #modalBody .mobile-expense-entry .expense-entry-scroll :is(input[name=label],select,input[type=date]) {
+    background-color:var(--entry-card)!important;color:var(--entry-ink)!important;
+    border:1px solid var(--entry-line)!important;border-radius:11px!important;min-width:0;max-width:100%
+  }
+  #modal #modalBody .mobile-expense-entry .expense-entry-scroll :is(input[name=label],select,input[type=date]):focus {
+    border-color:var(--entry-strong)!important;box-shadow:0 0 0 3px #0d887d1c!important
+  }
+  #modal #modalBody .mobile-expense-entry .expense-entry-scroll>.expense-preset-strip>button {
+    min-height:40px!important;padding:4px 3px!important;touch-action:manipulation;font-weight:650
+  }
+  #modal #modalBody .mobile-expense-entry .quick-expense-share-disclosure>summary {
+    display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:2px 6px;
+    padding-block:7px!important;cursor:pointer
+  }
+  #modal #modalBody .mobile-expense-entry .quick-expense-share-disclosure>summary b {margin-right:0}
+  #modal #modalBody .mobile-expense-entry .quick-expense-share-disclosure>summary b::after {
+    content:"";display:inline-block;width:6px;height:6px;transform:rotate(45deg);border:solid currentColor;
+    border-width:0 1.5px 1.5px 0;margin:0 2px 3px 8px
+  }
+  #modal #modalBody .mobile-expense-entry .quick-expense-share-disclosure[open]>summary b::after {transform:rotate(225deg);margin-bottom:0}
+  #modal #modalBody .mobile-expense-entry .quick-expense-share-disclosure>summary small {display:flex;flex-wrap:wrap;align-items:center;gap:3px 8px;max-width:100%;line-height:1.4}
+  #modal #modalBody .mobile-expense-entry .expense-each {margin:0}
+  #modal #modalBody .mobile-expense-entry .expense-entry-actions {gap:8px!important}
+  #modal #modalBody .mobile-expense-entry .expense-entry-actions>button {font-size:13px!important;min-height:49px!important;border-radius:13px!important}
+  #modal #modalBody .mobile-expense-entry .expense-entry-actions .quick-expense-save {
+    background:linear-gradient(110deg,#087b70,#075f62)!important;color:#fff!important;
+    border:none!important;font-size:14px!important;box-shadow:0 3px 8px #095e5c22!important
+  }
+  #modal #modalBody .mobile-expense-entry .expense-entry-actions button[data-again] {background:var(--entry-card)!important;color:var(--entry-strong)!important;border-color:var(--entry-strong)!important}
+}
+@media (prefers-reduced-motion:no-preference) {
+  #mtTabbar .mt-plus b {transition:transform .14s ease-out,filter .14s ease-out}
+  #modal .mobile-expense-entry :is(.expense-preset-strip,.expense-entry-actions) button {transition:background-color .15s,color .15s,transform .12s}
+  #modal .mobile-expense-entry :is(.expense-preset-strip,.expense-entry-actions) button:active {transform:scale(.97)}
+}
+@media (prefers-reduced-motion:reduce) {#mtTabbar .mt-plus:active b {transform:none!important}}
+html[data-theme=dark] #modal:has(.mobile-expense-entry) {
+  --entry-ink:#eaf7fb;--entry-muted:#bad2dc;--entry-strong:#92efdb;
+  --entry-line:#50717c;--entry-card:#193343;--entry-accent:#163f3b;--entry-soft:#173338
+}

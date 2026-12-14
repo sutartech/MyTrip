@@ -233,6 +233,8 @@ test("Quick Add → expense → parse → review applies only to draft, not back
     const review = app.document.querySelector(".bill-scan-review");
     review.dispatchEvent(new app.win.Event("submit", { bubbles: true, cancelable: true }));
     assert.equal(form.elements.amount.value, "1050"); assert.equal(form.elements.label.value, "SEA VIEW CAFE"); assert.equal(form.elements.date.value, "2026-10-25"); assert.equal(form.elements.paidBy.value, payer);
+    assert.equal(form.querySelector(".quick-expense-save").textContent,"Save ₹1,050");
+    assert.equal(form.querySelector(".expense-each").textContent,"₹175 each");
     assert.equal(app.document.querySelector(".bill-scan-layer"), null);
     assert.equal(app.requests.filter(url => /script\.google/.test(url)).length, 0);
     assert.equal(app.errors.length, 0, app.errors.map(error => error.message).join("\n"));
@@ -965,4 +967,82 @@ test("Phone Add expense keeps an excluded payer separate from a family and a sol
     assert.deepEqual([...q(".family-totals tfoot").querySelectorAll("td")].map(n=>n.textContent),["₹32,550.01","₹32,550.01"]);
     assert.equal(app.errors.length,0,app.errors.map(e=>e.message).join("\n"));
   } finally { app.dispose(); }
+});
+
+test("Quick entry previews rounded shares and opens the next bill with a fresh split",async()=>{
+  const a=setup(undefined,{height:432,offsetTop:0,scale:1}), q=s=>a.document.querySelector(s);
+  try {
+    a.win.matchMedia=query=>({matches:query==="(max-width: 760px)",addEventListener(){},removeEventListener(){},addListener(){},removeListener(){}});
+    q("#previewDemoButton").click(); await tick();
+    q('[data-open-admin-trip="GOA26"]').click(); await tick();
+    q("[data-mt-plus] b").click(); await tick();
+    const form=q(".mobile-expense-entry"), {amount,label,paidBy}=form.elements;
+    const set=value=>{amount.value=value;amount.dispatchEvent(new a.win.Event("input",{bubbles:true}));};
+    assert.equal(q(".expense-trip-name").textContent,"Goa Escape");
+    assert.equal(a.document.activeElement,amount);
+    assert.equal(amount.getAttribute("enterkeyhint"),"next");
+    assert.equal(q("#modal").style.getPropertyValue("--expense-height"),"432px");
+    set("100");
+    assert.equal(q(".expense-each").textContent,"₹16.66–₹16.67");
+    set("0");
+    assert.equal(q(".expense-each"),null);
+    assert.equal(q(".quick-expense-save").textContent,"Save expense");
+    set("1200");
+    assert.equal(q(".expense-each").textContent,"₹200 each");
+    assert.equal(q(".quick-expense-save").textContent,"Save ₹1,200");
+    const enter=new a.win.KeyboardEvent("keydown",{key:"Enter",bubbles:true,cancelable:true});
+    amount.dispatchEvent(enter);
+    assert.ok(enter.defaultPrevented);
+    assert.equal(a.document.activeElement,label);
+    q('[data-expense-preset="3"]').click();
+    paidBy.selectedIndex=1;
+    const payer=paidBy.value;
+    form.querySelector('[name="sharedUnit"]').click();
+    assert.equal(q(".expense-each").textContent,"₹240 each");
+    q("[data-again]").click(); await tick();
+    const next=q(".mobile-expense-entry");
+    assert.notEqual(form,next);
+    assert.equal(next.elements.amount.value,"");
+    assert.equal(next.elements.label.value,"");
+    assert.equal(next.elements.paidBy.value,payer);
+    assert.equal(next.querySelectorAll('[name="sharedUnit"]:checked').length,6);
+    assert.match(q(".expense-trip-name").textContent,/₹1,200 saved/);
+    assert.equal(a.document.activeElement,next.elements.amount);
+    assert.equal(q(".quick-expense-save").textContent,"Save expense");
+    next.elements.amount.value="15";
+    next.elements.amount.dispatchEvent(new a.win.Event("input",{bubbles:true}));
+    assert.equal(q(".expense-trip-name").textContent,"Goa Escape");
+    assert.equal(q(".quick-expense-save").textContent,"Save ₹15");
+    assert.deepEqual(a.errors,[]);
+  }finally{a.dispose();}
+});
+
+test("Choosing a recent item closes the picker and keeps the new amount and payer",async()=>{
+  const a=setup(),q=s=>a.document.querySelector(s);
+  try {
+    q("#previewDemoButton").click(); await tick();
+    q('[data-open-admin-trip="GOA26"]').click(); await tick();
+    q("[data-mt-plus]").click(); await tick();
+    const form=q(".mobile-expense-entry"), recent=q(".expense-recent-presets");
+    const {amount,paidBy,label}=form.elements;
+    amount.value="99.99";
+    amount.dispatchEvent(new a.win.Event("input",{bubbles:true}));
+    const payer=paidBy.value;
+    q('[data-expense-preset="3"]').click();
+    recent.querySelector("summary").click();
+    assert.ok(recent.open);
+    const item=recent.querySelector(".recent-expense-preset");
+    item.click();
+    assert.ok(!recent.open);
+    assert.equal(item.getAttribute("aria-pressed"),"true");
+    assert.equal(q('[data-expense-preset="3"]').getAttribute("aria-pressed"),"false");
+    assert.equal(label.value,item.textContent);
+    assert.equal(amount.value,"99.99");
+    assert.equal(paidBy.value,payer);
+    assert.equal(q(".quick-expense-save").textContent,"Save ₹99.99");
+    q(".quick-expense-save").click(); await tick();
+    assert.ok(q("#modal").classList.contains("hidden"));
+    assert.ok(q("#toast").textContent.includes("₹99.99 saved · Paid by "+payer));
+    assert.deepEqual(a.errors,[]);
+  }finally{a.dispose();}
 });

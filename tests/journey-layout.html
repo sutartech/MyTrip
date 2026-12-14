@@ -1,3 +1,28 @@
-<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>MyTrip responsive layout review</title>
-<style>body{margin:0;background:#e7ece9;color:#213d3b;font:14px system-ui}header{display:flex;gap:16px;align-items:center;padding:12px;flex-wrap:wrap}select{padding:8px}iframe{display:block;width:390px;max-width:100%;height:1000px;border:1px solid #ccd5cf;margin:0 auto;background:white}</style>
-<header><b>MyTrip layout review</b><label>Screen width <select id="width"><option>390</option><option>320</option><option>430</option><option>760</option><option>1024</option><option>1440</option></select> px</label><span>Use Other setup tools → Preview dashboard demo for sample data.</span></header><iframe id="preview" title="MyTrip at selected width" src="../"></iframe><script>document.getElementById('width').addEventListener('change',event=>document.getElementById('preview').style.width=event.target.value+'px');</script></html>
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MyTrip responsive layout review</title>
+<style>
+  body {margin:0;background:#e7ece9;color:#213d3b;font:14px system-ui}
+  header {display:flex;gap:16px;align-items:center;padding:12px;flex-wrap:wrap}
+  select {padding:8px}
+  iframe {display:block;width:390px;max-width:100%;height:760px;border:1px solid #ccd5cf;margin:0 auto;background:white}
+</style>
+<header>
+  <b>MyTrip layout review</b>
+  <label>Screen width <select id="width"><option>390</option><option>320</option><option>360</option><option>430</option><option>760</option><option>1024</option><option>1440</option></select> px</label>
+  <label>Visible height <select id="height"><option>760</option><option>425</option><option>675</option><option>840</option><option>1000</option></select> px</label>
+  <span>Choose Start Testing for sample trips. Use 425 px to check the space above a phone keyboard.</span>
+</header>
+<iframe id="preview" title="MyTrip at selected width" src="../"></iframe>
+<script>
+  const preview = document.getElementById("preview");
+  for (const dimension of ["width","height"]) {
+    const control = document.getElementById(dimension);
+    const resize = () => { preview.style[dimension] = control.value + "px"; };
+    control.addEventListener("change", resize);
+    resize();
+  }
+</script>
+</html>

@@ -6504,19 +6504,12 @@ html body #modal #modalBody .mobile-expense-entry .quick-expense-amount>input{
  padding:4px 3px!important;border-radius:10px!important;white-space:nowrap!important;
  font-family:system-ui,sans-serif;font-size:11px!important;font-weight:600;outline-offset:-3px
 }
-/* Breakfast, lunch, dinner, taxi, hotel and tickets use the same order as expenseEntryPresets. */
-#modal [data-expense-preset="0"]{--preset-text:#854609;--preset-bg:#fff3dc;--preset-line:#edc585}
-#modal [data-expense-preset="1"]{--preset-text:#20613e;--preset-bg:#e7f7ea;--preset-line:#a7d7b4}
-#modal [data-expense-preset="2"]{--preset-text:#65419b;--preset-bg:#f2edff;--preset-line:#cab8ee}
-#modal [data-expense-preset="3"]{--preset-text:#1c5995;--preset-bg:#eaf4ff;--preset-line:#a9ceee}
-#modal [data-expense-preset="4"]{--preset-text:#963250;--preset-bg:#ffedf2;--preset-line:#eeb6c7}
-#modal [data-expense-preset="5"]{--preset-text:#086661;--preset-bg:#e1f7f5;--preset-line:#94d7cf}
-#modal #modalBody .expense-entry-scroll>.expense-preset-strip>button[aria-pressed="false"]{
- color:var(--preset-text)!important;background:var(--preset-bg)!important;border-color:var(--preset-line)!important
+/* The solid teal selection always means the current choice. */
+#modal #modalBody .mobile-expense-entry .expense-entry-scroll>.expense-preset-strip>button[aria-pressed="false"]{
+ color:var(--entry-ink,#20394a)!important;background:var(--entry-card,#fff)!important;border:1px solid var(--entry-line,#9cbeb9)!important
 }
 #modal #modalBody .mobile-expense-entry .expense-entry-scroll>.expense-preset-strip>button[aria-pressed="true"]{
- color:white!important;background:var(--preset-text)!important;border-color:var(--preset-text)!important;
- box-shadow:inset 0 0 0 2px #ffffffaa!important
+ color:white!important;background:#096c64!important;border-color:#096c64!important
 }
 #modal #modalBody .mobile-expense-entry .expense-entry-scroll>.expense-preset-strip>button:focus-visible{
  outline:2px solid #102a43!important;outline-offset:-2px
