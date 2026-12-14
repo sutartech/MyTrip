@@ -538,7 +538,15 @@ test("More shortcuts and pausable trip notice",async()=>{
     (q('[data-open-admin-trip="GOA26"]')||q('[data-open-admin-trip]')).click(); await tick();
     q("[data-mt-more]").click(); await tick(); await tick();
     assert.ok(q('[data-mt-go="documents"] svg path'));
-    assert.ok(q(".mt-more-size"));
+    const settings=q(".mt-settings");
+    assert.equal(settings.open,false);
+    assert.ok(q('.mt-more > .mt-more-group [data-mt-action="tester-feedback"]'));
+    settings.querySelector("summary").click();
+    assert.equal(settings.open,true);
+    assert.ok(settings.querySelector(".mt-more-size"));
+    assert.ok(settings.querySelector('[data-mt-action="logout"]'));
+    settings.querySelector("summary").click();
+    assert.equal(settings.open,false);
     assert.equal(q("#modal .modal-text-size"),null);
     q("#closeModal").click();
     q("#view [data-announcement]").click();
