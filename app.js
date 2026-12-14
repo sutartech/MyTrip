@@ -8,7 +8,7 @@
   const legacySavedLoginStorageKey = "mytrip_saved_account_login_v1";
   const obsoleteTabPasswordStorageKey = "mytrip_tab_password_v1";
   const quickExpenseShortcutStorageKey = quickExpenseStandalone ? "mytrip_separate_quick_expense_v1" : "mytrip_quick_expense_shortcut_v1";
-  const frontendVersion = "4.100.28";
+  const frontendVersion = "4.100.29";
   // Android wrappers may retain an older HTML shell even after app.js updates.
   // Install the matching responsive rules with the script itself.
   (function ensureMobileOverviewStyles() {
@@ -425,8 +425,10 @@ html body #dashboard #view .plan-card-actions>button:active{filter:brightness(.9
   let printAreaDirty = true;
   const labels = { overview: "Overview", itinerary: "Itinerary", experiences: "Experiences", photos: "Trip Photos", places: "Places & Map", expenses: "Expenses", people: "Travellers", checklist: "Checklist", documents: "Document Vault", print: "Print & Export", help: "Help & Feedback" };
   const demoTrips = [
-    { tripId: "GOA26", name: "Goa Escape", destination: "Goa", startDate: "2026-11-19", endDate: "2026-11-23", budget: 85000, spent: 32450, travellerCount: 6, assignedTravellerCount: 3, assignedTravellerIds: ["ANITA-101", "ROHAN-202", "MEERA-303"], enabled: true, createdBy: "Sarada" },
-    { tripId: "KER27", name: "Kerala Backwaters", destination: "Alappuzha", startDate: "2027-01-14", endDate: "2027-01-18", budget: 72000, spent: 8400, travellerCount: 4, assignedTravellerCount: 1, assignedTravellerIds: ["ANITA-101"], enabled: true, createdBy: "Sarada" },
+    { tripId: "GOA26", name: "Goa Escape", destination: "Goa", startDate: "2026-11-19", endDate: "2026-11-23", budget: 85000, spent: 32450, travellerCount: 6, assignedTravellerCount: 3, assignedTravellerIds: ["ANITA-101", "ROHAN-202", "MEERA-303"], enabled: true, createdBy: "Sarada",
+      announcementEnabled: true, announcementText: "Meet in the hotel lobby at 8:30 am for our Old Goa visit. Please bring your water bottle." },
+    { tripId: "KER27", name: "Kerala Backwaters", destination: "Alappuzha", startDate: "2027-01-14", endDate: "2027-01-18", budget: 72000, spent: 8400, travellerCount: 4, assignedTravellerCount: 1, assignedTravellerIds: ["ANITA-101"], enabled: true, createdBy: "Sarada",
+      announcementEnabled: true, announcementText: "Meet at Alappuzha boat jetty at 9 am for the backwater cruise. Please bring your booking confirmation." },
     { tripId: "MYS26", name: "Mysuru Weekend", destination: "Mysuru", startDate: "2026-09-05", endDate: "2026-09-07", budget: 28000, spent: 12650, travellerCount: 3, assignedTravellerCount: 0, assignedTravellerIds: [], enabled: false, createdBy: "Sarada" }
   ];
   const demoTraveller = { travellerId: "ANITA-101", name: "Anita", active: true, canCreateTrips: true, canCreateAnotherTrip: true, tripCreationLimit: 3, createdTripCount: 0, tripCreationRemaining: 3 };
@@ -1271,10 +1273,40 @@ html body #dashboard #view .plan-card-actions>button:active{filter:brightness(.9
     if (!custom && !rating) return "";
     const style = rating ? "warning" : (["warning", "info", "success"].includes(String(trip.announcementStyle || "").toLowerCase()) ? String(trip.announcementStyle).toLowerCase() : "warning");
     const speed = ["slow", "normal", "fast"].includes(String(trip.announcementSpeed || "").toLowerCase()) ? String(trip.announcementSpeed).toLowerCase() : "normal";
-    const messages = [custom, rating].filter(Boolean);
-    const content = messages.map((message,index)=>`<b>${index === 0 && custom ? "Trip notice" : "Rating reminder"}:</b> ${esc(message)}`).join(" ◆ ");
-    const seconds = Math.max(9, (messages.join("").length + 20) / ({slow:4, normal:6, fast:9}[speed]));
-    return `<section class="ex-notice ${style}" role="status" aria-label="Trip announcement"><button type="button" data-notice-toggle aria-label="Pause and read full notice">Ⅱ</button><div class="notice-window"><div class="notice-strip" style="--travel-time:${seconds}s"><span>${content}</span><span aria-hidden="true">${content}</span></div></div><div class="ex-notice-actions">${rating ? `<button type="button" data-go="help">Rate now</button>` : ""}${isAdmin() && custom ? `<button type="button" data-announcement>Manage</button>` : ""}</div></section>`;
+    const content = [esc(custom), rating && `<b>Rating reminder</b> · ${esc(rating)}`].filter(Boolean).join(" ◆ ");
+    const seconds = Math.max(12, (custom.length + rating.length + 12) / ({slow:4, normal:6, fast:9}[speed]));
+    return `<section class="ex-notice ${style}" aria-label="Trip announcement">
+      <strong class="notice-label"><svg aria-hidden="true" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round"><path d="M3 9h5l11-5v15L8 14H3zM8 9v5m-3 0 2 6h3l-2-6m14-4v3"/></svg><span>${state.demoMode ? "Demo notice" : "Trip notice"}</span></strong>
+      <div class="notice-window" id="tripNoticeText" role="status"><div class="notice-strip" style="--travel-time:${seconds}s"><span>${content}</span><span aria-hidden="true">${content}</span></div></div>
+      <div class="ex-notice-actions">${rating ? '<button type="button" data-go="help">Rate now</button>' : ""}${isAdmin() && custom ? '<button type="button" data-announcement aria-label="Edit notice">Edit<span>&nbsp;notice</span></button>' : ""}
+        <button type="button" data-notice-toggle aria-controls="tripNoticeText" aria-label="Pause and read full notice" title="Pause and read full notice"></button>
+      </div>
+    </section>`;
+  }
+
+  // Keep the moving strip outside the changing view. Switching tabs, refreshing
+  // a list or updating the clock must not restart the message or lose a pause.
+  let lastNotice = "", lastNoticeTrip = "";
+  function updateTripNotice() {
+    const host = $("#tripNoticeBoard");
+    if (!host || $("#dashboard").classList.contains("hidden")) return;
+    const markup = tripAnnouncementTicker(), tripId = state.data?.trip?.tripId || "";
+    if (lastNoticeTrip === tripId && lastNotice === markup) return;
+    host.innerHTML = markup;
+    host.hidden = !markup;
+    lastNoticeTrip = tripId;
+    lastNotice = markup;
+  }
+
+  function handleNoticeClick(event) {
+    const button = event.target.closest("button");
+    if (!button) return;
+    if (button.hasAttribute("data-announcement")) return showTripAnnouncementSettings();
+    if (button.dataset.go === "help") return setTab("help");
+    if (!button.hasAttribute("data-notice-toggle")) return;
+    const paused = button.closest(".ex-notice").classList.toggle("reading");
+    button.title = paused ? "Resume scrolling" : "Pause and read full notice";
+    button.setAttribute("aria-label", button.title);
   }
 
   function quickFindEntries() {
@@ -4585,7 +4617,8 @@ html body #dashboard #view .plan-card-actions>button:active{filter:brightness(.9
     responsiveRenderPending = false;
     updateTripHeaderCollage();
     const renderers = { overview: renderOverview, itinerary: renderItinerary, documents: renderDocuments, experiences: renderExperiences, photos: renderPhotos, places: renderPlaces, expenses: renderExpenses, people: renderPeople, checklist: renderChecklist, print: renderPrint, help: renderHelp };
-    $("#view").innerHTML = (state.tab === "overview" ? greetingStrip() : "") + accessNotice() + tripAnnouncementTicker() + renderers[state.tab]() + (state.tab === "overview" ? weatherSlot() + rateReminder() : "") + (state.demoMode ? '<div class="demo-feedback-bar demo-feedback-end"><button type="button" data-demo-feedback><span aria-hidden="true">★</span> Google Play feedback</button></div>' : "");
+    updateTripNotice();
+    $("#view").innerHTML = (state.tab === "overview" ? greetingStrip() : "") + accessNotice() + renderers[state.tab]() + (state.tab === "overview" ? weatherSlot() + rateReminder() : "") + (state.demoMode ? '<div class="demo-feedback-bar demo-feedback-end"><button type="button" data-demo-feedback><span aria-hidden="true">★</span> Google Play feedback</button></div>' : "");
     maybeWelcome(); if (state.tab === "overview") loadWeather();
     if (state.tab === "itinerary" && planMapOpen()) { try { initPlanMap(); } catch (error) {} }
     if (state.tab === "places") { try { initPlacesMap(); } catch (error) {} }
@@ -4614,12 +4647,6 @@ html body #dashboard #view .plan-card-actions>button:active{filter:brightness(.9
     if (button.hasAttribute("data-invite")) return showInvite();
     if (button.hasAttribute("data-all-trips")) return showAllTrips();
     if (button.hasAttribute("data-my-trips")) return showMyTrips();
-    if (button.hasAttribute("data-notice-toggle")) {
-      const paused = button.closest(".ex-notice").classList.toggle("reading");
-      button.textContent = paused ? "▶" : "Ⅱ";
-      button.setAttribute("aria-label", paused ? "Resume scrolling" : "Pause and read full notice");
-      return;
-    }
     if (button.hasAttribute("data-announcement")) return showTripAnnouncementSettings();
     if (button.hasAttribute("data-quick-expense-links")) return showQuickExpenseLinks();
     if (button.hasAttribute("data-security")) return showSecurity();
@@ -5450,6 +5477,7 @@ html body #dashboard #view .plan-card-actions>button:active{filter:brightness(.9
   function updateHeaderDateTime() {
     const value = currentHeaderDateTime();
     [$("#dashboardDateTime"), $("#hubDateTime")].filter(Boolean).forEach((element) => { if (element.textContent !== value) element.textContent = value; });
+    updateTripNotice();
   }
 
   function updateVersionLabels() {
@@ -7160,6 +7188,10 @@ html body #dashboard #view .plan-card-actions>button:active{filter:brightness(.9
       try {
         let saved = update;
         if (!state.demoMode) saved = await api("updateTrip", authPayload({ trip: update }));
+        else {
+          const sample = demoTrips.find(item => item.tripId === trip.tripId);
+          if (sample) Object.assign(sample, update);
+        }
         state.data.trip = { ...trip, ...saved, ...update };
         closeModal(); render(); toast("Trip announcement and rating rule saved");
       } catch (error) { toast(error.message, true); }
@@ -7624,6 +7656,22 @@ html body #dashboard #view .plan-card-actions>button:active{filter:brightness(.9
   $("#mainNav").addEventListener("click", (event) => { if (event.target.closest("[data-sp-more]")) return openMoreSheet(); const button = event.target.closest("[data-tab]"); if (button) setTab(button.dataset.tab); });
   $("#view").addEventListener("click", handleViewClick);
   $("#view").addEventListener("submit", handleViewSubmit);
+  // Create the host even on an older cached Android entry page.
+  const tripBar = $("#dashboard .workspace > .topbar");
+  const noticeBoard = document.createElement("div");
+  noticeBoard.id = "tripNoticeBoard";
+  noticeBoard.hidden = true;
+  noticeBoard.addEventListener("click", handleNoticeClick);
+  tripBar.appendChild(noticeBoard);
+  // Anchor links and keyboard focus should land below the actual header,
+  // including wrapped titles and expanded notices, at any supported zoom.
+  if (window.ResizeObserver) {
+    const measureTripBar = new ResizeObserver(() => {
+      const height = tripBar.offsetHeight;
+      document.documentElement.style.scrollPaddingTop = height ? `${height + 8}px` : "";
+    });
+    measureTripBar.observe(tripBar);
+  }
   $("#stickyEdgeTab").addEventListener("click", openStickyPanel);
   $("#closeStickyPanel").addEventListener("click", closeStickyPanel);
   $("#stickyPanelBackdrop").addEventListener("click", closeStickyPanel);

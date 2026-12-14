@@ -532,6 +532,41 @@ test("Private invitation guides Play testers into demo without requesting trip a
   } finally {a.dispose()}
 });
 
+test("The pinned demo notice survives tab changes and remains specific to each trip",async()=>{
+  const a=setup(), q=s=>a.document.querySelector(s);
+  try {
+    q("#previewDemoButton").click(); await tick();
+    q('[data-open-admin-trip="KER27"]').click(); await tick();
+    const host=q("#dashboard .workspace > .topbar > #tripNoticeBoard");
+    assert.ok(host && !host.hidden);
+    const message=q("#tripNoticeText");
+    assert.match(message.textContent,/Alappuzha boat jetty/);
+    assert.equal(q("#view .ex-notice"),null);
+    q("[data-notice-toggle]").click();
+    for (const tab of ["itinerary","expenses","overview"]) {
+      q('#mainNav [data-tab="'+tab+'"]').click(); await tick();
+      assert.equal(q("#tripNoticeText"),message);
+      assert.ok(q("#tripNoticeBoard .reading"));
+      assert.equal(q("[data-notice-toggle]").getAttribute("aria-label"),"Resume scrolling");
+    }
+    q("[data-notice-toggle]").click();
+    q("#tripNoticeBoard [data-announcement]").click();
+    q("#announcementForm [name=announcementEnabled]").checked=false;
+    q("#announcementForm").requestSubmit(); await tick();
+    assert.ok(host.hidden && !host.children.length);
+    assert.ok(q("#view [data-announcement]"));
+    q("#allTripsButton").click(); await tick();
+    q('[data-open-admin-trip="GOA26"]').click(); await tick();
+    assert.match(host.textContent,/Old Goa/);
+    assert.doesNotMatch(host.textContent,/Alappuzha/);
+    assert.equal(a.document.querySelectorAll(".ex-notice").length,1);
+    q("#allTripsButton").click(); await tick();
+    q('[data-open-admin-trip="KER27"]').click(); await tick();
+    assert.ok(host.hidden && !host.children.length);
+    assert.deepEqual(a.errors,[]);
+  } finally { a.dispose(); }
+});
+
 test("More shortcuts and pausable trip notice",async()=>{
   const a=setup(), q=s=>a.document.querySelector(s);
   try {

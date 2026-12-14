@@ -64,6 +64,25 @@ test("Trip notices preserve full escaped content, including mandatory ratings",(
  const html=c.tripAnnouncementTicker();assert.ok(html.includes("&lt;notice>")&&html.includes("Rating reminder")&&html.includes("data-announcement")&&html.includes('data-go="help"'));assert.ok(!html.includes("announcement-track"));
 });
 
+test("Only active trip announcements are shown, with inclusive dates and no editor for travellers",()=>{
+ const trip={tripId:"Example",announcementText:"  Meet at the station  ",announcementStart:"2027-01-10",announcementEnd:"2027-01-12"};
+ let today="2027-01-10";
+ const state={data:{trip},demoMode:false};
+ const c=vm.createContext({state,localDateKey:()=>today,isAdmin:()=>false,esc:String});
+ vm.runInContext(between("  function tripSettingOn(","  function quickFindEntries("),c);
+ assert.equal(c.tripAnnouncementTicker(),"");
+ trip.announcementEnabled="TRUE";
+ for(today of ["2027-01-10","2027-01-12"]){
+   const html=c.tripAnnouncementTicker();
+   assert.match(html,/Meet at the station/);
+   assert.doesNotMatch(html,/data-announcement|Demo notice/);
+ }
+ for(today of ["2027-01-09","2027-01-13"]) assert.equal(c.tripAnnouncementTicker(),"");
+ today="2027-01-11";
+ trip.announcementText="   ";
+ assert.equal(c.tripAnnouncementTicker(),"");
+});
+
 test("Original MyTrip artwork is retained in both trip libraries and login",()=>{
  const c=vm.createContext({});vm.runInContext(between("  function tripLibraryBrandGraphic(","  function renderAllTrips("),c);
  const graphic=c.tripLibraryBrandGraphic();assert.ok(graphic.includes('02-MyTrip-Feature-Graphic-1024x500.png')&&graphic.includes('width="1024" height="500"'));

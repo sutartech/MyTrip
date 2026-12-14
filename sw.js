@@ -1,12 +1,12 @@
 "use strict";
 
-const STATIC_CACHE = "mytrip-static-v4.100.28";
+const STATIC_CACHE = "mytrip-static-v4.100.29";
 const VERSIONED_ASSETS = [
   "./index.html",
   "./02-MyTrip-Feature-Graphic-1024x500.png",
-  "./app.css?v=4.100.28",
-  "./app.js?v=4.100.28",
-  "./journey.css?v=4.100.28",
+  "./app.css?v=4.100.29",
+  "./app.js?v=4.100.29",
+  "./journey.css?v=4.100.29",
   "./mobile-accessibility.css?v=5",
   "./favicon.svg", "./manifest.webmanifest", "./apple-touch-icon.png",
   "./icon-192.png", "./icon-512.png", "./icon-maskable-512.png", "./quick-expense-icon.svg", "./quick-expense-icon-192.png", "./quick-expense-icon-512.png", "./quick-expense-install.html", "./quick-expense.webmanifest",
@@ -91,7 +91,7 @@ function validStaticResponse(url, response) {
 // An older entry page can still be restored after this worker takes control.
 // Only upgrade those three frontend files inside the application scope.
 function entryAssetUrl(url) {
-  if (url.searchParams.get("v") !== "4.100.27") return url;
+  if (!["4.100.27", "4.100.28"].includes(url.searchParams.get("v"))) return url;
   const scope = self.registration.scope;
   const path = url.pathname;
   const asset = VERSIONED_ASSETS.find(file =>

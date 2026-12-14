@@ -32,14 +32,14 @@ function setup(file, scope) {
   };
 }
 for(const scope of ["https://mytrip.sutartech.com/","https://sutartech.github.io/MyTrip/"]) {
-  test("An older Android entry page gets current plan actions, including offline: "+scope, async () => {
+  for (const previous of ["4.100.27", "4.100.28"]) test("Android " + previous + " loads the current header and plan actions, including offline: "+scope, async () => {
     const w = setup("sw.js", scope);
     const source = fs.readFileSync(path.join(__dirname, "../app.js"), "utf8");
     const version = source.match(/const frontendVersion = "([^"]+)"/)[1];
-    assert.notEqual(version, "4.100.27");
+    assert.notEqual(version, previous);
     w.state({body:"Android page"}); await w.navigate("index.html?source=android");
     for (const file of ["app.js", "app.css", "journey.css"]) {
-      const old = file + "?v=4.100.27" + (file === "app.css" ? "&fix=itinerary-entry" : "");
+      const old = file + "?v=" + previous + (file === "app.css" && previous === "4.100.27" ? "&fix=itinerary-entry" : "");
       const current = file + "?v=" + version;
       w.state({online:true, body:"current " + file, type:file.endsWith(".js") ? "application/javascript" : "text/css"});
       await w.navigate(old, "cors");
@@ -49,7 +49,7 @@ for(const scope of ["https://mytrip.sutartech.com/","https://sutartech.github.io
       assert.equal((await w.navigate(old, "cors")).body, "current " + file);
     }
     w.state({online:true, type:"application/javascript"});
-    for (const other of ["other/app.js?v=4.100.27", "app.js?v=next", "receipt-scan.js?v=4.100.27"]) {
+    for (const other of ["other/app.js?v=" + previous, "app.js?v=next", "receipt-scan.js?v=" + previous]) {
       await w.navigate(other, "cors");
       assert.equal(w.fetched.at(-1), new URL(other, scope).href);
     }
