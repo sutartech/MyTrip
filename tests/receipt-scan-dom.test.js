@@ -5,12 +5,13 @@ const fs = require("node:fs"), path = require("node:path");
 const { JSDOM, VirtualConsole } = process.env.MYTRIP_TEST_DEPENDENCIES ? require(path.join(process.env.MYTRIP_TEST_DEPENDENCIES, "jsdom")) : require("jsdom");
 const root = path.resolve(__dirname, "..");
 const tick = () => new Promise(resolve => setTimeout(resolve, 15));
-function setup(url = "https://example.test/MyTrip/") {
+function setup(url = "https://example.test/MyTrip/", viewport = null) {
   const errors = [], requests = [];
   const vc = new VirtualConsole(); vc.on("jsdomError", error => { if (!/navigation|scrollTo/.test(error.message)) errors.push(error); });
   const html = fs.readFileSync(path.join(root, "index.html"), "utf8");
   const dom = new JSDOM(html, { url, runScripts: "outside-only", pretendToBeVisual: true, virtualConsole: vc });
   const win = dom.window;
+  if (viewport) Object.defineProperty(win,"visualViewport",{value:Object.assign(new win.EventTarget(),viewport)});
   const observers = [], Observer = win.MutationObserver;
   win.MutationObserver = class extends Observer { constructor(callback) { super(callback); observers.push(this); } };
   win.matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {}, addListener() {} });
@@ -627,6 +628,61 @@ test("Travel entry keeps the payer and split, and releases amount focus after a 
     q(".quick-expense-save").click(); await tick();
     q("[data-mt-plus]").click(); await tick();
     assert.equal(q(".mobile-expense-entry").elements.paidBy.value,payer);
+    assert.deepEqual(a.errors,[]);
+  } finally {a.dispose();}
+});
+
+test("Completed demo has chronological plans and one Google Play prompt at the bottom",async()=>{
+  const a=setup(),q=s=>a.document.querySelector(s);
+  try {
+    a.win.Date=class extends Date {constructor(...args){super(...(args.length?args:[2026,11,14,12]));}};
+    q("#previewDemoButton").click(); await tick();
+    q('[data-open-admin-trip="GOA26"]').click(); await tick();
+    assert.deepEqual(Array.from(a.document.querySelectorAll(".sp-itinerary .timeline-row h3"),h=>h.textContent),
+      ["Old Goa churches","Divar Island ferry","South Goa beach day"]);
+    assert.equal(a.document.querySelectorAll("#view [data-play-feedback], #view [data-demo-feedback]").length,1);
+    assert.ok(q(".demo-feedback-end [data-demo-feedback]"));
+    assert.equal(q(".rate-reminder"),null);
+    for (const selector of [".trip-spending",".trip-memories"]) {
+      const details=q(selector);
+      assert.ok(details.querySelector("summary small").textContent);
+      details.querySelector("summary").click();
+      assert.equal(details.open,true);
+      details.querySelector("summary").click();
+      assert.equal(details.open,false);
+    }
+    assert.deepEqual(a.errors,[]);
+  } finally {a.dispose();}
+});
+
+test("Expense shortcuts stay usable through keyboard resize without resetting the bill",async()=>{
+  const a=setup(undefined,{height:740,offsetTop:0,scale:1}),q=s=>a.document.querySelector(s);
+  try {
+    q("#previewDemoButton").click(); await tick();
+    q('[data-open-admin-trip="GOA26"]').click(); await tick();
+    q("[data-mt-plus]").click(); await tick();
+    const modal=q("#modal"), v=a.win.visualViewport, form=q(".mobile-expense-entry");
+    assert.equal(modal.style.getPropertyValue("--expense-height"),"740px");
+    form.elements.amount.value="130.50";
+    v.height=431.6;
+    v.dispatchEvent(new a.win.Event("resize"));
+    v.offsetTop=32;
+    v.dispatchEvent(new a.win.Event("scroll"));
+    assert.equal(modal.style.getPropertyValue("--expense-height"),"431px");
+    assert.equal(modal.style.getPropertyValue("--expense-top"),"32px");
+    const strip=q(".expense-entry-scroll > .expense-preset-strip");
+    const expected=["Breakfast","Lunch","Dinner","Taxi","Hotel","Entry tickets"];
+    assert.equal(strip.children.length,expected.length);
+    expected.forEach((name,i)=>{
+      strip.children[i].click();
+      assert.equal(form.elements.label.value,name);
+      assert.equal(strip.querySelectorAll('[aria-pressed="true"]').length,1);
+      assert.equal(strip.children[i].getAttribute("aria-pressed"),"true");
+    });
+    v.scale=1.5;
+    v.dispatchEvent(new a.win.Event("resize"));
+    assert.equal(modal.style.getPropertyValue("--expense-height"),"");
+    assert.equal(form.elements.amount.value,"130.50");
     assert.deepEqual(a.errors,[]);
   } finally {a.dispose();}
 });
