@@ -590,7 +590,10 @@ test("Money opens borrowing and tools without leaving the trip",async()=>{
     q('#mtTabbar [data-tab="expenses"]').click();
     const summary=q(".journey-money-summary").textContent;
     for (const view of ["cash","tools","paid","division","settle","expenses"]) {
-      q('[data-expense-jump="'+view+'"]').click();
+      const card = '.expense-view-tabs [data-expense-jump="'+view+'"]';
+      q(card+' svg[aria-hidden=true] path').dispatchEvent(new a.win.MouseEvent("click",{bubbles:true}));
+      assert.equal(q(card).getAttribute("aria-pressed"),"true");
+      assert.equal(a.document.querySelectorAll('.expense-view-tabs [aria-pressed=true]').length,1);
       assert.ok(q('[data-expense-view="'+view+'"]'),view);
       assert.equal(q(".journey-money-summary").textContent,summary);
       if(view==="cash") assert.ok(q(".cash-help"));
