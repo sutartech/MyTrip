@@ -1,12 +1,12 @@
 "use strict";
 
-const STATIC_CACHE = "mytrip-static-v4.100.27-final-testing-cache26-plan-actions";
+const STATIC_CACHE = "mytrip-static-v4.100.28";
 const VERSIONED_ASSETS = [
   "./index.html",
   "./02-MyTrip-Feature-Graphic-1024x500.png",
-  "./app.css?v=4.100.27&fix=itinerary-entry",
-  "./app.js?v=4.100.27",
-  "./journey.css?v=4.100.27",
+  "./app.css?v=4.100.28",
+  "./app.js?v=4.100.28",
+  "./journey.css?v=4.100.28",
   "./mobile-accessibility.css?v=5",
   "./favicon.svg", "./manifest.webmanifest", "./apple-touch-icon.png",
   "./icon-192.png", "./icon-512.png", "./icon-maskable-512.png", "./quick-expense-icon.svg", "./quick-expense-icon-192.png", "./quick-expense-icon-512.png", "./quick-expense-install.html", "./quick-expense.webmanifest",
@@ -14,7 +14,14 @@ const VERSIONED_ASSETS = [
 ];
 
 self.addEventListener("install", (event) => {
-  event.waitUntil(caches.open(STATIC_CACHE).then((cache) => Promise.all(VERSIONED_ASSETS.map((asset) => cache.add(asset).catch(() => {})))).then(() => self.skipWaiting()));
+  event.waitUntil((async () => {
+    const cache = await caches.open(STATIC_CACHE);
+    await Promise.all(VERSIONED_ASSETS.map(asset => {
+      const url = new URL(asset, self.registration.scope);
+      return cache.add(new Request(url, { cache: "reload" })).catch(() => {});
+    }));
+    await self.skipWaiting();
+  })());
 });
 
 self.addEventListener("activate", (event) => {
@@ -80,9 +87,22 @@ function validStaticResponse(url, response) {
   return !/^text\/html\b/i.test(type);
 }
 
+// Earlier Android and web launches shared one URL across several different builds.
+// An older entry page can still be restored after this worker takes control.
+// Only upgrade those three frontend files inside the application scope.
+function entryAssetUrl(url) {
+  if (url.searchParams.get("v") !== "4.100.27") return url;
+  const scope = self.registration.scope;
+  const path = url.pathname;
+  const asset = VERSIONED_ASSETS.find(file =>
+    /^\.\/(app\.js|app\.css|journey\.css)\?/.test(file) && new URL(file, scope).pathname === path
+  );
+  return asset ? new URL(asset, scope) : url;
+}
+
 async function staticResponse(event, freshFirst) {
-  const request = event.request;
-  const url = new URL(request.url);
+  const url = entryAssetUrl(new URL(event.request.url));
+  const request = url.href === event.request.url ? event.request : url.href;
   const cache = await caches.open(STATIC_CACHE);
   const entry = await cache.match(request);
   const cached = validStaticResponse(url, entry) ? entry : null;

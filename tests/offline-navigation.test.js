@@ -10,7 +10,9 @@ function setup(file, scope) {
   const abs = key => new URL(typeof key === "string" ? key : key.url, scope).href;
   const cache = {match: async key => store.get(abs(key))?.clone(), put: async (key,response) => {if(failWrite) throw Error("cache write failed"); store.set(abs(key),response.clone());}};
   const self = {location:new URL("sw.js", scope),registration:{scope},addEventListener:(name,fn)=>handlers[name]=fn};
-  const fetch = async () => {
+  const fetched = [];
+  const fetch = async request => {
+    fetched.push(abs(request));
     calls++; if (!online) throw Error("offline");
     const response = new Response(body,{status,headers:{"content-type":type}});
     if (redirected) Object.defineProperty(response,"redirected",{value:true});
@@ -19,7 +21,7 @@ function setup(file, scope) {
   vm.runInNewContext(fs.readFileSync(path.join(__dirname,"..",file),"utf8"),{self,URL,Response,fetch,caches:{open:async()=>cache},setTimeout,clearTimeout});
   return {
     state(next) {({online=online,body=body,status=status,redirected=redirected,type=type,failWrite=failWrite}=next);},
-    get calls(){return calls;},
+    fetched, get calls(){return calls;},
     async navigate(route, mode="navigate") {
       let pending; const background=[];
       handlers.fetch({request:{url:new URL(route,scope).href,method:"GET",mode},respondWith:p=>pending=p,waitUntil:p=>background.push(p)});
@@ -30,6 +32,28 @@ function setup(file, scope) {
   };
 }
 for(const scope of ["https://mytrip.sutartech.com/","https://sutartech.github.io/MyTrip/"]) {
+  test("An older Android entry page gets current plan actions, including offline: "+scope, async () => {
+    const w = setup("sw.js", scope);
+    const source = fs.readFileSync(path.join(__dirname, "../app.js"), "utf8");
+    const version = source.match(/const frontendVersion = "([^"]+)"/)[1];
+    assert.notEqual(version, "4.100.27");
+    w.state({body:"Android page"}); await w.navigate("index.html?source=android");
+    for (const file of ["app.js", "app.css", "journey.css"]) {
+      const old = file + "?v=4.100.27" + (file === "app.css" ? "&fix=itinerary-entry" : "");
+      const current = file + "?v=" + version;
+      w.state({online:true, body:"current " + file, type:file.endsWith(".js") ? "application/javascript" : "text/css"});
+      await w.navigate(old, "cors");
+      assert.equal(w.fetched.at(-1), new URL(current, scope).href);
+      w.state({online:false});
+      assert.equal((await w.navigate(current, "cors")).body, "current " + file);
+      assert.equal((await w.navigate(old, "cors")).body, "current " + file);
+    }
+    w.state({online:true, type:"application/javascript"});
+    for (const other of ["other/app.js?v=4.100.27", "app.js?v=next", "receipt-scan.js?v=4.100.27"]) {
+      await w.navigate(other, "cors");
+      assert.equal(w.fetched.at(-1), new URL(other, scope).href);
+    }
+  });
   test("main and privacy remain isolated: "+scope,async()=>{
     const w=setup("sw.js",scope);
     w.state({body:"dashboard"}); await w.navigate("index.html?source=android");

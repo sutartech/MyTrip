@@ -8,7 +8,7 @@
   const legacySavedLoginStorageKey = "mytrip_saved_account_login_v1";
   const obsoleteTabPasswordStorageKey = "mytrip_tab_password_v1";
   const quickExpenseShortcutStorageKey = quickExpenseStandalone ? "mytrip_separate_quick_expense_v1" : "mytrip_quick_expense_shortcut_v1";
-  const frontendVersion = "4.100.27";
+  const frontendVersion = "4.100.28";
   // Android wrappers may retain an older HTML shell even after app.js updates.
   // Install the matching responsive rules with the script itself.
   (function ensureMobileOverviewStyles() {
@@ -58,7 +58,7 @@ html[data-theme="dark"] body #dashboard .plan-row-actions :is([data-row-delete-p
 html[data-theme="dark"] body #dashboard .plan-row-actions :is([data-toggle-plan-done]:not(.on),[data-plan-pay]:not(.on),[data-duplicate-plan]){color:#c3d6df!important;background:#243945!important;border-color:#607d8a!important}
 /* Only normal plan rows have these controls. Keep editing and confirmation separate. */
 html body #dashboard #view .plan-card-actions{
-  display:flex;flex-flow:row nowrap;min-width:0;container:plan-actions / inline-size;
+  display:flex!important;flex-flow:row nowrap!important;min-width:0;container:plan-actions / inline-size;
   gap:clamp(2px,.85vw,4px)
 }
 html body #dashboard #view .plan-card-actions>button{
