@@ -581,3 +581,21 @@ test("Centre plus opens expense amount directly and keeps other actions availabl
     assert.deepEqual(a.errors,[]);
   } finally { a.dispose(); }
 });
+
+test("Money opens borrowing and tools without leaving the trip",async()=>{
+  const a=setup(), q=s=>a.document.querySelector(s);
+  try {
+    q("#previewDemoButton").click(); await tick();
+    (q('[data-open-admin-trip="GOA26"]')||q('[data-open-admin-trip]')).click(); await tick();
+    q('#mtTabbar [data-tab="expenses"]').click();
+    const summary=q(".journey-money-summary").textContent;
+    for (const view of ["cash","tools","paid","division","settle","expenses"]) {
+      q('[data-expense-jump="'+view+'"]').click();
+      assert.ok(q('[data-expense-view="'+view+'"]'),view);
+      assert.equal(q(".journey-money-summary").textContent,summary);
+      if(view==="cash") assert.ok(q(".cash-help"));
+      if(view==="tools") assert.ok(q(".journey-expense-actions [data-print]"));
+    }
+    assert.deepEqual(a.errors,[]);
+  } finally { a.dispose(); }
+});

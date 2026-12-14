@@ -180,3 +180,13 @@ html body.journey-release .dashboard .journey-expenses .view-head{padding:0!impo
 html body.journey-release .dashboard .journey-expenses .view-head h2{margin:5px 0!important}
 html body.journey-release .dashboard .journey-expenses .view-head p{margin:0!important}
 @media(max-width:760px){html body.journey-release .journey-expenses .view-head .kicker{display:none!important}}
+
+/* Money workspace only. Keep public Quick Expense navigation unchanged. */
+html body.journey-release #view .journey-expenses .expense-view-tabs{
+ grid-template-columns:repeat(3,minmax(0,1fr))!important;
+}
+@media(min-width:960px){
+ html body.journey-release #view .journey-expenses .expense-view-tabs{
+  grid-template-columns:repeat(6,minmax(0,1fr))!important;
+ }
+}
