@@ -599,3 +599,31 @@ test("Money opens borrowing and tools without leaving the trip",async()=>{
     assert.deepEqual(a.errors,[]);
   } finally { a.dispose(); }
 });
+
+test("Travel entry keeps the payer and split, and releases amount focus after a valid amount",async()=>{
+  const a=setup(), q=s=>a.document.querySelector(s);
+  try {
+    q("#previewDemoButton").click(); await tick();
+    q('[data-open-admin-trip="GOA26"]').click(); await tick();
+    a.win.Date=class extends Date {constructor(...args){super(...(args.length?args:[2026,10,21,12]));}};
+    q("[data-mt-plus]").click(); await tick();
+    const form=q(".mobile-expense-entry"), fields=form.elements;
+    assert.equal(fields.date.value,"2026-11-21");
+    const split=()=>[...form.querySelectorAll(".quick-expense-share-disclosure input")].map(i=>i.checked);
+    const before=split();
+    const taxi=q('[data-expense-preset="3"]');
+    taxi.click(); assert.equal(a.document.activeElement,fields.amount);
+    fields.amount.value="125";
+    fields.paidBy.selectedIndex=1;
+    const payer=fields.paidBy.value;
+    taxi.click();
+    assert.equal(a.document.activeElement,taxi);
+    assert.equal(fields.category.value,"Local travel");
+    assert.equal(fields.label.value,"Taxi");
+    assert.deepEqual(split(),before);
+    q(".quick-expense-save").click(); await tick();
+    q("[data-mt-plus]").click(); await tick();
+    assert.equal(q(".mobile-expense-entry").elements.paidBy.value,payer);
+    assert.deepEqual(a.errors,[]);
+  } finally {a.dispose();}
+});

@@ -6386,3 +6386,27 @@ html[data-theme="dark"] #modalBody .mt-settings>summary::after{border-color:#98e
  #view .notice-strip>span{white-space:normal;overflow-wrap:anywhere;padding:0}
  #view [data-notice-toggle],#view .notice-strip>[aria-hidden]{display:none!important}
 }
+
+/* Keep currency and amount inside a single focus indicator. */
+html body #modal #modalBody .mobile-expense-entry .quick-expense-amount>input{
+ flex:1 1 0!important;width:auto!important;min-width:0!important;padding:0!important;border:none!important;
+ outline:none!important;box-shadow:none!important;font-size:24px!important;font-weight:750!important
+}
+#modal #modalBody .mobile-expense-entry .quick-expense-amount:focus-within{
+ border-color:#08756d!important;box-shadow:0 0 0 3px #08756d24!important
+}
+#modal #modalBody .mobile-expense-entry .expense-preset-strip button{
+ display:flex!important;align-items:center;justify-content:center;gap:4px;flex-wrap:wrap;line-height:1.15!important
+}
+#modal #modalBody .expense-preset-strip button span{font-size:16px}
+#modal #modalBody .mobile-expense-entry .expense-preset-strip button[aria-pressed=true]{
+ background:#116c66!important;color:white!important;border-color:#116c66!important
+}
+#modal #modalBody .mobile-expense-entry .expense-entry-actions button[data-again]{
+ background:#fff!important;border:1.5px solid #116c66!important;color:#116c66!important
+}
+@media(max-width:760px){
+ #modal #modalBody .mobile-expense-entry .expense-entry-scroll>details:not([open]){padding:0 9px!important;margin:0!important}
+ #modal #modalBody .mobile-expense-entry .expense-entry-scroll>details:not([open])>summary{padding-block:0!important;line-height:1.25!important;align-content:center}
+ #modal #modalBody .mobile-expense-entry .expense-preset-strip button{min-height:44px!important;height:auto!important}
+}
