@@ -23,3 +23,26 @@ test("Payer drilldown keeps saved bills unique and marks provisional totals",()=
 test("Sharing guide explains equal-family rules and escapes configured names",()=>{const{c,groups}=fixture();const html=c.renderSharingGuide(groups);assert.ok(html.includes("one equal share")&&html.includes("Sarada spouse")&&html.includes("one-paise remainder"));assert.ok(!/<details[^>]+ open/.test(html));assert.ok(c.renderSharingGuide([["<script>x</script>"]]).includes("&lt;script&gt;"));});
 
 test("All seven sharing combinations have distinct badge keys using actual family names",()=>{const{c}=fixture();const rows=[{sharedBy:""},{sharedBy:"Sarada|Sidharth"},{sharedBy:"Sidharth|Simadri"},{sharedBy:"Simadri|Sarada"},{sharedBy:"Sarada"},{sharedBy:"Sidharth"},{sharedBy:"Simadri"}];const keys=rows.map(row=>c.expenseShareBadge(row).match(/data-sharing-key="([^"]+)"/)[1]);assert.equal(new Set(keys).size,7);assert.deepEqual(keys,["all","set:A_B","set:B_C","set:A_C","set:A","set:B","set:C"]);for(const row of rows.slice(1))assert.ok(!c.expenseShareBadge(row).includes('<b>A + B</b>'));});
+
+test("Family setup follows relatives, protects recorded repayments and rejects ambiguous names", () => {
+  const { c } = fixture(), choose = (name, value="own") => ({name,value});
+  const groups = [choose("A"), choose("B","with:A"), choose("C","with:B"), choose("D","none")];
+  assert.equal(c.resolveTripShares(groups,[],[],[]).value, "A+B+C");
+  assert.equal(c.resolveTripShares([choose("A"),choose("B")],[],[],[]).value, "");
+  assert.match(c.resolveTripShares([choose("Ann"),choose("ANN")],[],[],[]).error,/distinct name/);
+  assert.match(c.resolveTripShares([choose("A+B")],[],[],[]).error,/traveller names/);
+  const paid = [{fromPerson:"A family",toPerson:"C",amount:300}];
+  assert.match(c.resolveTripShares([choose("A"),choose("B")],[],[["A","B"]],paid).error,/saved repayment/);
+  assert.equal(c.resolveTripShares([choose("A"),choose("B","with:A")],[],[["A","B"]],paid).value,"A+B");
+});
+
+test("Family and individual shares reconcile to paise even with a non-sharing payer", () => {
+  const { c } = fixture(), groups = [["Anita","Neha"],["Meera"],["Rohan"]], names = [...groups.flat(),"Vikram"];
+  const expenses = [{amount:100.01,paidBy:"Vikram"}, {amount:120.01,paidBy:"NEHA",sharedBy:"Anita|Meera"}, {amount:9.99,paidBy:"Anita",sharedBy:"Rohan"}];
+  const report = c.expenseSharingModel(expenses,c.expenseSharingUnits(groups));
+  const rows = c.familyPayments(report,names,expenses);
+  assert.deepEqual(Array.from(rows, r => [r.name, r.paid, r.share]), [["Anita family",13000,9335],["Meera",0,9334],["Rohan",0,4332],["Vikram",10001,0]]);
+  assert.equal(rows.reduce((s,r)=>s+r.paid,0),report.totalCents);
+  assert.equal(rows.reduce((s,r)=>s+r.share,0),report.totalCents);
+  assert.throws(()=>c.expenseSharedByFromForm({querySelector:()=>true,values:{sharedUnit:["1"]},dataset:{shareGroups:"[]"}},groups),/settings changed/);
+});

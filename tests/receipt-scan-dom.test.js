@@ -853,3 +853,116 @@ test("A plan card keeps six named actions, inline edits and delete confirmation 
     assert.deepEqual(a.errors, []);
   } finally { a.dispose(); }
 });
+
+test("Family division previews three couples, separates the taxi payer and reconciles every paise", async () => {
+  const app = setup(), q = selector => app.document.querySelector(selector);
+  const change = (node, value) => {
+    if (value !== undefined) node.value = value;
+    node.dispatchEvent(new app.win.Event("change", {bubbles:true}));
+  };
+  const choose = (name, value) => change(q('#splitForm [data-name="' + name + '"]'), value);
+  const save = async form => { form.dispatchEvent(new app.win.Event("submit", {bubbles:true, cancelable:true})); await tick(); };
+  const rows = parent => [...q(parent + " .family-totals tbody").rows].filter(row => row.cells.length === 3)
+    .map(row => [...row.cells].map(cell => cell.textContent));
+  try {
+    q("#previewDemoButton").click(); await tick();
+    q('[data-open-admin-trip="GOA26"]').click(); await tick();
+    q('#mainNav [data-tab="expenses"]').click(); await tick();
+    q('[data-expense-jump="division"]').click(); await tick();
+    assert.equal(rows("#view").length, 6);
+    q(".family-setup").click(); await tick();
+    choose("Anita","with:Sarada"); choose("Meera","with:Rohan"); choose("Neha","with:Vikram");
+    const preview = [["Sarada family","₹29,340","₹10,816.68"],["Rohan family","₹3,110","₹10,816.67"],["Vikram family","₹0","₹10,816.65"]];
+    assert.deepEqual(rows("#splitPreview"), preview);
+    assert.equal(rows("#view").length,6);
+    q("#splitForm [data-cancel]").click(); await tick();
+    assert.equal(rows("#view").length,6);
+    q(".family-setup").click(); await tick();
+    choose("Anita","with:Sarada"); choose("Meera","with:Rohan"); choose("Neha","with:Vikram");
+    await save(q("#splitForm"));
+    assert.deepEqual(rows("#view"), preview);
+    assert.match(q(".family-contributions").textContent,/Sarada paid ₹19,700 · Anita paid ₹9,640/);
+    const openTaxi = async () => { q(".family-bills").open = true; q('[data-edit-shares][data-id="e4"]').click(); await tick(); return q("#editRecordForm"); };
+    const edit = await openTaxi();
+    assert.ok(edit.querySelector(".quick-expense-share-disclosure").open);
+    assert.equal(edit.elements.paidBy.tagName,"SELECT");
+    assert.equal(edit.elements.paidBy.value,"Sarada");
+    change(edit.elements.paidBy, "Neha");
+    const picks = [...edit.querySelectorAll('[name="sharedUnit"]')];
+    assert.equal(picks.length,3);
+    picks[2].click();
+    assert.match(edit.querySelector(".quick-expense-share-preview").textContent,/Neha paid ₹1,200.*no share/);
+    assert.deepEqual([...edit.querySelectorAll(".quick-exact-shares b")].map(n=>n.textContent),["₹600","₹600"]);
+    await save(edit);
+    assert.deepEqual(rows("#view"), [["Sarada family","₹28,140","₹11,016.68"],["Rohan family","₹3,110","₹11,016.67"],["Vikram family","₹1,200","₹10,416.65"]]);
+    const again = await openTaxi();
+    assert.equal(again.elements.paidBy.value,"Neha");
+    assert.deepEqual([...again.querySelectorAll('[name="sharedUnit"]')].map(el => el.checked),[true,true,false]);
+    q("#editRecordForm [data-cancel]").click(); await tick();
+    q('[data-expense-jump="paid"]').click(); await tick();
+    assert.match(q(".expense-payer-breakdowns").textContent,/Neha.*₹1,200/);
+    q('[data-expense-jump="settle"]').click(); await tick();
+    assert.deepEqual([...app.document.querySelectorAll("[data-settle-amount]")].map(n => [n.dataset.settleFrom,n.dataset.settleTo,n.dataset.settleAmount]),
+      [["Vikram family","Sarada family","9216.65"],["Rohan family","Sarada family","7906.67"]]);
+    assert.equal(app.errors.length,0,app.errors.map(e=>e.message).join("\n"));
+  } finally { app.dispose(); }
+});
+
+test("Family setup blocks circular choices, absent leads, empty and orphaned bill selections", async () => {
+  const app=setup(), q=s=>app.document.querySelector(s);
+  const choose=(name,value)=>{const s=q('#splitForm [data-name="'+name+'"]');s.value=value;s.dispatchEvent(new app.win.Event("change",{bubbles:true}));};
+  try {
+    q("#previewDemoButton").click(); await tick();
+    q('[data-open-admin-trip="GOA26"]').click(); await tick();
+    q('#mainNav [data-tab="expenses"]').click(); await tick();
+    q('[data-expense-jump="division"]').click(); await tick();
+    q(".family-bills").open=true;
+    q('[data-edit-shares][data-id="e4"]').click(); await tick();
+    const edit=q("#editRecordForm");
+    for(const input of edit.querySelectorAll('[name="sharedUnit"]')) input.click();
+    edit.querySelector("details.quick-expense-share-disclosure").open=false;
+    edit.dispatchEvent(new app.win.Event("submit",{bubbles:true,cancelable:true})); await tick();
+    assert.equal(q("#editRecordForm"),edit);
+    assert.ok(edit.querySelector("details.quick-expense-share-disclosure").open);
+    edit.querySelector('[name="sharedUnit"][value="0"]').click();
+    edit.dispatchEvent(new app.win.Event("submit",{bubbles:true,cancelable:true})); await tick();
+    q(".family-setup").click(); await tick();
+    const blocked=pattern=>{assert.ok(q('#splitForm [type="submit"]').disabled);assert.match(q("#splitError").textContent,pattern);};
+    choose("Sarada","with:Anita"); choose("Anita","with:Sarada"); blocked(/circle/);
+    choose("Anita","none"); blocked(/Anita is not sharing/);
+    choose("Sarada","none"); blocked(/Airport taxi/);
+    for(const name of ["Rohan","Meera","Vikram","Neha"]) choose(name,"none");
+    blocked(/At least one/);
+    choose("Sarada","own");
+    assert.ok(!q('#splitForm [type="submit"]').disabled);
+    assert.match(q("#splitPreview").textContent,/AnitaNot sharing₹9,640₹0/);
+    assert.equal(app.errors.length,0,app.errors.map(e=>e.message).join("\n"));
+  } finally { app.dispose(); }
+});
+
+test("Phone Add expense keeps an excluded payer separate from a family and a solo traveller", async () => {
+  const app=setup("https://example.test/MyTrip/?source=android",{width:320,height:640}),q=s=>app.document.querySelector(s);
+  try {
+    app.win.matchMedia=query=>({matches:query==="(max-width: 760px)",addEventListener(){},removeEventListener(){},addListener(){}});
+    q("#previewDemoButton").click(); await tick();
+    q('[data-open-admin-trip="GOA26"]').click(); await tick();
+    q('#mainNav [data-tab="expenses"]').click(); await tick();
+    q('[data-expense-jump="division"]').click(); await tick();
+    q(".family-setup").click(); await tick();
+    q('#splitForm [data-name="Anita"]').value="with:Sarada";
+    q('#splitForm [data-name="Neha"]').value="none";
+    q("#splitForm").dispatchEvent(new app.win.Event("submit",{bubbles:true,cancelable:true})); await tick();
+    q('#view [data-add="expense"]').click(); await tick();
+    const form=q('#modalBody [data-form="expense"]');
+    form.elements.amount.value="100.01"; form.elements.label.value="Ferry test"; form.elements.paidBy.value="Neha";
+    const shares=[...form.querySelectorAll('[name="sharedUnit"]')];
+    assert.equal(shares.length,4);
+    shares[2].click(); shares[3].click();
+    assert.deepEqual([...form.querySelectorAll(".quick-exact-shares b")].map(n=>n.textContent),["₹50.01","₹50"]);
+    assert.match(form.querySelector(".quick-expense-share-preview").textContent,/Neha paid ₹100.01.*no share/);
+    form.dispatchEvent(new app.win.Event("submit",{bubbles:true,cancelable:true})); await tick();
+    assert.match(q(".family-totals").textContent,/NehaNot sharing₹100.01₹0/);
+    assert.deepEqual([...q(".family-totals tfoot").querySelectorAll("td")].map(n=>n.textContent),["₹32,550.01","₹32,550.01"]);
+    assert.equal(app.errors.length,0,app.errors.map(e=>e.message).join("\n"));
+  } finally { app.dispose(); }
+});

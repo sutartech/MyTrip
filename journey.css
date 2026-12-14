@@ -242,3 +242,106 @@ html[data-theme="dark"] #view .expense-view-tabs button svg{color:#b4ded9}
  #view .settle-panel .settle-admin button{width:100%!important;min-width:0!important;font-size:12px!important;padding:6px 3px!important;white-space:normal}
 }
 html[data-theme=dark] #view .journey-outstanding h3 strong{color:#ffcf97}
+
+/* Family division shares the same ledger between trip setup and the Money tab. */
+#view .family-overview, #splitForm {
+  --family-line:#d9e5e2; --family-ink:#193447; --family-muted:#506675; --family-paid:#255892;
+  --family-share:#06675c; --family-surface:#fff; --family-tint:#ecf7f3; --family-subtle:#f5f8f8;
+  --family-warning:#943620; --family-attention:#fff1e7;
+  color:var(--family-ink); min-width:0; overflow-wrap:anywhere;
+}
+#view .family-overview {
+  display:grid; grid-template-columns:minmax(0,1fr); gap:10px;
+  border-radius:16px; border:1px solid var(--family-line); padding:clamp(12px,2vw,22px); background:var(--family-surface);
+}
+.family-title {display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px}
+#view .family-title h2 {margin:0;font-size:21px;line-height:1.25;color:var(--family-ink)}
+#view .family-title span {color:var(--family-share);font-size:12px;font-weight:750}
+#view .family-overview p, #splitForm p {
+  font-size:13px;font-weight:550;line-height:1.5;margin:0;color:var(--family-muted)
+}
+#view .family-overview p b,#splitForm p b {font-weight:800;color:var(--family-ink)}
+#view .family-overview .family-setup,#view .family-bills button {
+  min-height:44px; padding:9px 15px; border:1px solid transparent; border-radius:11px;
+  font-size:14px; font-weight:750; background:#0b7068; color:#fff; cursor:pointer;
+}
+#view .family-overview .family-setup:hover {background:#095b55}
+#view .family-bills {border:1px solid var(--family-line);border-radius:11px;min-width:0;background:var(--family-surface)}
+#view .family-bills summary {
+  padding:11px 12px;min-height:44px;cursor:pointer;font-size:14px;font-weight:750;line-height:1.45;
+  color:var(--family-share);background:var(--family-tint);border-radius:10px;
+}
+#view .family-bills ul {list-style:none;margin:0;padding:0 12px;max-height:min(52vh,480px);overflow:auto}
+#view .family-bills li {
+  display:grid;align-items:center;grid-template-columns:minmax(0,1fr) auto;gap:10px;
+  padding:12px 0;font-size:14px;line-height:1.45
+}
+#view .family-bills li+li {border-top:1px solid var(--family-line)}
+#view .family-bills small {display:block;font-size:12px;color:var(--family-muted);margin-top:3px}
+#view .family-bills button {padding:8px 12px;background:var(--family-tint);color:var(--family-share);border-color:var(--family-line)}
+#view .family-bills button:hover {border-color:currentColor}
+:is(#view,#splitPreview) .family-totals {
+  width:100%;table-layout:fixed;border-collapse:collapse;font-variant-numeric:tabular-nums;
+  font-size:14px;line-height:1.38;background:var(--family-surface);color:var(--family-ink)
+}
+.family-totals :is(td,th) {text-align:right;padding:10px 8px;border-top:1px solid var(--family-line);font-weight:700;overflow-wrap:anywhere}
+.family-totals th:first-child {text-align:left;width:40%}
+.family-totals thead th {font-size:13px;background:var(--family-subtle)}
+.family-totals th small {display:block;font-size:11px;color:var(--family-muted)}
+.family-totals tr>:nth-child(2) {color:var(--family-paid)}
+.family-totals tr>:nth-child(3) {color:var(--family-share)}
+.family-totals tfoot :is(td,th) {background:var(--family-tint);font-weight:850}
+.family-totals .family-contributions td {
+  padding-top:0;border-top:0;text-align:left;font-size:12px;line-height:1.6;font-weight:600;color:var(--family-muted)
+}
+#view .sharing-select-label {flex-wrap:wrap;gap:6px 12px}
+#view .sharing-select-label select {flex:1 1 155px}
+#splitForm {display:grid;gap:10px}
+#splitForm .split-list {display:grid;gap:6px}
+#splitForm .split-row {
+  display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.6fr);gap:8px;
+  background:var(--family-subtle);border-color:var(--family-line);padding:6px 8px
+}
+#splitForm .split-who {display:flex;gap:7px;align-items:center;margin:0;font-size:14px;color:var(--family-ink)}
+#splitForm .split-who>b:not(.avatar-slot) {white-space:normal;overflow:visible}
+#splitForm .split-row select {
+  min-width:0;height:44px;background:var(--family-surface);color:var(--family-ink);
+  border:1px solid var(--family-line);padding:0 6px;font-size:14px
+}
+#splitForm .split-row:has(option[value^="with:"]:checked){background:var(--family-tint)}
+#splitForm .split-row:has(option[value="none"]:checked){background:var(--family-attention)}
+#splitPreview:empty{display:none}
+#splitPreview {display:grid;gap:8px;min-width:0}
+#splitPreview>b {font-size:16px;color:var(--family-share)}
+#splitForm .form-actions button:disabled {opacity:.5;cursor:default}
+#view .family-overview .family-warning,#splitForm #splitError {
+  background:var(--family-attention);color:var(--family-warning);font-weight:700;padding:10px;border-radius:10px
+}
+#editRecordForm .quick-expense-share-disclosure {grid-column:1/-1}
+#editRecordForm .quick-expense-share-options {grid-template-columns:repeat(auto-fit,minmax(min(100%,170px),1fr))}
+@media (min-width:1020px) {
+  #view .family-overview:has(.family-setup) {grid-template-columns:minmax(0,1fr) auto}
+  #view .family-overview .family-setup {grid-area:1/2/3/3;align-self:center}
+  #view .family-overview :is(.family-bills,.family-totals,p:last-child,.family-warning) {grid-column:1/-1}
+}
+@media (max-width:600px) {
+  #view .family-overview {gap:9px}
+  #view .family-title h2 {font-size:19px}
+  #view .family-bills summary {font-size:13px}
+  #view .family-title {justify-content:space-between}
+  #modal:has(#splitForm) #modalBody {padding:12px!important}
+  #splitForm .split-row {grid-template-columns:minmax(0,34fr) minmax(0,66fr);gap:4px;padding:4px 6px}
+  #splitForm .split-who .avatar-slot {display:none!important}
+  #splitForm .split-who,#splitForm .split-row select {font-size:13px}
+  #splitForm .split-row select {padding:0 3px}
+  :is(#view,#splitPreview) .family-totals {font-size:13px}
+  .family-totals thead th {font-size:12px}
+  .family-totals :is(th,td) {padding:10px 4px}
+  .family-totals th:first-child {width:36%}
+  .family-totals .family-contributions td {padding:0 4px 8px}
+}
+html[data-theme=dark] :is(#view .family-overview,#splitForm) {
+  --family-line:#365461; --family-ink:#f0f7fc; --family-muted:#bed1dc; --family-paid:#a5ccff;
+  --family-share:#8ae6cf; --family-surface:#152b39; --family-tint:#173e3c; --family-subtle:#1e3545;
+  --family-warning:#ffd6bc; --family-attention:#472f25;
+}
