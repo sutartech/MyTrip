@@ -1581,7 +1581,7 @@
 
   function addModalTextSizeControl() {
     const header = $("#modal > section > header");
-    if ($("#testerLinkForm") || $("#modalBody .mt-more")) { header?.querySelector(".modal-text-size")?.remove(); return; }
+    if ($("#testerLinkForm") || $("#modalBody .mt-more, #modalBody .plan-entry-form")) { header?.querySelector(".modal-text-size")?.remove(); return; }
     if (!header || header.querySelector(".modal-text-size")) { applyTextScale(); return; }
     const control = document.createElement("span");
     control.className = "text-size-control modal-text-size";
@@ -3821,15 +3821,97 @@
     });
   })();
 
-  const QUICK_PLANS = ["Flight", "Train", "Cab", "Check-in", "Check-out", "Breakfast", "Lunch", "Dinner", "Sightseeing", "Temple visit", "Beach", "Shopping"];
-  function addQuickPlanChips() {
-    const input = $("#modalBody input[name=\"title\"][placeholder=\"e.g. Sunset cruise\"]");
-    if (!input || input.dataset.chips) return; input.dataset.chips = "1";
-    const box = document.createElement("div"); box.className = "quick-plan-chips";
-    box.innerHTML = QUICK_PLANS.map((p) => `<button type="button" data-quick-plan="${esc(p)}">${esc(p)}</button>`).join("");
-    (input.closest("label") || input).insertAdjacentElement("afterend", box);
-    box.addEventListener("click", (e) => { const b = e.target.closest("[data-quick-plan]"); if (!b) return; const v = input.value.trim(); input.value = v && !QUICK_PLANS.includes(v) ? `${b.dataset.quickPlan} · ${v}` : b.dataset.quickPlan; input.focus(); box.querySelectorAll("button").forEach((x) => x.classList.toggle("on", x === b)); });
+  const QUICK_PLANS = [
+    ["Flight", "Travel"], ["Train", "Travel"], ["Cab", "Travel"], ["Check-in", "Stay"],
+    ["Check-out", "Stay"], ["Breakfast", "Food"], ["Lunch", "Food"], ["Dinner", "Food"],
+    ["Sightseeing", "Sightseeing"], ["Temple visit", "Sightseeing"], ["Beach", "Activity"], ["Shopping", "Other"]
+  ];
+
+  function planEntrySheet() {
+    const { trip, places = [] } = state.data;
+    const start = String(trip.startDate || "").slice(0, 10);
+    const end = String(trip.endDate || "").slice(0, 10);
+    const day = state.tab === "itinerary" && state.planDayFilter;
+    const date = day && (!start || day >= start) && (!end || day <= end) ? day : mtDefaultDate();
+    const suggestions = canViewPlaces() ? [...new Set(places.map(p => String(p.name || "").trim()).filter(Boolean))] : [];
+    return `<form class="modal-form plan-entry-form" data-form="plan">
+      <div class="plan-entry-scroll">
+        <label>Plan title<input name="title" placeholder="e.g. Sunset cruise" required></label>
+        <div class="quick-plan-chips" role="group" aria-label="Quick plan titles">
+          ${QUICK_PLANS.map(([title, category]) => `<button type="button" data-quick-plan="${esc(title)}" data-kind="${category}" aria-pressed="false">${esc(title)}</button>`).join("")}
+        </div>
+        <div class="plan-input-pair plan-when">
+          <label><span>Date <small data-plan-date-label></small></span><input name="date" type="date" min="${esc(start)}" max="${esc(end)}" value="${esc(date)}" required></label>
+          <label>Time<input name="time" type="time" value="10:00" required></label>
+        </div>
+        <label>Place<input name="place" placeholder="Place or address"${suggestions.length ? ' list="planSavedPlaces"' : ""} required></label>
+        ${suggestions.length ? `<datalist id="planSavedPlaces">${suggestions.map(place => `<option value="${esc(place)}"></option>`).join("")}</datalist>` : ""}
+        <label><span>Planning note <small>(optional)</small></span><textarea name="notes" rows="2" placeholder="Meeting point, tickets or reminders"></textarea></label>
+        <details class="plan-extra-fields">
+          <summary>Booking details <small data-plan-category>Optional</small></summary>
+          <div class="plan-booking-fields">
+            <div class="plan-input-pair">
+              <label>Category<select name="category"><option value="">—</option>${planCategories.map(value => `<option>${value}</option>`).join("")}</select></label>
+              <label>Status<select name="status"><option value="">—</option>${planStatuses.map(value => `<option${value === "To book" ? " selected" : ""}>${value}</option>`).join("")}</select></label>
+            </div>
+            <div class="plan-input-pair">
+              <label>Booking reference<input name="bookingRef" maxlength="80" placeholder="PNR or reference"></label>
+              <label>Planned cost (₹)<input name="cost" type="number" min="0" step="1" placeholder="0"></label>
+            </div>
+            <label>Photo link<input name="photoUrl" type="url" maxlength="1000" placeholder="Image or Google Drive link"></label>
+          </div>
+        </details>
+      </div>
+      ${actions}
+    </form>`;
   }
+
+  function bindPlanEntry(form) {
+    const { title, date, category } = form.elements;
+    const chips = form.querySelector(".quick-plan-chips");
+    const buttons = [...chips.querySelectorAll("[data-quick-plan]")];
+    const separator = " · ";
+    let manualCategory = false;
+    function matchingShortcut() {
+      const value = title.value.trim().toLowerCase();
+      return buttons.find(button => {
+        const label = button.dataset.quickPlan.toLowerCase();
+        return value === label || value.startsWith(label + separator);
+      });
+    }
+    function syncTitle() {
+      const selected = matchingShortcut();
+      for (const button of buttons) button.setAttribute("aria-pressed", String(button === selected));
+      if (!manualCategory) category.value = selected?.dataset.kind || "";
+      form.querySelector("[data-plan-category]").textContent = category.value || "Optional";
+    }
+    chips.addEventListener("click", event => {
+      const button = event.target.closest("[data-quick-plan]");
+      if (!button) return;
+      const prior = matchingShortcut();
+      const text = title.value.trim();
+      const custom = prior ? text.slice(prior.dataset.quickPlan.length + separator.length).trim() : text;
+      title.value = button.dataset.quickPlan + (custom ? separator + custom : "");
+      title.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    title.addEventListener("input", syncTitle);
+    category.addEventListener("change", () => {
+      manualCategory = true;
+      syncTitle();
+    });
+    function syncDate() {
+      form.querySelector("[data-plan-date-label]").textContent = date.value ? displayDate(date.value, {weekday:"short",day:"numeric",month:"short"}) : "";
+    }
+    date.addEventListener("input", syncDate);
+    syncDate();
+    form.addEventListener("invalid", event => {
+      const details = event.target.closest("details");
+      if (details) details.open = true;
+    }, true);
+    $("#modalBody").scrollTop = 0;
+    fitEntrySheet();
+  }
+
   document.addEventListener("click", (e) => {
     const t = e.target.closest("[data-theme-set]"); if (t) { setTheme(t.dataset.themeSet); return; }
     if (e.target.closest("[data-night-toggle]")) { setTheme(document.documentElement.dataset.theme === "dark" ? "light" : "dark"); toast("Night mode: " + (themeChoice() === "dark" ? "On" : "Off")); }
@@ -4484,7 +4566,6 @@
       .replaceAll("shared trip-PIN users", "shared one-trip users")
       .replaceAll("password/PIN", "password");
     closeQuickFind();
-    setTimeout(addQuickPlanChips, 30);
     requestAnimationFrame(addModalTextSizeControl);
     $("#modalTitle").textContent = title; $("#modalBody").innerHTML = accountWording; $("#modal").classList.remove("hidden");
     document.body.classList.add("overlay-open");
@@ -6679,32 +6760,36 @@
   }
 
   // On Android the keyboard can shrink the visual viewport without changing 100dvh.
-  function fitExpenseSheet() {
+  function fitEntrySheet() {
     const viewport = window.visualViewport;
     if (!viewport) return;
-    const scroll = $("#modalBody .mobile-expense-entry .expense-entry-scroll");
+    const scroll = $("#modalBody .expense-entry-scroll, #modalBody .plan-entry-scroll");
     if (!scroll) return;
     const modal = $("#modal");
+    const key = scroll.classList.contains("plan-entry-scroll") ? "--plan" : "--expense";
     if (viewport.scale > 1.01 || !viewport.height) {
-      modal.style.removeProperty("--expense-height");
-      modal.style.removeProperty("--expense-top");
+      modal.style.removeProperty(key + "-height");
+      modal.style.removeProperty(key + "-top");
       return;
     }
-    modal.style.setProperty("--expense-height", Math.floor(viewport.height) + "px");
-    modal.style.setProperty("--expense-top", Math.round(viewport.offsetTop || 0) + "px");
+    modal.style.setProperty(key + "-height", Math.floor(viewport.height) + "px");
+    modal.style.setProperty(key + "-top", Math.round(viewport.offsetTop || 0) + "px");
     const field = document.activeElement;
     if (!scroll.contains(field) || !field.matches("input,textarea,select")) return;
     const frame = scroll.getBoundingClientRect(), target = field.getBoundingClientRect();
     if (target.bottom > frame.bottom) scroll.scrollTop += target.bottom - frame.bottom + 6;
     else if (target.top < frame.top) scroll.scrollTop -= frame.top - target.top + 6;
   }
-  window.visualViewport?.addEventListener("resize", fitExpenseSheet);
-  window.visualViewport?.addEventListener("scroll", fitExpenseSheet);
+  window.visualViewport?.addEventListener("resize", fitEntrySheet);
+  window.visualViewport?.addEventListener("scroll", fitEntrySheet);
 
   function showAddModal(type) {
     if (!canAdd(type)) return toast("Global Administrator access required for this action", true);
     if (type === "travellers") return showAddTravellersToCurrentTrip();
-    if (type === "plan") showModal("Add to itinerary", `<form class="modal-form" data-form="plan"><label>Plan title<input name="title" placeholder="e.g. Sunset cruise" required></label><div class="form-row"><label>Date<input name="date" type="date" min="${esc(state.data.trip.startDate)}" max="${esc(state.data.trip.endDate)}" value="${esc(state.data.trip.startDate)}" required></label><label>Time<input name="time" type="time" value="10:00" required></label></div><label>Place<input name="place" placeholder="Place or address" required></label><label>Planning note<textarea name="notes" rows="3" placeholder="Tickets, reminders, meeting point or other preparation"></textarea></label><details class="plan-extra-fields"><summary>Optional booking detail</summary><div class="form-row"><label>Category<select name="category"><option value="">—</option>${planCategories.map((value) => `<option>${value}</option>`).join("")}</select></label><label>Status<select name="status"><option value="">—</option>${planStatuses.map((value) => `<option${value === "To book" ? " selected" : ""}>${value}</option>`).join("")}</select></label></div><div class="form-row"><label>Booking reference<input name="bookingRef" maxlength="80" placeholder="PNR / confirmation"></label><label>Planned cost (₹)<input name="cost" type="number" min="0" step="1" placeholder="0"></label></div><label>Preview photo link <small>(optional — paste an image link so you can visualise this before the trip)</small><input name="photoUrl" type="url" maxlength="1000" placeholder="e.g. a Google Images link, or a Google Drive share link, for Kanyakumari sunset"></label></details>${actions}</form>`);
+    if (type === "plan") {
+      showModal("Add to itinerary", planEntrySheet());
+      bindPlanEntry($("#modalBody .plan-entry-form"));
+    }
     if (type === "experience") {
       const writer = state.currentUser === "Traveller" ? "" : state.currentUser;
       const writerNames = [...new Set(visibleTripMembers().map((member) => member.name).filter(Boolean))];
@@ -6713,7 +6798,7 @@
     if (type === "place") showModal("Save a place", `<form class="modal-form" data-form="place"><label>Place name<input name="name" placeholder="e.g. Dudhsagar Falls" required></label><label>Area or address<input name="area" placeholder="Goa" required></label><div class="form-row"><label>Category<select name="category"><option>Beach</option><option>Food</option><option>Culture</option><option>Nature</option><option>Shopping</option><option>Stay</option></select></label><label>Plan for<select name="plannedDay"><option>Unplanned</option><option>Day 1</option><option>Day 2</option><option>Day 3</option><option>Day 4</option><option>Day 5</option></select></label></div>${actions}</form>`);
     if (type === "expense") showModal("Add expense", mtExpenseSheet());
     if (type === "traveller") showModal("Add a traveller", `<form class="modal-form" data-form="member"><label>Name<input name="name" placeholder="Traveller’s name" required></label><label>Access role<select name="role"><option>Editor</option><option>Viewer</option></select></label>${actions}</form>`);
-    const form = $('#modalBody [data-form]'); if (type === "expense") { prepareExpenseSharing(form); bindQuickExpenseEntry(form); watchExpenseDraft(form); if (form) { const footer=form.querySelector(".expense-entry-actions"); if(footer){ const scroll=document.createElement("div"); scroll.className="expense-entry-scroll"; while(form.firstChild && form.firstChild!==footer) scroll.appendChild(form.firstChild); form.insertBefore(scroll,footer); form.classList.add("mobile-expense-entry"); fitExpenseSheet(); } } } if (form) form.addEventListener("submit", saveForm); const cancel = $('[data-cancel]'); if (cancel) cancel.addEventListener("click", closeModal);
+    const form = $('#modalBody [data-form]'); if (type === "expense") { prepareExpenseSharing(form); bindQuickExpenseEntry(form); watchExpenseDraft(form); if (form) { const footer=form.querySelector(".expense-entry-actions"); if(footer){ const scroll=document.createElement("div"); scroll.className="expense-entry-scroll"; while(form.firstChild && form.firstChild!==footer) scroll.appendChild(form.firstChild); form.insertBefore(scroll,footer); form.classList.add("mobile-expense-entry"); fitEntrySheet(); } } } if (form) form.addEventListener("submit", saveForm); const cancel = $('[data-cancel]'); if (cancel) cancel.addEventListener("click", closeModal);
   }
 
   // Reuse the reference for an unchanged retry, not for a separate new bill.
@@ -6869,7 +6954,9 @@
           else { const uploaded = await api("uploadExpenseReceipt", authPayload({ id: record.id, file: await readPhotoFile(prepared) })); record.receiptUrl = uploaded.receiptUrl || ""; }
         } catch (photoError) { receiptWarning = photoError.message || "Receipt photo could not be uploaded"; }
       }
-      if (type === "expense" || type === "settlement") { financialMutationRevision++; state.mtSettleOpen = true; } state.data[collection] = uniqById([...state.data[collection], record]); closeModal(); render(); hydrateShell(); updatePrintArea(); if (type === "expense") { saveExpensePreferences(record); if (again) setTimeout(() => showAddModal("expense"), 60); }
+      if (type === "expense" || type === "settlement") { financialMutationRevision++; state.mtSettleOpen = true; } state.data[collection] = uniqById([...state.data[collection], record]);
+      if (type === "plan" && state.tab === "itinerary" && state.planDayFilter) state.planDayFilter = record.date;
+      closeModal(); render(); hydrateShell(); updatePrintArea(); if (type === "expense") { saveExpensePreferences(record); if (again) setTimeout(() => showAddModal("expense"), 60); }
       toast(receiptWarning ? `Expense saved, but receipt failed: ${receiptWarning}` : type === "experience" ? `Experience note saved · Written by ${values.writer}` : type === "settlement" ? (state.demoMode ? "Demo settlement recorded" : "Settlement saved and verified in your Google Sheet") : type === "expense" && (state.data.settlements || []).length ? "Expense added · balances recalculated · earlier repayments kept" : `${type === "member" ? "Traveller" : type[0].toUpperCase() + type.slice(1)} saved for everyone`, Boolean(receiptWarning));
     } catch (error) { toast(error.message, true); }
   }

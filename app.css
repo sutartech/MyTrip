@@ -2118,9 +2118,6 @@ html body .plan-row.swipe-done,html body .timeline-row.swipe-done{background:#E3
 html body .plan-row.swipe-delete,html body .timeline-row.swipe-delete{background:#FDECE8!important;box-shadow:inset -4px 0 0 #B23A2A}
 html body #pullIndicator{position:fixed;top:6px;left:50%;z-index:9999;background:#1F2A33;color:#fff;font-size:13px;font-weight:700;padding:8px 14px;border-radius:99px;box-shadow:0 8px 20px -8px rgba(0,0,0,.4);pointer-events:none}
 html body #offlineBar{position:fixed;left:50%;top:10px;transform:translateX(-50%);z-index:9998;background:#FFF4DB;color:#6B4A00;border:1px solid #F1D48A;font-size:13px;font-weight:700;padding:8px 14px;border-radius:99px;max-width:calc(100vw - 24px);text-align:center;box-shadow:0 6px 16px -8px rgba(0,0,0,.25)}
-html body .quick-plan-chips{display:flex;flex-wrap:wrap;gap:6px;margin:-2px 0 10px}
-html body .quick-plan-chips button{border:1px solid #E4E1D9!important;background:#fff!important;box-shadow:none!important;color:#1F2A33!important;height:32px;padding:0 12px!important;border-radius:99px!important;font-size:13px;font-weight:600}
-html body .quick-plan-chips button.on{background:var(--calm-tint)!important;border-color:#CFE5E1!important;color:var(--calm-primary)!important}
 html body .nav-night{margin-top:2px}
 @media print{html[data-theme="dark"]{filter:none}html body #offlineBar,html body .weather-card,html body #pullIndicator{display:none}}
 @media(max-width:760px){html body .topbar{display:grid!important;grid-template-columns:auto 1fr auto;align-items:center;gap:8px!important;padding:10px 12px 8px!important;position:sticky;top:0;z-index:30;backdrop-filter:blur(10px)}html body .topbar .mobile-brand i{width:36px!important;height:36px!important;border-radius:11px!important;font-size:16px!important}html body .topbar .top-trip-summary{min-width:0}html body .topbar .trip-id-chip{padding:5px 10px!important;border-radius:99px!important;font-size:12px!important}html body .topbar .top-actions{display:flex!important;gap:6px!important;align-items:center;flex-wrap:nowrap!important;grid-column:3}html body .topbar .text-size-control{display:flex!important;align-items:center;gap:0!important;padding:2px!important;border:1px solid #E4E1D9!important;border-radius:99px!important;background:#fff!important;box-shadow:none!important}html body .topbar .text-size-control button{width:34px!important;height:34px!important;min-height:0!important;padding:0!important;border:0!important;border-radius:99px!important;background:transparent!important;font-size:13px!important;font-weight:800;color:var(--calm-primary)!important;box-shadow:none!important}html body .topbar .text-size-control b{font-size:11px!important;min-width:34px;text-align:center;color:var(--muted)!important}html body .topbar .all-trips,html body .topbar .version-badge,html body .topbar .access-badge,html body .topbar .connection-status,html body .topbar .invite,html body .topbar .avatars{display:none!important}html body .topbar .trip-tools>summary{width:38px!important;height:38px!important;padding:0!important;display:grid!important;place-items:center;border-radius:99px!important;border:1px solid #E4E1D9!important;background:#fff!important;font-size:13px!important;letter-spacing:1px}html body .topbar .trip-tools>summary span{display:none!important}html body .topbar .topbar-signout{width:38px!important;height:38px!important;min-height:0!important;padding:0!important;border-radius:99px!important;font-size:15px!important}html body .topbar .topbar-signout b{display:none!important}html body .topbar .header-date-time{grid-column:1/-1;order:9;justify-self:start;border:0!important;background:transparent!important;box-shadow:none!important;padding:0 2px!important;font-size:12px!important;font-weight:600!important;color:var(--muted)!important;min-height:0!important}html body .permission-banner{display:grid!important;grid-template-columns:1fr auto;gap:10px!important;padding:14px 16px!important;border-radius:18px!important;margin-bottom:12px!important}html body .permission-banner>i{display:none!important}html body .permission-banner .permission-copy{grid-column:1/-1}html body .permission-banner .permission-copy b{font-size:15px!important}html body .permission-banner .permission-copy p{display:none!important}html body .permission-banner .personal-traveller-id{grid-column:1/-1;display:flex!important;align-items:center;gap:8px;padding:0!important;border:0!important;box-shadow:none!important;background:transparent!important;justify-content:flex-start!important}html body .permission-banner .personal-traveller-id small{font-size:11px!important;letter-spacing:.8px;color:var(--muted)!important}html body .permission-banner .personal-traveller-id b{font-size:13px!important;padding:3px 10px;border-radius:99px;background:var(--calm-tint);color:var(--calm-primary)!important;letter-spacing:.5px}html body .permission-banner-actions{grid-column:1/-1;display:grid!important;grid-template-columns:1fr auto auto;gap:8px!important}html body .permission-banner-actions>*{min-height:44px!important;padding:0 14px!important;border-radius:12px!important;font-size:14px!important;width:auto!important}html body .permission-banner .permission-search{border:1px solid #D5E6E3!important;justify-content:flex-start!important}html body .permission-banner .permission-search kbd{display:none!important}html body .dashboard-inline-version{grid-column:1/-1;justify-self:start;background:transparent!important;border:0!important;box-shadow:none!important;padding:0!important;font-size:10px!important;letter-spacing:.4px!important;color:#9AA1AB!important;font-weight:600!important}html body .journey-stage h1,html body .journey-stage h2{font-size:30px!important;line-height:1.1!important;letter-spacing:-.8px!important}html body .journey-stage{padding:18px!important;border-radius:20px!important}html body .journey-stage p{font-size:15px!important}html body .journey-stage-badge{font-size:11px!important;padding:6px 12px!important}html body .sidebar nav button{font-size:12px!important}}
@@ -6493,4 +6490,107 @@ html body #modal #modalBody .mobile-expense-entry .quick-expense-amount>input{
  #view .rate-reminder{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:8px}
  #view .rate-reminder .rate-later{grid-area:1/3}
  #view .rate-reminder [data-play-feedback]{grid-column:1/-1}
+}
+
+/* Itinerary entry. The form scrolls independently of the dialog actions. */
+#modal:has(.plan-entry-form)>section{
+ padding:0!important;overflow:hidden;max-height:calc(100dvh - 28px)!important
+}
+#modal:has(.plan-entry-form)>section::before,
+#modal:has(.plan-entry-form)>section>header :is(.kicker,.modal-text-size){display:none!important}
+#modal:has(.plan-entry-form)>section>header{
+ flex:none;align-items:center;justify-content:space-between;
+ padding:10px 16px!important;margin:0!important
+}
+#modal:has(.plan-entry-form) #modalTitle{margin:0;line-height:1.2}
+#modal:has(.plan-entry-form) #closeModal{width:44px!important;height:44px!important;flex:none}
+#modal #modalBody:has(.plan-entry-form){
+ display:flex;min-width:0;overflow:hidden!important;padding:0!important
+}
+#modalBody .plan-entry-form{
+ display:flex;flex-direction:column;flex:1 1 auto;min-height:0;min-width:0;gap:0;margin:0;padding:0
+}
+#modalBody .plan-entry-scroll{
+ display:grid;grid-template-columns:minmax(0,1fr);align-content:start;
+ min-height:0;overflow:auto;overscroll-behavior:contain;scroll-padding:12px;
+ gap:12px;padding:14px 18px;container:plan-fields / inline-size
+}
+#modalBody .plan-entry-form label{
+ min-width:0;gap:4px;font-weight:750;color:#314d5d;font-size:13px;line-height:1.3
+}
+#modalBody .plan-entry-form label small{font-size:11px;color:#536b7a;font-weight:600}
+#modalBody .plan-entry-form [data-plan-date-label]{color:#116a63;margin-left:3px}
+#modalBody .plan-entry-form :is(input,select,textarea){
+ min-width:0;max-width:100%;width:100%;min-height:44px;box-sizing:border-box;
+ font-size:16px!important;line-height:1.25;color:#193347;font-weight:600;
+ padding:9px 10px!important;border:1px solid #c5d8d6!important;border-radius:11px!important
+}
+#modalBody .plan-entry-form :is(input,select,textarea):focus{
+ border-color:#14766e!important;box-shadow:0 0 0 3px #14766e1a!important
+}
+#modalBody .plan-entry-form :is(input,textarea)::placeholder{color:#687984;font-weight:500;opacity:1}
+#modalBody .plan-entry-form textarea{resize:vertical}
+#modalBody .plan-entry-form .plan-input-pair{
+ display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;align-items:end
+}
+#modalBody .plan-entry-form .plan-when{grid-template-columns:minmax(0,1.08fr) minmax(0,1fr)}
+#modalBody .plan-when input{padding-inline:6px!important}
+#modalBody .quick-plan-chips{
+ display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin:-3px 0 0
+}
+#modalBody .quick-plan-chips [data-kind="Travel"]{--ink:#205790;--wash:#eaf4ff;--edge:#b3d3f2}
+#modalBody .quick-plan-chips [data-kind="Stay"]{--ink:#674496;--wash:#f2edff;--edge:#cebeee}
+#modalBody .quick-plan-chips [data-kind="Food"]{--ink:#894809;--wash:#fff3dc;--edge:#edca8e}
+#modalBody .quick-plan-chips [data-kind="Sightseeing"]{--ink:#21633f;--wash:#e7f7ea;--edge:#acd8b9}
+#modalBody .quick-plan-chips [data-kind="Activity"]{--ink:#086661;--wash:#e1f7f5;--edge:#94d7cf}
+#modalBody .quick-plan-chips [data-kind="Other"]{--ink:#963250;--wash:#ffedf2;--edge:#eeb6c7}
+#modalBody .quick-plan-chips button{
+ min-width:0;min-height:42px;height:auto;padding:6px 2px!important;
+ font:600 13px/1.2 system-ui,sans-serif;white-space:normal;overflow-wrap:anywhere;
+ background:var(--wash)!important;border:1px solid var(--edge)!important;
+ color:var(--ink)!important;border-radius:10px!important;cursor:pointer
+}
+#modalBody .quick-plan-chips button[aria-pressed=true]{
+ color:white!important;background:var(--ink)!important;border-color:var(--ink)!important;
+ box-shadow:inset 0 0 0 2px #ffffffaa!important
+}
+#modalBody .quick-plan-chips button:focus-visible,
+#modalBody .plan-entry-form summary:focus-visible{outline:2px solid #102f4e;outline-offset:1px}
+#modalBody .plan-entry-form .plan-extra-fields{
+ margin:0;padding:0 11px;background:#f4faf9;border:1px solid #cce2de;border-radius:12px
+}
+#modalBody .plan-entry-form summary{
+ display:flex;align-items:center;gap:6px;min-height:46px;font-size:13px;
+ line-height:1.3;color:#174b49;list-style:none
+}
+#modalBody .plan-entry-form summary::-webkit-details-marker{display:none}
+#modalBody .plan-entry-form summary small{margin-left:auto;font-size:12px;color:#286c65;font-weight:650}
+#modalBody .plan-entry-form summary::after{content:"+";font-size:19px;font-weight:600}
+#modalBody .plan-entry-form [open]>summary::after{content:"−"}
+#modalBody .plan-booking-fields{display:grid;gap:10px;padding:0 0 12px}
+#modalBody .plan-entry-form .form-actions{
+ position:static!important;flex:none;grid-template-columns:minmax(0,1fr) minmax(0,1.7fr)!important;
+ padding:10px 14px max(10px,env(safe-area-inset-bottom))!important;margin:0!important;gap:8px!important;
+ border-top-color:#e0ebe9!important;box-shadow:0 -3px 14px #172f3d0c!important
+}
+#modalBody .plan-entry-form .form-actions button{
+ padding:7px!important;min-width:0;white-space:normal;font-size:14px!important
+}
+@media(max-width:760px){
+ #modal:has(.plan-entry-form):not(.hidden){
+  padding:0!important;align-items:end;top:var(--plan-top,0px);bottom:auto;
+  height:var(--plan-height,100dvh);grid-template-rows:minmax(0,1fr)
+ }
+ #modal:has(.plan-entry-form)>section{width:100%;max-height:100%!important}
+ #modal:has(.plan-entry-form)>section>header{padding:7px 13px!important}
+ #modalBody .plan-entry-scroll{padding:12px;gap:10px}
+ #modalBody .plan-entry-form .form-actions{padding-inline:12px!important}
+}
+@container plan-fields (max-width:390px){
+ #modalBody .quick-plan-chips{gap:5px}
+ #modalBody .quick-plan-chips button{font-size:11.5px}
+}
+@container plan-fields (max-width:309px){
+ #modalBody .quick-plan-chips{grid-template-columns:repeat(3,minmax(0,1fr))}
+ #modalBody .plan-entry-form .plan-input-pair{grid-template-columns:minmax(0,1fr)}
 }

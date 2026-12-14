@@ -686,3 +686,85 @@ test("Expense shortcuts stay usable through keyboard resize without resetting th
     assert.deepEqual(a.errors,[]);
   } finally {a.dispose();}
 });
+
+test("Add to itinerary keeps the selected day, custom title, booking and manual category",async()=>{
+  const a=setup(undefined,{height:720,scale:1,offsetTop:0}), q=s=>a.document.querySelector(s);
+  try {
+    q("#previewDemoButton").click(); await tick();
+    q('[data-open-admin-trip="GOA26"]').click(); await tick();
+    q('#mainNav [data-tab="itinerary"]').click();
+    q('[data-plan-day="2026-11-20"]').click();
+    q('#view [data-add="plan"]').click(); await tick(); await tick();
+    const form=q(".plan-entry-form"), fields=form.elements;
+    assert.equal(q("#modal .modal-text-size"),null);
+    assert.equal(form.querySelectorAll("[data-quick-plan]").length,12);
+    assert.equal(fields.date.value,"2026-11-20");
+    assert.equal(fields.date.min,"2026-11-19");
+    assert.equal(fields.date.max,"2026-11-23");
+    assert.ok(q("#planSavedPlaces option"));
+    assert.equal(q(".plan-entry-scroll .form-actions"),null);
+    assert.ok(q(".plan-entry-form>.form-actions button[type=submit]"));
+    fields.title.value="Airport transfer";
+    q('[data-quick-plan="Train"]').click();
+    assert.equal(fields.category.value,"Travel");
+    q('[data-quick-plan="Check-in"]').click();
+    assert.equal(fields.title.value,"Check-in · Airport transfer");
+    assert.equal(fields.category.value,"Stay");
+    fields.category.value="Other";
+    fields.category.dispatchEvent(new a.win.Event("change",{bubbles:true}));
+    q('[data-quick-plan="Cab"]').click();
+    assert.equal(fields.title.value,"Cab · Airport transfer");
+    assert.equal(fields.category.value,"Other");
+    assert.equal(q('[data-quick-plan][aria-pressed="true"]').dataset.quickPlan,"Cab");
+    assert.equal(form.querySelectorAll('[aria-pressed="true"]').length,1);
+    assert.equal(q("[data-plan-category]").textContent,"Other");
+    fields.date.value="2026-11-21";
+    fields.date.dispatchEvent(new a.win.Event("input",{bubbles:true}));
+    assert.match(q("[data-plan-date-label]").textContent,/21/);
+    fields.time.value="08:45"; fields.place.value="Dabolim";
+    fields.notes.value="Arrive early";
+    fields.bookingRef.value="DEMO123"; fields.cost.value="850";
+    fields.photoUrl.value="invalid";
+    form.requestSubmit();
+    assert.equal(q(".plan-entry-form details").open,true);
+    fields.photoUrl.value="";
+    const v=a.win.visualViewport;
+    v.height=418; v.dispatchEvent(new a.win.Event("resize"));
+    assert.equal(q("#modal").style.getPropertyValue("--plan-height"),"418px");
+    form.requestSubmit(); await tick();
+    assert.ok(q("#modal.hidden"));
+    assert.equal(q(".plan-filter-row .active").dataset.planDay,"2026-11-21");
+    const row=[...a.document.querySelectorAll("#view [data-plan-row]")].find(r=>r.textContent.includes("Cab · Airport transfer"));
+    assert.ok(row);
+    assert.match(row.textContent,/Dabolim/);
+    assert.match(row.textContent,/DEMO123/);
+    assert.deepEqual(a.errors,[]);
+  } finally { a.dispose(); }
+});
+
+test("A shortcut-only plan is protected on cancel and dates default to today during a trip",async()=>{
+  const a=setup(),q=s=>a.document.querySelector(s);
+  try {
+    q("#previewDemoButton").click(); await tick();
+    q('[data-open-admin-trip="GOA26"]').click(); await tick();
+    a.win.Date=class extends Date {constructor(...args){super(...(args.length?args:[2026,10,21,12]));}};
+    q('#view [data-add="plan"]').click();
+    const form=q(".plan-entry-form");
+    assert.equal(form.elements.date.value,"2026-11-21");
+    q('[data-quick-plan="Lunch"]').click();
+    assert.equal(form.elements.title.value,"Lunch");
+    assert.equal(form.elements.category.value,"Food");
+    a.win.confirm=()=>false;
+    q("#closeModal").click();
+    assert.ok(form.isConnected);
+    assert.equal(form.elements.title.value,"Lunch");
+    form.elements.title.value="Concert";
+    form.elements.title.dispatchEvent(new a.win.Event("input",{bubbles:true}));
+    assert.equal(q('[data-quick-plan][aria-pressed="true"]'),null);
+    assert.equal(form.elements.category.value,"");
+    a.win.confirm=()=>true;
+    q(".plan-entry-form [data-cancel]").click();
+    assert.ok(!form.isConnected);
+    assert.deepEqual(a.errors,[]);
+  } finally { a.dispose(); }
+});

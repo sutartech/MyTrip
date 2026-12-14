@@ -1,10 +1,10 @@
 "use strict";
 
-const STATIC_CACHE = "mytrip-static-v4.100.27-final-testing-cache24-expense-colours";
+const STATIC_CACHE = "mytrip-static-v4.100.27-final-testing-cache25-itinerary-form";
 const VERSIONED_ASSETS = [
   "./index.html",
   "./02-MyTrip-Feature-Graphic-1024x500.png",
-  "./app.css?v=4.100.27&fix=journey-archive-columns",
+  "./app.css?v=4.100.27&fix=itinerary-entry",
   "./app.js?v=4.100.27",
   "./journey.css?v=4.100.27",
   "./mobile-accessibility.css?v=5",
