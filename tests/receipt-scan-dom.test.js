@@ -530,3 +530,28 @@ test("Private invitation guides Play testers into demo without requesting trip a
     assert.deepEqual(a.errors,[]);
   } finally {a.dispose()}
 });
+
+test("More shortcuts and pausable trip notice",async()=>{
+  const a=setup(), q=s=>a.document.querySelector(s);
+  try {
+    q("#previewDemoButton").click(); await tick();
+    (q('[data-open-admin-trip="GOA26"]')||q('[data-open-admin-trip]')).click(); await tick();
+    q("[data-mt-more]").click(); await tick(); await tick();
+    assert.ok(q('[data-mt-go="documents"] svg path'));
+    assert.ok(q(".mt-more-size"));
+    assert.equal(q("#modal .modal-text-size"),null);
+    q("#closeModal").click();
+    q("#view [data-announcement]").click();
+    q("#announcementForm [name=announcementEnabled]").checked=true;
+    q("#announcementForm textarea").value="Meet at 7 <hotel>";
+    q("#announcementForm [name=announcementSpeed]").value="fast";
+    q("#announcementForm").requestSubmit(); await tick();
+    assert.match(q(".notice-strip span").textContent,/Meet at 7 <hotel>/);
+    assert.ok(q('.notice-strip [aria-hidden=true]'));
+    q("[data-notice-toggle]").click();
+    assert.ok(q(".ex-notice.reading"));
+    q("[data-notice-toggle]").click();
+    assert.equal(q(".ex-notice.reading"),null);
+    assert.deepEqual(a.errors,[]);
+  } finally { a.dispose(); }
+});

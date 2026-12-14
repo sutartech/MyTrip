@@ -6334,3 +6334,35 @@ html body .expense-preset-strip .recent-expense-preset{border-style:dashed;max-w
 
 /* Keep the art and wider layout above the older inline library rules. */
 @media(min-width:900px){html body .ex-library .trip-library.admin-library .trip-library-card{grid-template-columns:190px minmax(0,1fr) 130px!important;gap:18px!important}html body .ex-library .trip-library.admin-library .trip-library-card .library-cover{height:126px!important}}
+
+/* Mobile trip shortcuts */
+html body.overlay-open #mtTabbar,html body.overlay-open #mtFab,
+html body.overlay-open #backToTop,html body.overlay-open #globalQuickAdd{display:none!important}
+#modal:has(.mt-more)>section{max-height:92dvh!important;display:flex!important;flex-direction:column}
+#modal:has(.mt-more)>section>header{flex:none;padding:12px 16px!important;justify-content:space-between!important}
+#modal #modalBody:has(.mt-more){min-height:0;overflow-y:auto!important;overscroll-behavior:contain;padding:12px 14px calc(18px + env(safe-area-inset-bottom))!important}
+#modalBody .mt-more-group:first-child{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,8rem),1fr));gap:8px;background:transparent;border:none;border-radius:0}
+#modalBody .mt-more [data-mt-go]{min-width:0;flex-direction:column;justify-content:center;gap:5px;min-height:72px;padding:10px 4px!important;text-align:center;border:1px solid #d8e9e6!important;border-radius:15px!important;background:#f3faf8!important;overflow-wrap:anywhere}
+#modalBody .mt-more [data-mt-go]:active{background:#d5eee9!important}
+#modalBody .mt-more [data-mt-go] em{display:none}
+#modalBody .mt-more [data-mt-go] span,#modalBody .mt-more [data-mt-action="tester-feedback"] span:first-child{flex:none}
+#modalBody .mt-more [data-mt-action="tester-feedback"]{color:#fff!important;background:#116c66!important;min-height:50px}
+#modalBody .mt-more [data-mt-action="tester-feedback"] em{color:inherit}
+#modalBody .mt-more [data-mt-action="tester-feedback"] span:first-child{color:#ffda81;font-size:21px}
+
+/* Two identical copies make a continuous loop. */
+@keyframes tripNoticeLoop{to{transform:translateX(-50%)}}
+#view .ex-notice{flex-wrap:wrap;gap:6px}
+#view .notice-window{overflow:hidden;flex:1 1 7rem!important;min-width:0}
+#view .notice-strip{display:flex;width:max-content;min-width:200%;animation:tripNoticeLoop var(--travel-time) linear infinite}
+#view .notice-strip>span{flex:1 0 auto;white-space:nowrap;padding-right:3rem;font-weight:600}
+#view [data-notice-toggle]{background:transparent;color:inherit;border:1px solid currentColor;border-radius:50%;min-width:40px;min-height:40px;padding:0}
+#view .ex-notice-actions{margin-left:auto}
+#view .reading .notice-strip{display:block;animation:none;width:auto;min-width:0}
+#view .reading .notice-strip>span{white-space:normal;overflow-wrap:anywhere;padding:0}
+#view .reading .notice-strip>[aria-hidden]{display:none}
+@media(prefers-reduced-motion:reduce){
+ #view .notice-strip{display:block;animation:none;width:auto;min-width:0}
+ #view .notice-strip>span{white-space:normal;overflow-wrap:anywhere;padding:0}
+ #view [data-notice-toggle],#view .notice-strip>[aria-hidden]{display:none!important}
+}

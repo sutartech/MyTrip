@@ -1169,9 +1169,9 @@
     const style = rating ? "warning" : (["warning", "info", "success"].includes(String(trip.announcementStyle || "").toLowerCase()) ? String(trip.announcementStyle).toLowerCase() : "warning");
     const speed = ["slow", "normal", "fast"].includes(String(trip.announcementSpeed || "").toLowerCase()) ? String(trip.announcementSpeed).toLowerCase() : "normal";
     const messages = [custom, rating].filter(Boolean);
-    const content = messages.map((message, index) => `<span><b>${index === 0 && custom ? "TRIP NOTICE" : "RATING REMINDER"}</b>${esc(message)}</span>`).join('<i aria-hidden="true">◆</i>');
-    const action = rating ? `<button type="button" data-go="help">Rate now</button>` : (isAdmin() ? `<button type="button" data-announcement>Manage</button>` : "");
-    return `<section class="ex-notice ${style}" role="status" aria-label="Trip announcement"><span class="ex-notice-icon" aria-hidden="true">${style === "warning" ? "!" : style === "success" ? "✓" : "i"}</span><div>${messages.map((message,index)=>`<p><b>${index === 0 && custom ? "Trip notice" : "Rating reminder"}:</b> ${esc(message)}</p>`).join("")}</div><div class="ex-notice-actions">${rating ? `<button type="button" data-go="help">Rate now</button>` : ""}${isAdmin() && custom ? `<button type="button" data-announcement>Manage</button>` : ""}</div></section>`;
+    const content = messages.map((message,index)=>`<b>${index === 0 && custom ? "Trip notice" : "Rating reminder"}:</b> ${esc(message)}`).join(" ◆ ");
+    const seconds = Math.max(9, (messages.join("").length + 20) / ({slow:4, normal:6, fast:9}[speed]));
+    return `<section class="ex-notice ${style}" role="status" aria-label="Trip announcement"><button type="button" data-notice-toggle aria-label="Pause and read full notice">Ⅱ</button><div class="notice-window"><div class="notice-strip" style="--travel-time:${seconds}s"><span>${content}</span><span aria-hidden="true">${content}</span></div></div><div class="ex-notice-actions">${rating ? `<button type="button" data-go="help">Rate now</button>` : ""}${isAdmin() && custom ? `<button type="button" data-announcement>Manage</button>` : ""}</div></section>`;
   }
 
   function quickFindEntries() {
@@ -1580,7 +1580,7 @@
 
   function addModalTextSizeControl() {
     const header = $("#modal > section > header");
-    if ($("#testerLinkForm")) { header?.querySelector(".modal-text-size")?.remove(); return; }
+    if ($("#testerLinkForm") || $("#modalBody .mt-more")) { header?.querySelector(".modal-text-size")?.remove(); return; }
     if (!header || header.querySelector(".modal-text-size")) { applyTextScale(); return; }
     const control = document.createElement("span");
     control.className = "text-size-control modal-text-size";
@@ -4391,6 +4391,12 @@
     if (button.hasAttribute("data-invite")) return showInvite();
     if (button.hasAttribute("data-all-trips")) return showAllTrips();
     if (button.hasAttribute("data-my-trips")) return showMyTrips();
+    if (button.hasAttribute("data-notice-toggle")) {
+      const paused = button.closest(".ex-notice").classList.toggle("reading");
+      button.textContent = paused ? "▶" : "Ⅱ";
+      button.setAttribute("aria-label", paused ? "Resume scrolling" : "Pause and read full notice");
+      return;
+    }
     if (button.hasAttribute("data-announcement")) return showTripAnnouncementSettings();
     if (button.hasAttribute("data-quick-expense-links")) return showQuickExpenseLinks();
     if (button.hasAttribute("data-security")) return showSecurity();
@@ -6881,7 +6887,7 @@
     const ratingRequired = tripSettingOn(trip.ratingRequired);
     const style = ["warning", "info", "success"].includes(String(trip.announcementStyle || "").toLowerCase()) ? String(trip.announcementStyle).toLowerCase() : "warning";
     const speed = ["slow", "normal", "fast"].includes(String(trip.announcementSpeed || "").toLowerCase()) ? String(trip.announcementSpeed).toLowerCase() : "normal";
-    showModal("Trip announcement", `<form class="modal-form announcement-settings" id="announcementForm"><div class="announcement-preview warning"><b>LIVE TRIP NOTICE</b><span>A clear, stationary notice displays the full message without scrolling.</span></div><label class="switch-field"><span><b>Show custom announcement</b><small>Visible to everyone who opens this trip.</small></span><input name="announcementEnabled" type="checkbox"${enabled ? " checked" : ""}></label><label>Announcement text<textarea name="announcementText" rows="4" maxlength="500" placeholder="e.g. Meet in the hotel lobby at 7:30 AM">${esc(trip.announcementText || "")}</textarea></label><div class="form-row"><label>Colour<select name="announcementStyle"><option value="warning"${style === "warning" ? " selected" : ""}>Warning · yellow and red</option><option value="info"${style === "info" ? " selected" : ""}>Information · blue</option><option value="success"${style === "success" ? " selected" : ""}>Good news · green</option></select></label><input type="hidden" name="announcementSpeed" value="${speed}"></div><div class="form-row"><label>Show from <small>(optional)</small><input name="announcementStart" type="date" value="${esc(String(trip.announcementStart || "").slice(0, 10))}"></label><label>Show until <small>(optional)</small><input name="announcementEnd" type="date" value="${esc(String(trip.announcementEnd || "").slice(0, 10))}"></label></div><div class="rating-policy-box"><label class="switch-field"><span><b>Require rating after trip completion</b><small>A separate warning appears automatically after the trip.</small></span><input name="ratingRequired" type="checkbox"${ratingRequired ? " checked" : ""}></label><label>Days allowed after completion<input name="ratingGraceDays" type="number" min="1" max="30" step="1" value="${esc(trip.ratingGraceDays || 7)}" required></label><p>Only <b>Complimentary Pro</b> accounts can be downgraded. Protected/Paid Pro is never affected. Rating later restores Complimentary Pro after all overdue ratings are completed.</p></div><div class="form-actions"><button type="button" data-cancel>Cancel</button><button type="submit">Save announcement</button></div></form>`);
+    showModal("Trip announcement", `<form class="modal-form announcement-settings" id="announcementForm"><div class="announcement-preview warning"><b>LIVE TRIP NOTICE</b><span>Tap pause to read the full notice.</span></div><label class="switch-field"><span><b>Show custom announcement</b><small>Visible to everyone who opens this trip.</small></span><input name="announcementEnabled" type="checkbox"${enabled ? " checked" : ""}></label><label>Announcement text<textarea name="announcementText" rows="4" maxlength="500" placeholder="e.g. Meet in the hotel lobby at 7:30 AM">${esc(trip.announcementText || "")}</textarea></label><div class="form-row"><label>Colour<select name="announcementStyle"><option value="warning"${style === "warning" ? " selected" : ""}>Warning · yellow and red</option><option value="info"${style === "info" ? " selected" : ""}>Information · blue</option><option value="success"${style === "success" ? " selected" : ""}>Good news · green</option></select></label><label>Scroll speed<select name="announcementSpeed">${["slow","normal","fast"].map(v=>`<option value="${v}"${speed === v ? " selected" : ""}>${v}</option>`).join("")}</select></label></div><div class="form-row"><label>Show from <small>(optional)</small><input name="announcementStart" type="date" value="${esc(String(trip.announcementStart || "").slice(0, 10))}"></label><label>Show until <small>(optional)</small><input name="announcementEnd" type="date" value="${esc(String(trip.announcementEnd || "").slice(0, 10))}"></label></div><div class="rating-policy-box"><label class="switch-field"><span><b>Require rating after trip completion</b><small>A separate warning appears automatically after the trip.</small></span><input name="ratingRequired" type="checkbox"${ratingRequired ? " checked" : ""}></label><label>Days allowed after completion<input name="ratingGraceDays" type="number" min="1" max="30" step="1" value="${esc(trip.ratingGraceDays || 7)}" required></label><p>Only <b>Complimentary Pro</b> accounts can be downgraded. Protected/Paid Pro is never affected. Rating later restores Complimentary Pro after all overdue ratings are completed.</p></div><div class="form-actions"><button type="button" data-cancel>Cancel</button><button type="submit">Save announcement</button></div></form>`);
     $("#announcementForm").addEventListener("submit", async (event) => {
       event.preventDefault();
       const form = event.currentTarget;
@@ -7253,7 +7259,9 @@
   });
   $("#closeModal").addEventListener("click", requestModalClose); $("#modal").addEventListener("mousedown", (event) => { if (event.target === event.currentTarget) requestModalClose(); });
 
-  const mtIcons = { checklist: '<rect x="4" y="4" width="16" height="16" rx="4"></rect><path d="M8.5 12.2l2.4 2.4 4.6-5"></path>', help: '<circle cx="12" cy="12" r="9"></circle><path d="M9.5 9.5a2.5 2.5 0 1 1 3.3 2.4c-.5.2-.8.7-.8 1.2V14"></path><path d="M12 17.2v.1"></path>', feedback: '<path d="M12 3.5l2.6 5.3 5.8.8-4.2 4.1 1 5.8L12 16.8l-5.2 2.7 1-5.8-4.2-4.1 5.8-.8z"></path>',
+  const mtIcons = {
+    documents: '<path d="M5 3h9l5 5v13H5zM14 3v6h5M9 13h6M9 17h4"/>',
+    checklist: '<rect x="4" y="4" width="16" height="16" rx="4"></rect><path d="M8.5 12.2l2.4 2.4 4.6-5"></path>', help: '<circle cx="12" cy="12" r="9"></circle><path d="M9.5 9.5a2.5 2.5 0 1 1 3.3 2.4c-.5.2-.8.7-.8 1.2V14"></path><path d="M12 17.2v.1"></path>', feedback: '<path d="M12 3.5l2.6 5.3 5.8.8-4.2 4.1 1 5.8L12 16.8l-5.2 2.7 1-5.8-4.2-4.1 5.8-.8z"></path>',
     overview: '<path d="M4 11l8-6 8 6v8a1 1 0 0 1-1 1h-4v-6h-6v6H5a1 1 0 0 1-1-1z"/>',
     itinerary: '<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/>',
     experiences: '<path d="M4 20h4l10-10-4-4L4 16z"/><path d="M13 7l4 4"/>',
