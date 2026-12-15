@@ -408,6 +408,9 @@ html[data-theme=dark] :is(#view .family-overview,#splitForm) {
 #modal .expense-entry-actions button {touch-action:manipulation;overflow-wrap:anywhere}
 #modal .expense-entry-actions [aria-busy=true] {cursor:progress;opacity:.86}
 @media screen and (max-width:760px) {
+  /* Only the form scrolls while it covers the phone. */
+  html:has(body.overlay-open #modal:not(.hidden) .mobile-expense-entry) {overflow:hidden!important}
+  #modal #modalBody .mobile-expense-entry {container:expense-sheet / size}
   #modal #modalBody .mobile-expense-entry .expense-entry-scroll {gap:8px!important;padding:9px 12px 14px!important}
   #modal #modalBody .mobile-expense-entry .expense-entry-scroll>* {flex-shrink:0}
   #modal #modalBody .mobile-expense-entry .quick-expense-amount {
@@ -432,6 +435,22 @@ html[data-theme=dark] :is(#view .family-overview,#splitForm) {
   }
   #modal #modalBody .mobile-expense-entry .expense-entry-scroll>.expense-preset-strip>button {
     min-height:40px!important;padding:4px 3px!important;touch-action:manipulation;font-weight:650
+  }
+  /* The visual viewport can shrink for the keyboard without a window resize. */
+  @container expense-sheet (max-height:420px) {
+    #modal #modalBody .mobile-expense-entry .expense-entry-scroll {gap:4px!important;padding-block:5px 10px!important}
+    #modal #modalBody .mobile-expense-entry .quick-expense-amount {min-height:56px!important}
+  }
+  /* Base this on the available line, including any space taken by scrollbars. */
+  @container expense-shortcuts (max-width:349px) {
+    #modal #modalBody .mobile-expense-entry .expense-entry-scroll>.expense-preset-strip>button {
+      min-width:35px!important;padding-inline:2px!important;font-weight:600
+    }
+  }
+  @container expense-shortcuts (max-width:316px) {
+    #modal #modalBody .mobile-expense-entry .expense-entry-scroll>.expense-preset-strip>button {
+      min-width:32px!important;padding-inline:1px!important;font-family:Arial,sans-serif;letter-spacing:-.15px
+    }
   }
   #modal #modalBody .mobile-expense-entry .quick-expense-share-disclosure>summary {
     display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:2px 6px;
