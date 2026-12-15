@@ -8,7 +8,7 @@
   const legacySavedLoginStorageKey = "mytrip_saved_account_login_v1";
   const obsoleteTabPasswordStorageKey = "mytrip_tab_password_v1";
   const quickExpenseShortcutStorageKey = quickExpenseStandalone ? "mytrip_separate_quick_expense_v1" : "mytrip_quick_expense_shortcut_v1";
-  const frontendVersion = "4.100.36";
+  const frontendVersion = "4.100.37";
   // Android wrappers may retain an older HTML shell even after app.js updates.
   // Install the matching responsive rules with the script itself.
   (function ensureMobileOverviewStyles() {
@@ -3629,7 +3629,6 @@ html body #dashboard #view .plan-card-actions>button:active{filter:brightness(.9
     </details>` : "";
     return `<form class="modal-form quick-expense-form expense-entry-form" data-form="expense">
       ${postSettlementExpenseHelp()}
-      <header><span><small>ADD TO TRIP REGISTER</small><h2>Quick expense</h2></span><button type="button" data-expense-jump="entry-paid">Who paid</button></header>
       <label class="quick-expense-amount"><span>₹</span><input name="amount" type="number" inputmode="decimal" enterkeyhint="next" min="0.01" step="0.01" placeholder="0" aria-label="Expense amount" required autofocus></label>
       <div class="expense-purpose">
         <label>What was it for?<input name="label" maxlength="180" placeholder="e.g. Lunch, taxi, tickets" enterkeyhint="done" required></label>
