@@ -871,7 +871,9 @@ html body #mtTabbar>button[data-mt-more]:not(.active) {background:#f3eefb!import
  html body #dashboard #view .journey-expenses .mt-xlist>.expense-row-editing>label:first-child {grid-column:1/-1!important}
  html body #dashboard #view .journey-expenses .mt-xlist>.expense-row-editing label {font-size:12px!important;min-width:0!important}
  html body #dashboard #view .journey-expenses .mt-xlist>.expense-row-editing :is(input,select) {min-height:44px!important;font-size:16px!important;width:100%!important;min-width:0!important;box-sizing:border-box!important}
- html body #dashboard #view .journey-expenses .mt-xlist>.expense-row-editing .expense-row-actions {grid-column:1/-1!important;display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:8px!important}
+ html body #dashboard #view .journey-expenses .mt-xlist>.expense-row-editing .expense-row-actions {grid-column:1/-1!important;grid-row:4!important;display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:8px!important}
+ html body #dashboard #view .journey-expenses .mt-xlist>.expense-row-editing .expense-row-actions>button[type=submit] {grid-column:2!important;grid-row:1!important}
+ html body #dashboard #view .journey-expenses .mt-xlist>.expense-row-editing .expense-row-actions>[data-cancel-expense-row] {grid-column:1!important;grid-row:1!important}
  html body #dashboard #view .journey-expenses .mt-xlist>.expense-row-editing button {min-height:44px!important;font-size:12px!important}
 }
 html[data-theme=dark] body #dashboard #view :is(.expense-view-tabs,.money-secondary-views) [data-expense-jump]:not(.on) {background:color-mix(in srgb,var(--tab-ink) 25%,#172f3b)!important;color:var(--tab-wash)!important;border-color:var(--tab-edge)!important}
