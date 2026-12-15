@@ -222,7 +222,7 @@ test("Newest expense entries appear first regardless of bill date or later edits
  assert.equal(JSON.stringify(rows),before);
  assert.deepEqual(Array.from(c.newestExpenseEntries([])),[]);
  assert.ok(source.includes("sortedExpenseRegister(journeyFilteredExpenses(state.data.expenses))"));
- assert.ok(source.includes("const mobileRows = visibleExpenses.map"));
+ assert.ok(source.includes("const mobileRows = phone ? visibleExpenses.map"));
 });
 
 test("Active expense filter count includes matching filters even when all rows are visible",()=>{

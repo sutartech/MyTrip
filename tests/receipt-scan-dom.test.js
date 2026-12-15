@@ -1199,3 +1199,25 @@ test("Phone Money has three primary views and summary sharing opens a review wit
   assert.deepEqual(a.errors,[]);
  }finally{a.dispose();}
 });
+
+test("Phone expense More exposes inline row editing and saves the existing entry",async()=>{
+ const a=setup(),q=s=>a.document.querySelector(s);
+ try {
+  a.win.matchMedia=query=>({matches:query==='(max-width: 760px)',addEventListener(){},removeEventListener(){},addListener(){}});
+  q('#previewDemoButton').click();await tick();q('[data-open-admin-trip="GOA26"]').click();await tick();
+  q('#mtTabbar [data-tab=expenses]').click();await tick();
+  const card=q('.journey-mobile-bill'),id=card.querySelector('[data-view-expense]').dataset.viewExpense;
+  assert.ok(card.querySelector('[data-edit]'));
+  assert.equal(card.querySelector('[data-row-edit-expense]').closest('details').className,'expense-mobile-more');
+  card.querySelector('.expense-mobile-more>summary').click();
+  card.querySelector('[data-row-edit-expense]').click();await tick();
+  const form=q('[data-expense-row-form]');assert.equal(form.dataset.expenseRowForm,id);
+  form.elements.label.value='Updated walk tickets';form.elements.amount.value='801';
+  form.requestSubmit();await tick();
+  assert.equal(q('[data-expense-row-form]'),null);
+  const updated=a.document.querySelector('[data-view-expense="'+id+'"]');
+  assert.match(updated.textContent,/Updated walk tickets/);assert.match(updated.textContent,/801/);
+  assert.equal(a.document.querySelectorAll('.journey-mobile-bill').length,5);
+  assert.deepEqual(a.errors,[]);
+ }finally{a.dispose();}
+});
