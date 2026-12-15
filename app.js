@@ -8,7 +8,7 @@
   const legacySavedLoginStorageKey = "mytrip_saved_account_login_v1";
   const obsoleteTabPasswordStorageKey = "mytrip_tab_password_v1";
   const quickExpenseShortcutStorageKey = quickExpenseStandalone ? "mytrip_separate_quick_expense_v1" : "mytrip_quick_expense_shortcut_v1";
-  const frontendVersion = "4.100.52";
+  const frontendVersion = "4.100.53";
   // Android wrappers may retain an older HTML shell even after app.js updates.
   // Install the matching responsive rules with the script itself.
   (function ensureMobileOverviewStyles() {
@@ -3692,6 +3692,12 @@ html body #dashboard #view .plan-card-actions>button:active{filter:brightness(.9
     showAddModal("expense");
     const form = $('#modalBody [data-form="expense"]');
     if (!form) return;
+    form.elements.amount.value = "";
+    form.elements.label.value = "";
+    form.elements.paidBy.value = record.paidBy;
+    form.elements.date.value = record.date;
+    form.elements.date.dispatchEvent(new Event("change", { bubbles: true }));
+    form.dataset.expenseBaseline = expenseFingerprint(form);
     const badge = $("#modalTitle .expense-trip-name");
     const name = badge.textContent;
     badge.classList.add("expense-saved");
@@ -3703,6 +3709,37 @@ html body #dashboard #view .plan-card-actions>button:active{filter:brightness(.9
       badge.textContent = name;
     }, { once: true });
     form.elements.amount.focus({ preventScroll: true });
+  }
+
+  function savedExpenseClass(expense) {
+    return String(expense.id) === state.justSavedExpenseId && Date.now() < state.justSavedExpenseUntil ? " expense-saved-highlight" : "";
+  }
+  function openExpenseRegister(saved) {
+    state.expenseView = "expenses"; state.expenseSort = "newest";
+    state.expenseFilters = {}; state.expenseTravellerFilter = ""; state.expenseSharingFilter = "any";
+    state.expenseRowEditId = "";
+    if (saved) {
+      state.justSavedExpenseId = String(saved.id); state.justSavedExpenseUntil = Date.now() + 3500;
+      // The acknowledged addition is already in the local snapshot. Avoid an unnecessary fetch.
+      state.sectionLoadedAt.expenses = Date.now();
+    }
+    setTab("expenses");
+    if (!saved) return;
+    const tripId = state.data.trip.tripId;
+    requestAnimationFrame(() => {
+      if (state.tab !== "expenses" || state.data?.trip.tripId !== tripId || state.justSavedExpenseId !== String(saved.id)) return;
+      const row = [...document.querySelectorAll("[data-saved-expense-id]")].find(el => el.dataset.savedExpenseId === String(saved.id));
+      if (!row) return;
+      const header = $("#dashboard .topbar");
+      const top = window.scrollY + row.getBoundingClientRect().top - (header?.getBoundingClientRect().height || 0) - 12;
+      window.scrollTo({ top: Math.max(0, top), behavior: "auto" });
+      row.focus({ preventScroll: true });
+    });
+    setTimeout(() => {
+      if (state.justSavedExpenseId !== String(saved.id)) return;
+      state.justSavedExpenseId = "";
+      document.querySelectorAll(".expense-saved-highlight").forEach(el => el.classList.remove("expense-saved-highlight"));
+    }, 3500);
   }
 
   function renderCompactExpenseContent(expense, { quick = false, payer = "", enteredBy = "" } = {}) {
@@ -4015,7 +4052,7 @@ html body #dashboard #view .plan-card-actions>button:active{filter:brightness(.9
   function journeyExpenseWaiting(result, form) {
     if (!result?.queued) return false;
     const hasReceipt = form && receiptFileByForm.get(form);
-    closeModal(); state.expenseRowEditId = ""; state.expenseView = "expenses"; render();
+    closeModal(); openExpenseRegister();
     toast(hasReceipt ? "Bill waiting to sync. Attach the receipt photo after it syncs; the photo has not been uploaded." : "Waiting to sync · saved on this device. Confirmed totals stay unchanged.", Boolean(hasReceipt));
     return true;
   }
@@ -4039,14 +4076,14 @@ html body #dashboard #view .plan-card-actions>button:active{filter:brightness(.9
       const directEdit = editable ? `<button type="button" class="expense-direct-edit" data-edit data-sheet="Expenses" data-id="${esc(expense.id)}">Edit</button>` : "";
       const editActions = editable ? `<button class="row-edit" data-row-edit-expense="${esc(expense.id)}">Row edit</button>` : "";
       const deleteAction = isAdmin() ? `<button class="delete" data-delete-expense="${esc(expense.id)}">Delete</button>` : "";
-      return `<div class="expense-row"><span class="expense-description"><i>₹</i><span><b>${esc(expense.label)}</b>${expenseShareBadge(expense)}<small class="journey-entry-status">${state.demoMode ? "Demo record" : "Saved record"}</small></span></span><span>${displayDate(expense.date)}</span><span><em class="expense-category">${esc(expense.category || "Other")}</em></span><span><b class="expense-payer">${esc(expense.paidBy || "Not specified")}</b></span><span class="expense-amount"><strong>${money.format(expense.amount)}</strong></span><span class="expense-row-actions"><button type="button" data-view-expense="${esc(expense.id)}">View</button>${directEdit}${expense.receiptUrl || editable ? `<button class="receipt-btn${expense.receiptUrl ? " has" : ""}" data-receipt-open="${esc(expense.id)}" title="${expense.receiptUrl ? "View receipt" : "Add receipt photo"}">🧾</button>` : ""}${editActions || deleteAction ? `<details class="sp-row-menu"><summary aria-label="Edit or delete expense">•••</summary><div>${editActions}${deleteAction}</div></details>` : ""}</span></div>`;
+      return `<div class="expense-row${savedExpenseClass(expense)}" data-saved-expense-id="${esc(expense.id)}" tabindex="-1"><span class="expense-description"><i>₹</i><span><b>${esc(expense.label)}</b>${expenseShareBadge(expense)}<small class="journey-entry-status">${state.demoMode ? "Demo record" : "Saved record"}</small></span></span><span>${displayDate(expense.date)}</span><span><em class="expense-category">${esc(expense.category || "Other")}</em></span><span><b class="expense-payer">${esc(expense.paidBy || "Not specified")}</b></span><span class="expense-amount"><strong>${money.format(expense.amount)}</strong></span><span class="expense-row-actions"><button type="button" data-view-expense="${esc(expense.id)}">View</button>${directEdit}${expense.receiptUrl || editable ? `<button class="receipt-btn${expense.receiptUrl ? " has" : ""}" data-receipt-open="${esc(expense.id)}" title="${expense.receiptUrl ? "View receipt" : "Add receipt photo"}">🧾</button>` : ""}${editActions || deleteAction ? `<details class="sp-row-menu"><summary aria-label="Edit or delete expense">•••</summary><div>${editActions}${deleteAction}</div></details>` : ""}</span></div>`;
     }).join("");
     const mobileRows = phone ? visibleExpenses.map(e => {
       const editable = canEditRecords("Expenses", e);
       if (editable && String(state.expenseRowEditId) === String(e.id)) return renderExpenseRowEditor(e);
       const receipt = e.receiptUrl || editable ? `<button type="button" class="receipt-btn${e.receiptUrl ? " has" : ""}" data-receipt-open="${esc(e.id)}">${e.receiptUrl ? "View receipt" : "Add receipt"}</button>` : "";
       const more = `${editable ? `<button type="button" data-row-edit-expense="${esc(e.id)}">Row edit</button>` : ""}${receipt}${isAdmin() ? `<button type="button" data-delete-expense="${esc(e.id)}">Delete</button>` : ""}`;
-      return `<article class="journey-mobile-bill"><button type="button" class="mt-xrow expense-compact-card" data-view-expense="${esc(e.id)}">${renderCompactExpenseContent(e)}</button><div class="journey-mobile-bill-actions"><small>${state.demoMode ? "Demo record" : "Saved record"}</small>${editable ? `<button type="button" data-edit data-sheet="Expenses" data-id="${esc(e.id)}">Edit</button>` : ""}${more ? `<button type="button" class="expense-mobile-more" data-expense-more aria-expanded="false" aria-controls="expenseMore-${esc(e.id)}" aria-label="More actions for ${esc(e.label || "expense")}">More ···</button><div class="expense-more-panel" id="expenseMore-${esc(e.id)}" role="group" aria-label="Additional expense actions" hidden>${more}</div>` : ""}</div></article>`;
+      return `<article class="journey-mobile-bill${savedExpenseClass(e)}" data-saved-expense-id="${esc(e.id)}" tabindex="-1"><button type="button" class="mt-xrow expense-compact-card" data-view-expense="${esc(e.id)}">${renderCompactExpenseContent(e)}</button><div class="journey-mobile-bill-actions"><small>${state.demoMode ? "Demo record" : "Saved record"}</small>${editable ? `<button type="button" data-edit data-sheet="Expenses" data-id="${esc(e.id)}">Edit</button>` : ""}${more ? `<button type="button" class="expense-mobile-more" data-expense-more aria-expanded="false" aria-controls="expenseMore-${esc(e.id)}" aria-label="More actions for ${esc(e.label || "expense")}">More ···</button><div class="expense-more-panel" id="expenseMore-${esc(e.id)}" role="group" aria-label="Additional expense actions" hidden>${more}</div>` : ""}</div></article>`;
     }).join("") : "";
     return `<section class="table-panel expense-record-panel"><div class="table-headline"><div><span class="kicker">SAVED BILLS</span><h2>Expense register</h2></div>${!phone && canPrintReports() ? printOptionsMenu(`<label class="plan-print-line"><span>Column widths</span><button type="button" class="plan-tool" data-reset-expense-columns>⇔ Reset</button></label>`) : ""}</div>${journeyExpenseFilters()}<p class="expense-filter-result" role="status"><b>${visibleExpenses.length} of ${state.data.expenses.length} expenses · ${money.format(filteredTotal)} shown</b>${expenseSortControl()}${activeExpenseFilterCount() ? `<span class="expense-filter-active">${activeExpenseFilterCount()} active filter${activeExpenseFilterCount()===1?"":"s"} · whole trip ${money.format(total)}</span>` : ""}</p>${visibleExpenses.length ? phone ? `<div class="mt-xlist">${mobileRows}</div><div class="expense-register-top"><button type="button" data-expense-register-top>↑ Back to expense register</button></div>` : `<div class="expense-table expense-action-table" style="${expenseColumnStyle()}"><div class="expense-table-header">${expenseColumnLabels.map((label, index) => `<span>${label}${index < expenseColumnLabels.length - 1 ? `<i class="expense-col-grip" data-exp-col="${index}" title="Drag to resize this column">⋮⋮</i>` : ""}</span>`).join("")}</div>${rows}</div>` : `<div class="expense-empty-row"><b>${state.data.expenses.length ? "No bills match these filters" : "Your first expense starts here"}</b><p>${state.data.expenses.length ? "Clear filters or choose a wider date range." : "Add a bill, scan a receipt or paste expense text."}</p><button type="button" ${state.data.expenses.length ? "data-journey-clear" : 'data-add="expense"'}>${state.data.expenses.length ? "Clear filters" : "Add expense"}</button></div>`}</section>`;
     })() : "";
@@ -7611,12 +7648,14 @@ html body #dashboard #view .plan-card-actions>button:active{filter:brightness(.9
       if (type === "expense" || type === "settlement") { financialMutationRevision++; state.mtSettleOpen = true; } state.data[collection] = uniqById([...state.data[collection], record]);
       if (type === "plan" && state.tab === "itinerary" && state.planDayFilter) state.planDayFilter = record.date;
       if (!again) closeModal();
-      render(); hydrateShell(); updatePrintArea();
+      if (type === "expense" && !again) openExpenseRegister(record);
+      else render();
+      hydrateShell(); updatePrintArea();
       if (type === "expense") {
         saveExpensePreferences(record);
         if (again) startNextExpense(record);
         if (!receiptWarning && !(state.data.settlements || []).length) {
-          if (!again) toast(`${money.format(record.amount)} saved · Paid by ${record.paidBy}`);
+          if (!again) toast(`${money.format(record.amount)} expense saved ✓ · Paid by ${record.paidBy}`);
           return;
         }
       }

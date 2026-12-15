@@ -152,6 +152,8 @@ test("A fully settled trip accepts a missed expense and a searched correction wi
     let form = app.document.querySelector('[data-form="expense"]'); assert.ok(form.querySelector(".post-settlement-help"));
     form.elements.amount.value = "90"; form.elements.label.value = "Forgotten coffee";
     form.dispatchEvent(new app.win.Event("submit", { bubbles: true, cancelable: true })); await tick();
+    assert.equal(app.document.querySelector('[data-expense-view]').dataset.expenseView,"expenses");
+    app.document.querySelector('[data-expense-jump="settle"]').click(); await tick();
     assert.ok(app.document.querySelector(".settle-pending")); assert.equal(app.document.querySelectorAll(".settle-settled").length, paidCount);
     app.document.querySelector("[data-post-settlement-edit]").click(); await tick();
     const search = app.document.querySelector("#postSettlementSearch"); search.value = "Forgotten coffee";
@@ -970,6 +972,8 @@ test("Phone Add expense keeps an excluded payer separate from a family and a sol
     assert.equal(form.querySelector(".quick-exact-shares"),null);
     assert.match(form.querySelector(".quick-expense-share-preview").textContent,/Neha pays this bill.*no share/);
     form.dispatchEvent(new app.win.Event("submit",{bubbles:true,cancelable:true})); await tick();
+    assert.equal(q('[data-expense-view]').dataset.expenseView,"expenses");
+    q('[data-expense-jump="division"]').click(); await tick();
     assert.match(q(".family-totals").textContent,/NehaNot sharing₹100.01₹0/);
     assert.deepEqual([...q(".family-totals tfoot").querySelectorAll("td")].map(n=>n.textContent),["₹32,550.01","₹32,550.01"]);
     assert.equal(app.errors.length,0,app.errors.map(e=>e.message).join("\n"));
@@ -1049,7 +1053,7 @@ test("Choosing a recent item closes the picker and keeps the new amount and paye
     assert.equal(q(".quick-expense-save").textContent,"Save ₹99.99");
     q(".quick-expense-save").click(); await tick();
     assert.ok(q("#modal").classList.contains("hidden"));
-    assert.ok(q("#toast").textContent.includes("₹99.99 saved · Paid by "+payer));
+    assert.ok(q("#toast").textContent.includes("₹99.99 expense saved ✓ · Paid by "+payer));
     assert.deepEqual(a.errors,[]);
   }finally{a.dispose();}
 });

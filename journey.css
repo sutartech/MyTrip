@@ -955,3 +955,20 @@ html body #modal #modalBody .mobile-expense-entry .entry-payer-choices select.en
  html body.journey-release .dashboard .top-trip-copy strong {font-size:15px!important}
  html body.journey-release .dashboard .top-trip-summary>.trip-status {display:none!important}
 }
+
+/* Confirm the new bill without disturbing the rest of the register. */
+#dashboard #view .journey-expenses .expense-saved-highlight {
+ animation:expense-save-confirm 3.5s ease-out;outline:none;scroll-margin-block:170px 90px
+}
+@keyframes expense-save-confirm {
+ 0%,65% {background-color:#e5f7ed;box-shadow:inset 3px 0 #08796c,inset 0 0 0 1px #9acdb9}
+ 100% {background-color:transparent;box-shadow:inset 3px 0 transparent,inset 0 0 0 1px transparent}
+}
+html[data-theme=dark] #dashboard #view .journey-expenses .expense-saved-highlight {animation-name:expense-save-confirm-dark}
+@keyframes expense-save-confirm-dark {
+ 0%,65% {background-color:#203f35;box-shadow:inset 3px 0 #77d5b7,inset 0 0 0 1px #508e79}
+ 100% {background-color:transparent;box-shadow:inset 3px 0 transparent,inset 0 0 0 1px transparent}
+}
+@media(prefers-reduced-motion:reduce) {
+ #dashboard #view .journey-expenses .expense-saved-highlight {animation:none!important;outline:2px solid #168477;outline-offset:-2px}
+}
