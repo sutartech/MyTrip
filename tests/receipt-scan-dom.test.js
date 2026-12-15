@@ -1239,6 +1239,7 @@ test("Plan toolbar has four controls and keeps printing inside its menu",async()
   menu.querySelector('summary').click();assert.ok(menu.open);
   assert.ok(menu.querySelector('[data-print="itinerary"]'));
   assert.ok(menu.querySelector('[data-reset-plan-columns]'));
+  menu.querySelector('[data-close-print-menu]').click();assert.equal(menu.open,false);
   assert.match(toolbar.querySelector('[data-plan-view]').getAttribute('aria-label'),/Switch to/);
   assert.deepEqual(a.errors,[]);
  }finally{a.dispose();}
