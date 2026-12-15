@@ -482,3 +482,107 @@ html[data-theme=dark] #modal:has(.mobile-expense-entry) {
   --entry-ink:#eaf7fb;--entry-muted:#bad2dc;--entry-strong:#92efdb;
   --entry-line:#50717c;--entry-card:#193343;--entry-accent:#163f3b;--entry-soft:#173338
 }
+
+/* Money workspace: saved bills and whole-trip context share one calculation. */
+#view .money-workspace-grid {display:grid;gap:18px;align-items:start}
+#view .money-register-column,#view .money-overview {min-width:0}
+#view .money-overview {--money-card:#fff;--money-soft:#f0f7f4;--money-border:#d8e6e0;--money-text:#183c47;--money-muted:#516b70}
+#view .money-overview-disclosure {margin:0;border:0;padding:0;background:transparent}
+#view .money-overview-disclosure>summary {padding:12px 0;color:var(--money-text);font-weight:750;cursor:pointer}
+#view .money-overview-sections {display:grid;gap:14px}
+#view .money-overview-card {padding:18px;border:1px solid var(--money-border);border-radius:16px;background:var(--money-card);color:var(--money-text)}
+#view .money-overview h3 {margin:5px 0 10px;font-size:17px;letter-spacing:-.2px}
+#view .money-overview p {margin:8px 0;font-size:12px;line-height:1.6;color:var(--money-muted)}
+#view .money-overview .kicker {font-size:10px;color:var(--money-muted)}
+#view .money-budget-line {display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-top:18px;font-size:12px}
+#view .money-budget-progress {display:block;width:100%;height:8px;border:0;border-radius:8px;overflow:hidden;margin-top:9px;background:#ddeae5;accent-color:#0e7b68}
+#view .money-budget-progress::-webkit-progress-bar {background:#ddeae5}
+#view .money-budget-progress::-webkit-progress-value {background:#0e7b68;border-radius:8px}
+#view .money-budget-progress::-moz-progress-bar {background:#0e7b68}
+#view .money-budget-progress.over {accent-color:#b54a35}
+#view .money-budget-progress.over::-webkit-progress-value {background:#b54a35}
+#view .money-budget-progress.over::-moz-progress-bar {background:#b54a35}
+#view .money-category-list {display:grid;gap:16px;list-style:none;margin:20px 0 0;padding:0}
+#view .money-category-list li>div {display:flex;justify-content:space-between;gap:10px;font-size:12px}
+#view .money-category-list b {font-weight:600;overflow-wrap:anywhere}
+#view .money-category-list strong {font-variant-numeric:tabular-nums}
+#view .money-category-track {display:block;height:5px;background:var(--money-soft);border-radius:5px;margin-top:7px;overflow:hidden}
+#view .money-category-track i {display:block;height:100%;background:#41968a;border-radius:5px}
+#view .money-category-list li:nth-child(3n+2) i {background:#5782ad}
+#view .money-category-list li:nth-child(3n+3) i {background:#b38645}
+#view .money-overview-settlement {background:var(--money-soft)}
+#view .money-outstanding-total {font-size:29px;line-height:1.4;font-variant-numeric:tabular-nums;letter-spacing:-.6px;overflow-wrap:anywhere}
+#view .money-overview button {display:block;width:100%;min-height:42px;padding:9px 10px;border:1px solid var(--money-border);border-radius:10px;background:var(--money-card);color:var(--money-text);font-weight:700;font-size:12px;cursor:pointer;margin-top:10px;text-align:left}
+#view .money-balance-cards {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:14px}
+html body.journey-release #view .money-balance-card.settle-person {--balance-card:#fff;--balance-line:#dbe7e3;--balance-muted:#536a75;--balance-text:#203d4a;--balance-soft:#f4f8f7;display:flex!important;flex-direction:column;align-items:stretch!important;gap:0!important;padding:16px!important;border:1px solid var(--balance-line)!important;border-radius:14px;background:var(--balance-card);color:var(--balance-text);min-width:0;box-shadow:0 2px 5px #1e3e4b05}
+#view .money-balance-card>header {display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:center}
+#view .money-balance-card .settle-name {display:flex;gap:8px;align-items:center;min-width:0;font-size:15px}
+#view .money-balance-card .settle-name b {overflow-wrap:anywhere}
+#view .money-balance-card .settle-name .avatar {flex-shrink:0}
+#view .money-family-members {font-size:12px;color:var(--balance-muted);line-height:1.5;margin:7px 0 0;overflow-wrap:anywhere}
+#view .money-balance-values {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:15px 0 12px}
+#view .money-balance-values>div {min-width:0;background:var(--balance-soft);border-radius:9px;padding:10px}
+#view .money-balance-values dt {font-size:11px;line-height:1.4;color:var(--balance-muted);margin-bottom:5px}
+#view .money-balance-values dd {font-size:17px;font-weight:800;font-variant-numeric:tabular-nums;margin:0;overflow-wrap:anywhere}
+#view .money-net {display:flex;justify-content:space-between;align-items:center;gap:10px;padding-top:12px;border-top:1px solid var(--balance-line)}
+#view .money-net>span {font-size:12px;font-weight:750}
+html body.journey-release #view .money-net strong {padding:3px 0!important;background:transparent!important;font-size:20px!important;line-height:1.3;white-space:normal!important;overflow-wrap:anywhere}
+#view .money-balance-card[data-balance-kind=receive] .money-net {color:#086b56}
+#view .money-balance-card[data-balance-kind=pay] .money-net {color:#a83d36}
+#view .money-balance-card[data-balance-kind=clear] .money-net {color:#086b56}
+#view .money-balance-note {font-size:12px!important;color:var(--journey-muted);line-height:1.6;margin:0 0 14px}
+#view .money-balance-card .money-balance-note {margin:0}
+#view .money-no-share {font-size:11px;color:var(--balance-muted)}
+#view .money-contributions {margin:13px 0 0;padding:0;border:0;background:transparent}
+#view .money-contributions>summary {font-size:12px;font-weight:650;cursor:pointer;padding:8px 0;color:var(--balance-text)}
+#view .money-contributions ul {display:grid;gap:8px;margin:8px 0;padding:0;list-style:none}
+#view .money-contributions li {display:flex;justify-content:space-between;gap:10px;font-size:12px}
+#view .money-contributions p {font-size:11px;color:var(--balance-muted);line-height:1.6}
+#view .money-paid-bills {margin:18px 0 0;padding:0;border-top:1px solid var(--journey-line);background:transparent}
+#view .money-paid-bills>summary {padding:16px 0;font-size:14px;font-weight:750;cursor:pointer}
+#view .money-paid-bills+.money-balance-note {margin-top:12px}
+html body #view .money-transfer-card.settle-pending {display:grid!important;gap:14px!important;padding:16px!important;border:1px solid #dfcba7!important;border-radius:14px!important;background:#fffdf7!important;color:#283f48;min-width:0}
+#view .money-transfer-top {display:flex;justify-content:space-between;align-items:center;gap:10px}
+html body #view .money-transfer-top>strong {font-size:23px!important;font-variant-numeric:tabular-nums;letter-spacing:-.4px;margin:0!important;overflow-wrap:anywhere}
+html body #view .money-transfer-top .settle-status {font-size:10px!important;letter-spacing:.05em;color:#8b521c;background:#fff1d9;padding:5px 8px;border-radius:6px}
+#view .money-transfer-route {display:grid;grid-template-columns:minmax(0,1fr) 20px minmax(0,1fr);gap:10px;align-items:center}
+#view .money-transfer-route>span {display:grid;gap:4px;min-width:0}
+#view .money-transfer-route small {color:#62717a;font-size:11px}
+#view .money-transfer-route b {font-size:15px;line-height:1.5;overflow-wrap:anywhere}
+#view .money-transfer-route i {color:#8e6b3f;font-size:20px;font-style:normal}
+html body #view .money-transfer-card .settle-move-actions {display:flex!important;gap:8px!important;flex-wrap:wrap;margin:0!important;border-top:1px solid #efe4cf;padding-top:12px}
+html body #view .money-transfer-card .settle-move-actions :is(a,button) {display:flex;align-items:center;justify-content:center;flex:1;min-height:42px!important;border-radius:9px;padding:9px!important;font-size:12px!important;text-decoration:none!important;line-height:1.4}
+html body #view .money-transfer-card .settle-remind {color:#4c5d59!important;background:transparent!important;border:1px solid #d8d9cb!important}
+html body #view .money-transfer-card .settle-mark-done {background:#096b62!important;border:1px solid #096b62!important;color:#fff!important}
+html body #view .money-balances>h3 {font-size:16px;margin:0 0 8px}
+html body #view .journey-outstanding>h3 {display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;font-size:16px;color:var(--journey-ink);margin:0 0 16px}
+html body #view .journey-outstanding>h3 strong {font-size:19px}
+html body #view .journey-outstanding .settle-moves {display:grid;gap:12px;background:transparent!important}
+html body #view .money-balances .money-balance-cards {grid-template-columns:1fr}
+@media(min-width:1440px) {
+  #view .money-workspace-grid {grid-template-columns:minmax(0,1fr) 270px;gap:20px}
+  #view .money-overview-disclosure>summary {display:none}
+  html body #view .money-register-column .expense-table {overflow-x:auto}
+}
+@media(min-width:761px) and (max-width:1439px) {
+  #view .money-overview-sections {grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-width:760px) {
+  #view .money-workspace-grid {gap:10px}
+  #view .money-overview-disclosure {border:1px solid var(--money-border);border-radius:12px;background:var(--money-card);padding:0 12px}
+  #view .money-overview-disclosure>summary {min-height:44px;align-content:center;font-size:13px;padding:12px 0}
+  #view .money-overview-card {padding:15px;margin-bottom:12px}
+  #view .money-balance-cards {grid-template-columns:1fr;gap:12px}
+  html body.journey-release #view .money-balance-card.settle-person {padding:14px!important}
+  #view .money-balance-values dd {font-size:19px}
+  html body #view .settle-grid {grid-template-columns:1fr!important;gap:24px}
+  html body #view .money-transfer-card.settle-pending {padding:14px!important}
+}
+html[data-theme=dark] #view .money-overview {--money-card:#193141;--money-soft:#173e3b;--money-border:#436371;--money-text:#edf7fa;--money-muted:#bed0d8}
+html[data-theme=dark] body.journey-release #view .money-balance-card.settle-person {--balance-card:#193141;--balance-soft:#203c4b;--balance-line:#436371;--balance-text:#edf7fa;--balance-muted:#bed0d8}
+html[data-theme=dark] #view .money-balance-card[data-balance-kind=receive] .money-net,
+html[data-theme=dark] #view .money-balance-card[data-balance-kind=clear] .money-net {color:#92e7cf}
+html[data-theme=dark] #view .money-balance-card[data-balance-kind=pay] .money-net {color:#ffb8ad}
+html[data-theme=dark] body #view .money-transfer-card.settle-pending {background:#263830!important;border-color:#806d49!important;color:#f5f4e9}
+html[data-theme=dark] #view .money-transfer-route small {color:#c1d3cb}
+html[data-theme=dark] body #view .money-transfer-card .settle-remind {color:#e4efe7!important;border-color:#6e8074!important}

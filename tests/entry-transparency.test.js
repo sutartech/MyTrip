@@ -46,3 +46,15 @@ test("Family and individual shares reconcile to paise even with a non-sharing pa
   assert.equal(rows.reduce((s,r)=>s+r.share,0),report.totalCents);
   assert.throws(()=>c.expenseSharedByFromForm({querySelector:()=>true,values:{sharedUnit:["1"]},dataset:{shareGroups:"[]"}},groups),/settings changed/);
 });
+
+test("Balance cards conceal current repayments until settlement is visible and escape family names",()=>{
+ const {c}=fixture();
+ vm.runInContext(section("moneyBalanceCards","renderMoneyOverview"),c);
+ const plan={people:[{name:"<Family>",members:["Sarada","Sarada spouse"],lead:"Sarada",paid:6000,owed:5000,net:1000,shares:true}]};
+ const hidden=c.moneyBalanceCards(plan,false), shown=c.moneyBalanceCards(plan,true);
+ assert.ok(!hidden.includes("money-net")&&!hidden.includes("To receive")&&!hidden.includes("₹1,000"));
+ assert.ok(hidden.includes("₹6,000")&&hidden.includes("₹5,000"));
+ assert.ok(shown.includes("To receive")&&shown.includes("₹1,000"));
+ assert.ok(shown.includes("&lt;Family&gt;")&&!shown.includes("<Family>"));
+ assert.ok(shown.includes("Who paid in this family"));
+});

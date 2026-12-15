@@ -903,6 +903,13 @@ test("Family division previews three couples, separates the taxi payer and recon
     q("#editRecordForm [data-cancel]").click(); await tick();
     q('[data-expense-jump="paid"]').click(); await tick();
     assert.match(q(".expense-payer-breakdowns").textContent,/Neha.*₹1,200/);
+    const balanceRows=[...q(".money-balance-cards").children];
+    assert.equal(balanceRows.length,3);
+    assert.deepEqual(balanceRows.map(card=>[card.querySelector(".money-balance-name").textContent,
+      ...[...card.querySelectorAll(".money-balance-values dd")].map(el=>el.textContent)]),
+      [["Sarada family","₹28,140","₹11,016.68"],["Rohan family","₹3,110","₹11,016.67"],["Vikram family","₹1,200","₹10,416.65"]]);
+    assert.match(balanceRows[2].querySelector(".money-contributions").textContent,/Neha₹1,200/);
+    assert.equal(balanceRows[2].querySelector(".money-net strong").textContent,"₹9,216.65");
     q('[data-expense-jump="settle"]').click(); await tick();
     assert.deepEqual([...app.document.querySelectorAll("[data-settle-amount]")].map(n => [n.dataset.settleFrom,n.dataset.settleTo,n.dataset.settleAmount]),
       [["Vikram family","Sarada family","9216.65"],["Rohan family","Sarada family","7906.67"]]);
@@ -1043,6 +1050,33 @@ test("Choosing a recent item closes the picker and keeps the new amount and paye
     q(".quick-expense-save").click(); await tick();
     assert.ok(q("#modal").classList.contains("hidden"));
     assert.ok(q("#toast").textContent.includes("₹99.99 saved · Paid by "+payer));
+    assert.deepEqual(a.errors,[]);
+  }finally{a.dispose();}
+});
+
+
+test("Whole-trip Money overview stays independent of bill filters and its links switch views",async()=>{
+  const a=setup(),q=s=>a.document.querySelector(s);
+  try {
+    a.win.HTMLElement.prototype.scrollIntoView=()=>{};
+    q("#previewDemoButton").click();await tick();
+    q('[data-open-admin-trip="GOA26"]').click();await tick();
+    q('#mainNav [data-tab="expenses"]').click();await tick();
+    const overview=q(".money-overview").textContent;
+    assert.match(overview,/All 5 saved bills/);
+    const filters=q("[data-journey-filters]");
+    filters.querySelector("input[type=search]").value="NO-BILL-MATCHES-THIS";
+    filters.dispatchEvent(new a.win.Event("submit",{bubbles:true,cancelable:true}));await tick();
+    assert.match(q(".expense-filter-result").textContent,/0 of 5 expenses/);
+    assert.equal(q(".money-overview").textContent,overview);
+    q('.money-overview [data-expense-jump="settle"]').click();await tick();
+    assert.equal(q("[data-expense-view]").dataset.expenseView,"settle");
+    const payment=q(".money-transfer-card");
+    assert.ok(payment.querySelector("[data-settle-amount]"));
+    assert.match(payment.querySelector(".money-transfer-route").textContent,/From.*To/s);
+    q('[data-expense-jump="paid"]').click();await tick();
+    assert.equal(q(".money-balance-cards").children.length,6);
+    assert.equal(q(".money-paid-bills").open,false);
     assert.deepEqual(a.errors,[]);
   }finally{a.dispose();}
 });
