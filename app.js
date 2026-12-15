@@ -8,7 +8,7 @@
   const legacySavedLoginStorageKey = "mytrip_saved_account_login_v1";
   const obsoleteTabPasswordStorageKey = "mytrip_tab_password_v1";
   const quickExpenseShortcutStorageKey = quickExpenseStandalone ? "mytrip_separate_quick_expense_v1" : "mytrip_quick_expense_shortcut_v1";
-  const frontendVersion = "4.100.35";
+  const frontendVersion = "4.100.36";
   // Android wrappers may retain an older HTML shell even after app.js updates.
   // Install the matching responsive rules with the script itself.
   (function ensureMobileOverviewStyles() {
@@ -423,7 +423,7 @@ html body #dashboard #view .plan-card-actions>button:active{filter:brightness(.9
   let activeRequests = 0;
   let quickFindVisibleResults = [];
   let printAreaDirty = true;
-  const labels = { overview: "Overview", itinerary: "Itinerary", experiences: "Experiences", photos: "Trip Photos", places: "Places & Map", expenses: "Expenses", people: "Travellers", checklist: "Checklist", documents: "Document Vault", print: "Print & Export", help: "Help & Feedback" };
+  const labels = { overview: "Today", itinerary: "Plan", experiences: "Experiences", photos: "Trip Photos", places: "Places & Map", expenses: "Money", people: "Travellers", checklist: "Checklist", documents: "Document Vault", print: "Print & Export", help: "Help & Feedback" };
   const demoTrips = [
     { tripId: "GOA26", name: "Goa Escape", destination: "Goa", startDate: "2026-11-19", endDate: "2026-11-23", budget: 85000, spent: 32450, travellerCount: 6, assignedTravellerCount: 3, assignedTravellerIds: ["ANITA-101", "ROHAN-202", "MEERA-303"], enabled: true, createdBy: "Sarada",
       announcementEnabled: true, announcementText: "Meet in the hotel lobby at 8:30 am for our Old Goa visit. Please bring your water bottle." },
@@ -1314,23 +1314,28 @@ html body #dashboard #view .plan-card-actions>button:active{filter:brightness(.9
     const entries = [];
     const add = (target, icon, category, title, detail = "", keywords = "", recordId = "") => entries.push({ target, icon, category, title: String(title || category), detail: String(detail || ""), keywords: String(keywords || ""), recordId: String(recordId ?? "") });
     const pages = [
-      ["overview", "⌂", "PAGE", "Overview", "Today’s Journey and trip summary", true],
-      ["itinerary", "▦", "PAGE", "Itinerary", `${state.data.itinerary.length} plans`, canViewItinerary()],
+      ["overview", "⌂", "PAGE", "Today", "Today’s Journey and trip summary", true],
+      ["itinerary", "▦", "PAGE", "Plan", `${state.data.itinerary.length} plans`, canViewItinerary()],
       ["experiences", "✍", "PAGE", "Experiences", `${state.data.experiences.length} diary entries`, canViewExperiences()],
       ["photos", "▣", "PAGE", "Trip Photos", `${state.data.photos.length} memories`, true],
       ["places", "⌖", "PAGE", "Places & Map", `${state.data.places.length} saved places`, canViewPlaces()],
-      ["expenses", "₹", "PAGE", "Expenses", `${state.data.expenses.length} payments`, canViewExpenses()],
+      ["expenses", "₹", "PAGE", "Money", `${state.data.expenses.length} payments`, canViewExpenses()],
       ["people", "♙", "PAGE", "Travellers", `${state.data.members.length} trip members`, canViewTravellers()],
+      ["checklist", "☑", "PAGE", "Checklist", "Packing, tasks and reminders", true],
+      ["documents", "▤", "PAGE", "Document vault", "Tickets and trip files", canViewItinerary()],
       ["print", "▤", "PAGE", "Print & Export", "Trip reports and PDF", canPrintReports()],
       ["sticky", "✦", "UTILITY", "Sticky notes", `${stickyNotes.filter((note) => !note.completed).length} active`, true]
     ];
-    pages.filter((item) => item[5]).forEach((item) => add(item[0], item[1], item[2], item[3], item[4], item[3]));
-    if (canViewItinerary()) state.data.itinerary.forEach((item) => add("itinerary", "▦", "ITINERARY", item.title || "Trip plan", `${displayDate(item.date, { day: "numeric", month: "short" })}${item.time ? ` · ${displayTime(item.time)}` : ""}${item.place ? ` · ${item.place}` : ""}`, `${item.place || ""} ${item.notes || ""} ${item.date || ""}`));
-    if (canViewPlaces()) state.data.places.forEach((item) => add("places", "⌖", "PLACE", item.name || "Saved place", [item.area, item.category, item.plannedDay].filter(Boolean).join(" · "), `${item.area || ""} ${item.category || ""} ${item.plannedDay || ""}`));
-    if (canViewExperiences()) state.data.experiences.forEach((item) => add("experiences", "✍", "EXPERIENCE", item.place || "Trip memory", `${displayDate(item.date, { day: "numeric", month: "short" })} · ${item.writer || "Trip member"}`, `${item.note || ""} ${item.writer || ""} ${item.date || ""}`));
-    state.data.photos.forEach((item) => add("photos", "▣", "PHOTO", item.caption || "Trip photo", `${item.uploadedBy || "Trip member"}${item.createdAt ? ` · ${displayDate(String(item.createdAt).slice(0, 10), { day: "numeric", month: "short" })}` : ""}`, `${item.uploadedBy || ""} ${item.createdAt || ""}`));
+    const aliases = {overview:"overview dashboard",itinerary:"itinerary schedule",expenses:"expenses bills spending settlement",documents:"tickets booking files",checklist:"packing tasks"};
+    pages.filter((item) => item[5]).forEach((item) => add(item[0], item[1], item[2], item[3], item[4], item[3] + " " + (aliases[item[0]] || "")));
+    if (canViewItinerary()) state.data.itinerary.forEach((item) => add("itinerary", "▦", "ITINERARY", item.title || "Trip plan", `${displayDate(item.date, { day: "numeric", month: "short" })}${item.time ? ` · ${displayTime(item.time)}` : ""}${item.place ? ` · ${item.place}` : ""}`, `${item.place || ""} ${item.notes || ""} ${item.date || ""}`, item.id));
+    if (canViewPlaces()) state.data.places.forEach((item) => add("places", "⌖", "PLACE", item.name || "Saved place", [item.area, item.category, item.plannedDay].filter(Boolean).join(" · "), `${item.area || ""} ${item.category || ""} ${item.plannedDay || ""}`, item.id));
+    if (canViewExperiences()) state.data.experiences.forEach((item) => add("experiences", "✍", "EXPERIENCE", item.place || "Trip memory", `${displayDate(item.date, { day: "numeric", month: "short" })} · ${item.writer || "Trip member"}`, `${item.note || ""} ${item.writer || ""} ${item.date || ""}`, item.id));
+    state.data.photos.forEach((item) => add("photos", "▣", "PHOTO", item.caption || "Trip photo", `${item.uploadedBy || "Trip member"}${item.createdAt ? ` · ${displayDate(String(item.createdAt).slice(0, 10), { day: "numeric", month: "short" })}` : ""}`, `${item.uploadedBy || ""} ${item.createdAt || ""}`, item.id));
     if (canViewExpenses()) state.data.expenses.forEach((item) => add("expenses", "₹", "EXPENSE", item.label || "Trip payment", `${money.format(item.amount || 0)} · ${item.paidBy || "Not specified"} · ${displayDate(item.date, { day: "numeric", month: "short" })}`, `${item.category || ""} ${item.paidBy || ""} ${item.notes || ""} ${item.date || ""} ${item.amount ?? ""}`, item.id));
-    if (canViewTravellers()) state.data.members.forEach((item) => add("people", "♙", "TRAVELLER", item.name || "Trip member", `${item.role || "Traveller"}${item.travellerId ? ` · ${item.travellerId}` : ""}`, `${item.travellerId || ""} ${item.role || ""}`));
+    if (canViewTravellers()) state.data.members.forEach((item) => add("people", "♙", "TRAVELLER", item.name || "Trip member", `${item.role || "Traveller"}${item.travellerId ? ` · ${item.travellerId}` : ""}`, `${item.travellerId || ""} ${item.role || ""}`, item.id));
+    (state.data.checklist || []).forEach(item => add("checklist", "☑", "CHECKLIST", item.text || "Trip task", item.assignee || "Everyone", `${item.day || ""} ${item.text || ""}`, item.id));
+    if (canViewItinerary()) (state.data.documents || []).forEach(item => add("documents", "▤", "DOCUMENT", item.name || "Trip document", item.category || "Other", item.description || "", item.id));
     stickyNotes.filter((note) => !note.completed).forEach((item) => add("sticky", "✦", item.type.toUpperCase(), item.title, stickyDueText(item), item.body));
     return entries;
   }
@@ -1375,7 +1380,28 @@ html body #dashboard #view .plan-card-actions>button:active{filter:brightness(.9
       if (!state.data?.expenses?.some(expense => String(expense.id) === item.recordId)) return toast("Expense not found", true);
       return showExpenseDetails(item.recordId);
     }
+    if (item.recordId) {
+      if (item.target === "itinerary") {
+        const plan = state.data.itinerary.find(row => String(row.id) === item.recordId);
+        if (plan) state.planDayFilter = plan.date || "";
+      }
+      if (item.target === "experiences") state.experienceTypeFilter = "all";
+      if (item.target === "checklist") state.ckFilter = "all";
+    }
     setTab(item.target);
+    if (item.recordId) {
+      const trip = state.data?.trip?.tripId;
+      requestAnimationFrame(() => {
+        if (state.tab !== item.target || state.data?.trip?.tripId !== trip) return;
+        const record = [...document.querySelectorAll("#view [data-find-record]")].find(el => el.dataset.findRecord === item.recordId);
+        if (!record) return;
+        document.querySelectorAll(".quick-find-hit").forEach(el => el.classList.remove("quick-find-hit"));
+        record.classList.add("quick-find-hit");
+        record.tabIndex = -1;
+        record.focus({ preventScroll: true });
+        record.scrollIntoView?.({ block: "center", behavior: "auto" });
+      });
+    }
   }
 
   function localDateKey(date = new Date()) {
@@ -1844,7 +1870,7 @@ html body #dashboard #view .plan-card-actions>button:active{filter:brightness(.9
     const docs = Array.isArray(state.data.documents) ? state.data.documents : [];
     const totalBytes = docs.reduce((n, d) => n + Number(d.sizeBytes || 0), 0);
     const fmt = (n) => n >= 1048576 ? (n / 1048576).toFixed(1) + " MB" : Math.max(1, Math.round(n / 1024)) + " KB";
-    const rows = docs.length ? docs.map(d => `<article class="doc-row"><div class="doc-file-icon">${String(d.mimeType || "").includes("pdf") ? "PDF" : String(d.mimeType || "").includes("image") ? "IMG" : "FILE"}</div><div class="doc-main"><b>${esc(d.name)}</b><span>${esc(d.category || "Other")} · ${fmt(d.sizeBytes)} · ${esc(d.uploadedBy || "Administrator")}</span>${d.description ? `<small>${esc(d.description)}</small>` : ""}<small>Added ${esc(d.createdAt ? displayDate(String(d.createdAt).slice(0,10), {day:"numeric",month:"short",year:"numeric"}) : "—")}</small></div><div class="doc-actions"><button type="button" data-doc-download="${esc(d.id)}">Download</button>${isAdmin() ? `<button type="button" class="doc-delete" data-doc-delete="${esc(d.id)}">Delete</button>` : ""}</div></article>`).join("") : `<div class="doc-empty"><span>▤</span><b>No trip documents yet</b><p>Keep tickets, hotel confirmations, permits and other trip files together.</p>${isAdmin() ? `<button type="button" class="primary" data-doc-upload>＋ Upload first document</button>` : ""}</div>`;
+    const rows = docs.length ? docs.map(d => `<article class="doc-row" data-find-record="${esc(d.id)}"><div class="doc-file-icon">${String(d.mimeType || "").includes("pdf") ? "PDF" : String(d.mimeType || "").includes("image") ? "IMG" : "FILE"}</div><div class="doc-main"><b>${esc(d.name)}</b><span>${esc(d.category || "Other")} · ${fmt(d.sizeBytes)} · ${esc(d.uploadedBy || "Administrator")}</span>${d.description ? `<small>${esc(d.description)}</small>` : ""}<small>Added ${esc(d.createdAt ? displayDate(String(d.createdAt).slice(0,10), {day:"numeric",month:"short",year:"numeric"}) : "—")}</small></div><div class="doc-actions"><button type="button" data-doc-download="${esc(d.id)}">Download</button>${isAdmin() ? `<button type="button" class="doc-delete" data-doc-delete="${esc(d.id)}">Delete</button>` : ""}</div></article>`).join("") : `<div class="doc-empty"><span>▤</span><b>No trip documents yet</b><p>Keep tickets, hotel confirmations, permits and other trip files together.</p>${isAdmin() ? `<button type="button" class="primary" data-doc-upload>＋ Upload first document</button>` : ""}</div>`;
     return `<section class="doc-vault"><div class="view-head"><div><span class="kicker">PRIVATE TRIP FILES</span><h2>Document Vault</h2><p>Trip documents in one place. Files are stored privately in the trip’s Google Drive folder.</p></div>${isAdmin() ? `<button type="button" class="primary" data-doc-upload>＋ Upload document</button>` : ""}</div><div class="doc-summary"><div><b>${docs.length}</b><span>${docs.length === 1 ? "document" : "documents"}</span></div><div><b>${fmt(totalBytes)}</b><span>stored</span></div><div><b>5 MB</b><span>maximum per file</span></div></div><div class="doc-security-note"><span>🔒</span><p><b>Private storage</b><br>Documents are not published as public links. Access follows this trip’s itinerary-view permission; only the Global Administrator can upload or delete.</p></div><div class="doc-list">${rows}</div><p class="doc-footnote">Supported: PDF, JPG, PNG, WebP, DOCX, XLSX, PPTX and TXT. Maximum 5 MB per file.</p></section>`;
   }
   function showDocumentUpload() {
@@ -1898,7 +1924,7 @@ html body #dashboard #view .plan-card-actions>button:active{filter:brightness(.9
       .sort((a, b) => (ckDone(a) - ckDone(b)) || String(a.day || "9").localeCompare(String(b.day || "9")) || String(a.createdAt || "").localeCompare(String(b.createdAt || "")));
     const people = [...new Set(visibleTripMembers().map((m) => String(m.name || "").trim()).filter(Boolean))];
     const chip = (k, l) => `<button type="button" class="ck-chip${f === k ? " is-on" : ""}" data-ck-filter="${k}">${l}</button>`;
-    const rows = shown.map((i) => `<li class="ck-row${ckDone(i) ? " is-done" : ""}"><button type="button" class="ck-box" data-ck-toggle="${esc(i.id)}" aria-label="${ckDone(i) ? "Mark not done" : "Mark done"}">${ckDone(i) ? "✓" : ""}</button><span class="ck-text"><b>${esc(i.text)}</b><small>${esc(i.assignee || "Everyone")}${ckDone(i) && i.doneBy ? ` · done by ${esc(i.doneBy)}` : ""}</small></span>${i.day ? `<em class="ck-day">${esc(displayDate(i.day, { day: "numeric", month: "short" }))}</em>` : ""}${isAdmin() || String(i.createdBy || "") === me ? `<button type="button" class="ck-del" data-ck-del="${esc(i.id)}" aria-label="Delete">✕</button>` : ""}</li>`).join("");
+    const rows = shown.map((i) => `<li class="ck-row${ckDone(i) ? " is-done" : ""}" data-find-record="${esc(i.id)}"><button type="button" class="ck-box" data-ck-toggle="${esc(i.id)}" aria-label="${ckDone(i) ? "Mark not done" : "Mark done"}">${ckDone(i) ? "✓" : ""}</button><span class="ck-text"><b>${esc(i.text)}</b><small>${esc(i.assignee || "Everyone")}${ckDone(i) && i.doneBy ? ` · done by ${esc(i.doneBy)}` : ""}</small></span>${i.day ? `<em class="ck-day">${esc(displayDate(i.day, { day: "numeric", month: "short" }))}</em>` : ""}${isAdmin() || String(i.createdBy || "") === me ? `<button type="button" class="ck-del" data-ck-del="${esc(i.id)}" aria-label="Delete">✕</button>` : ""}</li>`).join("");
     return `${heading("TRAVEL TOGETHER", "Checklist", "Packing and to-dos for everyone in this trip.")}
       <section class="ck-wrap"><div class="ck-progress"><b>${done} of ${items.length} done</b><span><i style="width:${pct}%"></i></span></div>
       <form id="ckAddForm" class="ck-add"><input name="text" placeholder="Add an item — e.g. Power bank" maxlength="200" required><select name="assignee"><option value="">Everyone</option>${people.map((p) => `<option>${esc(p)}</option>`).join("")}</select><input name="day" type="date" aria-label="Day (optional)"><button type="submit">＋ Add</button></form>
@@ -2653,7 +2679,7 @@ html body #dashboard #view .plan-card-actions>button:active{filter:brightness(.9
       const positionInDay = dayRowIds.indexOf(String(item.id));
       const handle = canEdit ? `<span class="plan-move"><i class="plan-drag" data-plan-drag="${esc(item.id)}" title="Drag to reorder inside this day">⠿</i><button type="button" data-move-plan="${esc(item.id)}" data-direction="-1"${positionInDay === 0 ? " disabled" : ""} title="Move up in this day">↑</button><button type="button" data-move-plan="${esc(item.id)}" data-direction="1"${positionInDay === dayRowIds.length - 1 ? " disabled" : ""} title="Move down in this day">↓</button></span>` : "";
       const photoThumb = item.photoUrl ? `<button type="button" class="plan-photo-thumb" data-plan-photo="${esc(item.id)}" title="Preview photo"><img src="${esc(item.photoUrl)}" alt="" loading="lazy" decoding="async"></button>` : "";
-      return `<div class="plan-row${firstOfDay ? " day-start" : ""}" draggable="false" data-plan-row="${esc(item.id)}" data-plan-date="${esc(item.date)}"><span class="plan-cell-day">${handle}<span>${firstOfDay ? `<small>${displayDate(item.date, { weekday: "short" }).toUpperCase()}</small><b>${displayDate(item.date, { day: "2-digit", month: "short" })}</b>` : `<em class="plan-same-day">same day</em>`}</span></span><span class="plan-cell-time">${item.time ? esc(displayTime(item.time)) : "Any time"}</span><span class="plan-cell-title">${photoThumb}<b>${esc(item.title)}</b>${chips ? `<span class="plan-chips">${chips}</span>` : ""}</span><span class="plan-cell-place">${mapLink}${meta ? `<span class="plan-meta">${meta}</span>` : ""}</span><span class="plan-cell-remark">${esc(item.notes || "—")}</span>${actions}</div>`;
+      return `<div class="plan-row${firstOfDay ? " day-start" : ""}" draggable="false" data-plan-row="${esc(item.id)}" data-find-record="${esc(item.id)}" data-plan-date="${esc(item.date)}"><span class="plan-cell-day">${handle}<span>${firstOfDay ? `<small>${displayDate(item.date, { weekday: "short" }).toUpperCase()}</small><b>${displayDate(item.date, { day: "2-digit", month: "short" })}</b>` : `<em class="plan-same-day">same day</em>`}</span></span><span class="plan-cell-time">${item.time ? esc(displayTime(item.time)) : "Any time"}</span><span class="plan-cell-title">${photoThumb}<b>${esc(item.title)}</b>${chips ? `<span class="plan-chips">${chips}</span>` : ""}</span><span class="plan-cell-place">${mapLink}${meta ? `<span class="plan-meta">${meta}</span>` : ""}</span><span class="plan-cell-remark">${esc(item.notes || "—")}</span>${actions}</div>`;
     }
 
 
@@ -2713,7 +2739,7 @@ html body #dashboard #view .plan-card-actions>button:active{filter:brightness(.9
     const filterChips = `<div class="xp-group experience-type-filter"><div class="xp-chips">${[["all", `All (${all.length})`], ["memory", `✍ Memories (${all.length - learningCount})`], ["learning", `💡 Learnings (${learningCount})`]].map(([v, l]) => `<button type="button" data-experience-type-filter="${v}" class="${filter === v ? "on" : ""}">${l}</button>`).join("")}</div></div>`;
     const experienceCards = experiences.map((item, index) => {
       const learning = item.noteType === "Learning";
-      return `<article class="experience-card${learning ? " learning-note" : ` colour-${index % 5}`}"><div class="experience-date"><small>${displayDate(item.date, { weekday: "short" }).toUpperCase()}</small><b>${displayDate(item.date, { day: "2-digit" })}</b><span>${displayDate(item.date, { month: "short" })}</span></div>${item.photoUrl ? `<button type="button" class="experience-photo-thumb" data-experience-photo="${esc(item.id)}" title="View photo"><img src="${esc(item.photoUrl)}" alt="" loading="lazy" decoding="async"></button>` : ""}<div class="experience-copy">${learning ? `<em class="experience-learning-badge">💡 Learning for next time</em>` : ""}<span class="experience-place">${item.place ? `⌖ ${esc(item.place)}` : "TRIP MEMORY"}${item.visibility === "Only me" ? `<em class="experience-private-badge">🔒 Only me</em>` : ""}</span><p>${formatNote(item.note)}</p><strong>✍ Written by ${esc(item.writer || "Trip member")}</strong></div><span class="record-actions"><button type="button" data-safety-kind="Experience" data-safety-id="${esc(item.id)}">Report</button>${canEditRecords("ExperienceNotes", item) ? `<button class="edit-control" data-edit data-sheet="ExperienceNotes" data-id="${esc(item.id)}">Edit</button>` : ""}${isAdmin() ? `<button class="delete-control" data-delete data-sheet="ExperienceNotes" data-id="${esc(item.id)}">Delete</button>` : ""}</span></article>`;
+      return `<article class="experience-card${learning ? " learning-note" : ` colour-${index % 5}`}" data-find-record="${esc(item.id)}"><div class="experience-date"><small>${displayDate(item.date, { weekday: "short" }).toUpperCase()}</small><b>${displayDate(item.date, { day: "2-digit" })}</b><span>${displayDate(item.date, { month: "short" })}</span></div>${item.photoUrl ? `<button type="button" class="experience-photo-thumb" data-experience-photo="${esc(item.id)}" title="View photo"><img src="${esc(item.photoUrl)}" alt="" loading="lazy" decoding="async"></button>` : ""}<div class="experience-copy">${learning ? `<em class="experience-learning-badge">💡 Learning for next time</em>` : ""}<span class="experience-place">${item.place ? `⌖ ${esc(item.place)}` : "TRIP MEMORY"}${item.visibility === "Only me" ? `<em class="experience-private-badge">🔒 Only me</em>` : ""}</span><p>${formatNote(item.note)}</p><strong>✍ Written by ${esc(item.writer || "Trip member")}</strong></div><span class="record-actions"><button type="button" data-safety-kind="Experience" data-safety-id="${esc(item.id)}">Report</button>${canEditRecords("ExperienceNotes", item) ? `<button class="edit-control" data-edit data-sheet="ExperienceNotes" data-id="${esc(item.id)}">Edit</button>` : ""}${isAdmin() ? `<button class="delete-control" data-delete data-sheet="ExperienceNotes" data-id="${esc(item.id)}">Delete</button>` : ""}</span></article>`;
     }).join("");
     return `<section class="experience-section experience-page"><div class="experience-hero"><div><span class="kicker">COLOURFUL TRAVEL JOURNAL</span><h2>Experiences worth remembering</h2><p>Keep every place, feeling and story together in a separate journal.</p></div>${canAdd("experience") ? `<button class="primary" data-add="experience">＋ Add experience</button>` : ""}</div><div class="experience-summary"><article><i>✍</i><div><small>MEMORIES</small><b>${all.length}</b></div></article><article><i>⌖</i><div><small>PLACES</small><b>${new Set(all.map((item) => item.place).filter(Boolean)).size}</b></div></article><article><i>☀</i><div><small>WRITERS</small><b>${new Set(all.map((item) => item.writer).filter(Boolean)).size}</b></div></article><article><i>💡</i><div><small>LEARNINGS</small><b>${learningCount}</b></div></article></div>${filterChips}<div class="experience-list">${experienceCards || `<div class="empty-experiences"><b>${filter === "all" ? "No experience notes yet" : `No ${filter === "learning" ? "learnings" : "memories"} yet`}</b><p>${filter === "all" ? "Add the first colourful memory from this trip." : "Try the other filter, or add one with the button above."}</p></div>`}</div></section>`;
   }
@@ -2741,7 +2767,7 @@ html body #dashboard #view .plan-card-actions>button:active{filter:brightness(.9
     const accessText = isAdmin()
       ? `${enabled ? "Traveller uploads are enabled" : "Traveller uploads are disabled"}. Administrator uploads remain available.`
       : (!state.travellerId ? "Shared trip access can view photos but cannot add them." : (enabled && limit > 0 ? `${count} of ${limit} photo slots used · ${remainingPhotos} remaining` : "Photo addition is disabled for your account in this trip."));
-    const cards = photos.map((photo, index) => `<article class="trip-photo-card colour-${index % 6}"><button class="trip-photo-open" data-open-photo="${esc(photo.id)}" aria-label="View photo"><img src="${esc(tripPhotoUrl(photo.photoUrl, 800))}" loading="lazy" decoding="async" alt="${esc(photo.caption || `Trip photo by ${photo.uploadedBy || "Trip member"}`)}" width="900" height="600" loading="lazy" decoding="async" fetchpriority="low"></button><div><span class="photo-number">PHOTO ${String(index + 1).padStart(2, "0")}</span><h3>${esc(photo.caption || "A trip memory")}</h3><p>📷 ${esc(photo.uploadedBy || "Trip member")} · ${displayDate(String(photo.createdAt || "").slice(0, 10), { day: "numeric", month: "short", year: "numeric" })}</p><span class="trip-photo-actions"><button type="button" data-safety-kind="Photo" data-safety-id="${esc(photo.id)}">Report</button></span>${mayManagePhoto(photo) ? `<span class="trip-photo-actions"><button data-edit-caption="${esc(photo.id)}">Edit caption</button>${mayReplacePhoto(photo) ? `<button data-replace-photo="${esc(photo.id)}">Replace</button>` : ""}<button class="delete" data-delete-photo="${esc(photo.id)}">Delete</button></span>` : ""}</div></article>`).join("");
+    const cards = photos.map((photo, index) => `<article class="trip-photo-card colour-${index % 6}" data-find-record="${esc(photo.id)}"><button class="trip-photo-open" data-open-photo="${esc(photo.id)}" aria-label="View photo"><img src="${esc(tripPhotoUrl(photo.photoUrl, 800))}" loading="lazy" decoding="async" alt="${esc(photo.caption || `Trip photo by ${photo.uploadedBy || "Trip member"}`)}" width="900" height="600" loading="lazy" decoding="async" fetchpriority="low"></button><div><span class="photo-number">PHOTO ${String(index + 1).padStart(2, "0")}</span><h3>${esc(photo.caption || "A trip memory")}</h3><p>📷 ${esc(photo.uploadedBy || "Trip member")} · ${displayDate(String(photo.createdAt || "").slice(0, 10), { day: "numeric", month: "short", year: "numeric" })}</p><span class="trip-photo-actions"><button type="button" data-safety-kind="Photo" data-safety-id="${esc(photo.id)}">Report</button></span>${mayManagePhoto(photo) ? `<span class="trip-photo-actions"><button data-edit-caption="${esc(photo.id)}">Edit caption</button>${mayReplacePhoto(photo) ? `<button data-replace-photo="${esc(photo.id)}">Replace</button>` : ""}<button class="delete" data-delete-photo="${esc(photo.id)}">Delete</button></span>` : ""}</div></article>`).join("");
     const albumUrl = String((state.data.trip || {}).photoAlbumUrl || "").trim();
     const albumPanel = `<section class="photo-album-panel"><div class="photo-album-head"><div><span class="kicker">SHARED ALBUM</span><h3>Google Photos album</h3><p>Everyone with the link can view, and add their own photos &amp; videos if Collaborate is turned on.</p></div>${isAdmin() ? `<button type="button" class="ghost-button" data-manage-photo-album>${albumUrl ? "Replace link" : "Add album link"}</button>` : ""}</div>${albumUrl ? `<a class="photo-album-open" target="_blank" rel="noopener" href="${esc(albumUrl)}">📷 Open the shared album ↗</a>` : `<p class="photo-album-empty">${isAdmin() ? "No shared album linked yet — create one in the Google Photos app (name it, turn on Collaborate), then paste the link here." : "The Administrator hasn’t linked a shared album for this trip yet."}</p>`}</section>`;
     return `<section class="trip-photos-page"><div class="trip-photos-hero"><div><span class="kicker">COLOURFUL TRIP GALLERY</span><h2>Photos from the journey</h2><p>Keep selected trip photographs together. Images are stored in Google Drive and photo details are stored in Google Sheets.</p></div><div class="trip-photos-hero-actions">${isAdmin() ? `<button type="button" data-trip-header-settings>▦ Header collage</button><button class="photo-access-toggle ${enabled ? "enabled" : "disabled"}" data-toggle-photo-uploads>${enabled ? "Disable traveller uploads" : "Enable traveller uploads"}</button>` : ""}${mayAdd ? `<button class="primary" data-add-trip-photo>＋ Add photo</button>` : ""}</div></div>${albumPanel}<div class="photo-access-strip ${enabled ? "enabled" : "disabled"}"><i>${enabled ? "●" : "○"}</i><div><b>${isAdmin() ? "Administrator photo control" : "Your photo allowance"}</b><p>${esc(accessText)}</p></div>${!isAdmin() && state.travellerId ? `<strong>${count}/${limit}</strong>` : `<strong>${photos.length} photos</strong>`}</div><div class="trip-photo-grid">${cards || `<div class="empty-photo-gallery"><i>▣</i><b>No trip photos yet</b><p>${mayAdd ? "Add the first colourful memory from this journey." : "An authorised traveller or the Administrator can add the first photo."}</p></div>`}</div></section>`;
@@ -2771,7 +2797,7 @@ html body #dashboard #view .plan-card-actions>button:active{filter:brightness(.9
     const tripKey = String(state.data.trip.tripId || "");
     if (state.mapTripId !== tripKey || !state.mapQuery) { state.mapTripId = tripKey; state.mapQuery = String(state.data.trip.destination || state.data.trip.name || "India").trim(); }
     if (!canViewPlaces()) return `<section class="feature-locked"><i>⌖</i><h2>Places & Map hidden</h2><p>The Administrator has not enabled this feature for your Traveller ID.</p></section>`;
-    return `${heading("DISCOVER & SAVE", "Places and map", "Explore saved places and itinerary stops together. Select a marker for details and directions.", "place")}<div class="map-search"><input id="mapQuery" value="${esc(state.mapQuery)}" aria-label="Search Google Maps"><button id="mapSearchButton">⌖ Search Google Maps</button></div><section class="places-map-panel"><div class="places-map-head"><div><b>Trip destination map</b><small>Saved places and itinerary stops</small></div><span id="placesMapStatus">Preparing map…</span></div><div id="placesMap" class="places-map"></div><div class="places-map-legend"><span><i class="saved"></i> Saved places</span><span><i class="plan"></i> Itinerary stops</span><a href="https://www.openstreetmap.org/" target="_blank" rel="noopener noreferrer">OpenStreetMap ↗</a></div></section><div class="places-layout"><div class="places-list">${state.data.places.map((place) => `<article class="place"><i class="place-icon">⌖</i><div><h3>${esc(place.name)}</h3><p>${esc(place.area)} · ${esc(place.category)}</p><small>${esc(place.plannedDay || "Unplanned")}</small></div><span class="row-actions"><button data-map="${esc(`${place.name}, ${place.area}`)}">Map ↗</button>${canEditRecords("Places", place) ? `<button class="edit-control mini" data-edit data-sheet="Places" data-id="${esc(place.id)}">Edit</button>` : ""}${isAdmin() ? `<button class="delete-control mini" data-delete data-sheet="Places" data-id="${esc(place.id)}">×</button>` : ""}</span></article>`).join("")}</div></div>`;
+    return `${heading("DISCOVER & SAVE", "Places and map", "Explore saved places and itinerary stops together. Select a marker for details and directions.", "place")}<div class="map-search"><input id="mapQuery" value="${esc(state.mapQuery)}" aria-label="Search Google Maps"><button id="mapSearchButton">⌖ Search Google Maps</button></div><section class="places-map-panel"><div class="places-map-head"><div><b>Trip destination map</b><small>Saved places and itinerary stops</small></div><span id="placesMapStatus">Preparing map…</span></div><div id="placesMap" class="places-map"></div><div class="places-map-legend"><span><i class="saved"></i> Saved places</span><span><i class="plan"></i> Itinerary stops</span><a href="https://www.openstreetmap.org/" target="_blank" rel="noopener noreferrer">OpenStreetMap ↗</a></div></section><div class="places-layout"><div class="places-list">${state.data.places.map((place) => `<article class="place" data-find-record="${esc(place.id)}"><i class="place-icon">⌖</i><div><h3>${esc(place.name)}</h3><p>${esc(place.area)} · ${esc(place.category)}</p><small>${esc(place.plannedDay || "Unplanned")}</small></div><span class="row-actions"><button data-map="${esc(`${place.name}, ${place.area}`)}">Map ↗</button>${canEditRecords("Places", place) ? `<button class="edit-control mini" data-edit data-sheet="Places" data-id="${esc(place.id)}">Edit</button>` : ""}${isAdmin() ? `<button class="delete-control mini" data-delete data-sheet="Places" data-id="${esc(place.id)}">×</button>` : ""}</span></article>`).join("")}</div></div>`;
   }
 
   function splitMemberNames() {
@@ -3484,6 +3510,98 @@ html body #dashboard #view .plan-card-actions>button:active{filter:brightness(.9
       if (suggested !== "Other" && Array.from(category.options).some(option => option.value === suggested)) category.value = suggested;
     });
   }
+  function expenseAmountFromExpression(raw) {
+    const source = String(raw || '').replace(/[,₹\s]/g, '');
+    if (!source || source.length > 120 || /[^\d.+*/()\-]/.test(source)) throw new Error('Enter numbers with +, −, × or ÷.');
+    const tokens = source.match(/(?:\d+(?:\.\d*)?|\.\d+)|[+*/()\-]/g) || [];
+    if (tokens.join('') !== source || tokens.length > 80) throw new Error('Check the calculation.');
+    let index = 0, depth = 0;
+    const primary = () => {
+      if (++depth > 12) throw new Error('Simplify the calculation.');
+      let value, token = tokens[index++];
+      if (token === '+' || token === '-') value = (token === '-' ? -1 : 1) * primary();
+      else if (token === '(') { value = expression(); if (tokens[index++] !== ')') throw new Error('Close the brackets.'); }
+      else if (token && /^(?:\d+(?:\.\d*)?|\.\d+)$/.test(token)) value = Number(token);
+      else throw new Error('Check the calculation.');
+      depth--; return value;
+    };
+    const term = () => {
+      let value = primary();
+      while (tokens[index] === '*' || tokens[index] === '/') {
+        const operator = tokens[index++], next = primary();
+        if (operator === '/' && next === 0) throw new Error('Cannot divide by zero.');
+        value = operator === '*' ? value * next : value / next;
+      }
+      return value;
+    };
+    const expression = () => {
+      let value = term();
+      while (tokens[index] === '+' || tokens[index] === '-') { const operator = tokens[index++], next = term(); value = operator === '+' ? value + next : value - next; }
+      return value;
+    };
+    const value = expression();
+    if (index !== tokens.length || !Number.isFinite(value) || value <= 0 || value > Number.MAX_SAFE_INTEGER / 100) throw new Error('Enter a valid positive bill amount.');
+    const rounded = Math.round((value + Number.EPSILON) * 100) / 100;
+    if (rounded < 0.01) throw new Error('The amount must be at least 0.01.');
+    return rounded;
+  }
+
+  function enhanceExpenseEntry(form) {
+    if (!form || form.dataset.entryConvenience) return;
+    form.dataset.entryConvenience = 'true';
+    const fields = form.elements, payer = fields.paidBy;
+    if (payer?.tagName === 'SELECT' && payer.options.length) {
+      const label = payer.closest('label'), wrapper = document.createElement('div'), strip = document.createElement('div');
+      wrapper.className = 'entry-payer-choices'; strip.className = 'entry-choice-strip';
+      strip.setAttribute('role','group'); strip.setAttribute('aria-label','Paid by');
+      label.before(wrapper); wrapper.append(label,strip);
+      const options = [...payer.options].filter(option => option.value && !option.disabled);
+      for (const option of options) {
+        const button = document.createElement('button'); button.type = 'button';
+        button.textContent = option.textContent; button.dataset.entryPayer = option.value;
+        button.setAttribute('aria-label','Paid by '+option.textContent);
+        button.addEventListener('click', () => { payer.value = option.value; payer.dispatchEvent(new Event('change',{bubbles:true})); });
+        strip.appendChild(button);
+      }
+      const sync = () => {
+        const selected = options.some(option => option.value === payer.value);
+        payer.classList.toggle('entry-native-choice',selected);
+        payer.tabIndex = selected ? -1 : 0;
+        for (const button of strip.children) button.setAttribute('aria-pressed',String(button.dataset.entryPayer === payer.value));
+      };
+      form.addEventListener('change',sync); form.addEventListener('input',sync); sync();
+    }
+    const icons = {Food:'🍽',Stay:'🏨',Travel:'✈', 'Local travel':'🚕',Activities:'🎟',Shopping:'🛍',Other:'•'};
+    if (fields.category?.tagName === 'SELECT') for (const option of fields.category.options) {
+      const value = option.value; option.value = value;
+      option.textContent = (icons[value] ? icons[value]+' ' : '')+value;
+    }
+    const date = fields.date;
+    if (date) {
+      const label = date.closest('label'), shortcuts = document.createElement('div');
+      shortcuts.className = 'entry-date-shortcuts'; shortcuts.setAttribute('role','group'); shortcuts.setAttribute('aria-label','Expense date shortcuts');
+      const today = localDateKey(), yesterday = new Date(); yesterday.setDate(yesterday.getDate()-1);
+      for (const [title,value] of [['Today',today],['Yesterday',localDateKey(yesterday)]]) {
+        const button = document.createElement('button'); button.type='button'; button.textContent=title; button.dataset.entryDate=value;
+        button.disabled = Boolean(date.min && value < date.min || date.max && value > date.max);
+        button.addEventListener('click',()=>{date.value=value;date.dispatchEvent(new Event('change',{bubbles:true}));});shortcuts.appendChild(button);
+      }
+      const sync = () => {for(const button of shortcuts.children)button.setAttribute('aria-pressed',String(button.dataset.entryDate===date.value));};
+      label.appendChild(shortcuts);form.addEventListener('change',sync);sync();
+    }
+    const amount = fields.amount, amountLabel = amount?.closest('.quick-expense-amount');
+    if (amountLabel) {
+      const wrap = document.createElement('div');wrap.className='entry-amount-tools';amountLabel.before(wrap);wrap.appendChild(amountLabel);
+      const calc = document.createElement('details');calc.className='entry-calculator';
+      calc.innerHTML='<summary aria-label="Calculate expense amount" title="Calculate amount"><svg aria-hidden="true" viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="5" y="2" width="14" height="20" rx="3"/><path d="M8 6h8M8 10h2m4 0h2m-8 4h2m4 0h2m-8 4h2m4 0h2"/></svg></summary><div class="entry-calculation"><label>Calculate bill total<input type="text" inputmode="text" autocomplete="off" maxlength="120" placeholder="e.g. 250 + 180 + 70" aria-label="Bill calculation"></label><p class="entry-calculation-status" role="status">Use +, −, × or ÷. The result is copied only when you choose Use amount.</p><button type="button" data-use-calculation>Use amount</button></div>';
+      const input=calc.querySelector('input'), status=calc.querySelector('[role=status]');
+      const apply=()=>{try{const value=expenseAmountFromExpression(input.value.replaceAll('×','*').replaceAll('÷','/').replaceAll('−','-'));amount.value=String(value);amount.dispatchEvent(new Event('input',{bubbles:true}));status.textContent='Amount entered';calc.open=false;amount.focus({preventScroll:true});}catch(error){status.textContent=error.message;input.focus();}};
+      calc.querySelector('[data-use-calculation]').addEventListener('click',apply);
+      input.addEventListener('keydown',event=>{if(event.key==='Enter'){event.preventDefault();apply();}});
+      calc.addEventListener('toggle',()=>{if(calc.open)input.focus({preventScroll:true});});wrap.appendChild(calc);
+    }
+  }
+
   function expensePreferenceKey(context) {
     const trip = String(context.data?.trip?.tripId || "").trim();
     const user = String(context.accountUsername || context.travellerId || context.currentUser || "").trim().toLowerCase();
@@ -3915,7 +4033,7 @@ html body #dashboard #view .plan-card-actions>button:active{filter:brightness(.9
       const enabledFeatures = accessFields.filter((field) => assignmentAllows(assignment, field)).length;
       const accessBadge = isAdmin() && member.travellerId ? `<div class="feature-access-badge"><b>${enabledFeatures}/7 ACCESS OPTIONS</b><button data-feature-access="${esc(member.id)}">Control access</button></div>` : "";
       const paidTotal = canViewExpenses() ? `<span><small>PAID FOR TRIP</small><b>${money.format(totals[member.name] || 0)}</b></span>` : `<span><small>TRIP ACCESS</small><b>${esc(member.role)}</b></span>`;
-      return `<article class="person ${member.travellerId ? "personal-access" : "shared-only"}"><i${isAdmin() && member.travellerId ? ` class="avatar-edit" data-photo-upload="${esc(member.travellerId)}" title="Change ${esc(member.name)}'s photo"` : ""}>${avatarSlot(member)}${isAdmin() && member.travellerId ? "<em>📷</em>" : ""}</i><div><h3>${esc(member.name)}</h3><p>${member.travellerId ? `Username · ${esc(member.travellerId)}` : (member.role === "Organiser" ? "Trip organiser" : "Trip member without an account")}</p></div><span>${esc(member.role)}</span><div class="person-access-badge ${member.travellerId ? "enabled" : "pending"}">${isAdmin() ? (member.travellerId ? "ENABLED FOR THIS TRIP" : (member.role === "Organiser" ? "ADMIN" : "ACCOUNT REQUIRED")) : (member.travellerId ? "TRAVELLER ACCOUNT" : (member.role === "Organiser" ? "ORGANISER" : "TRIP MEMBER"))}</div>${accessBadge}<footer>${paidTotal}<span class="person-footer-actions"><button type="button" data-safety-kind="Traveller" data-safety-id="${esc(member.travellerId || member.id)}">Report</button>${isAdmin() && member.travellerId ? `<button class="pin-reset-control" data-reset-member-pin="${esc(member.id)}" aria-label="Edit password for ${esc(member.name)}">✎ Edit password</button>` : ""}${isAdmin() && !member.travellerId && member.role !== "Organiser" ? `<button class="pin-reset-control" data-give-pin="${esc(member.id)}" aria-label="Create account for ${esc(member.name)}">＋ Create account</button>` : ""}${isAdmin() && member.role !== "Organiser" ? `<button class="delete-control trip-disable-control" data-remove-trip-member="${esc(member.id)}">Remove from trip</button>` : ""}</span></footer></article>`;
+      return `<article class="person ${member.travellerId ? "personal-access" : "shared-only"}" data-find-record="${esc(member.id)}"><i${isAdmin() && member.travellerId ? ` class="avatar-edit" data-photo-upload="${esc(member.travellerId)}" title="Change ${esc(member.name)}'s photo"` : ""}>${avatarSlot(member)}${isAdmin() && member.travellerId ? "<em>📷</em>" : ""}</i><div><h3>${esc(member.name)}</h3><p>${member.travellerId ? `Username · ${esc(member.travellerId)}` : (member.role === "Organiser" ? "Trip organiser" : "Trip member without an account")}</p></div><span>${esc(member.role)}</span><div class="person-access-badge ${member.travellerId ? "enabled" : "pending"}">${isAdmin() ? (member.travellerId ? "ENABLED FOR THIS TRIP" : (member.role === "Organiser" ? "ADMIN" : "ACCOUNT REQUIRED")) : (member.travellerId ? "TRAVELLER ACCOUNT" : (member.role === "Organiser" ? "ORGANISER" : "TRIP MEMBER"))}</div>${accessBadge}<footer>${paidTotal}<span class="person-footer-actions"><button type="button" data-safety-kind="Traveller" data-safety-id="${esc(member.travellerId || member.id)}">Report</button>${isAdmin() && member.travellerId ? `<button class="pin-reset-control" data-reset-member-pin="${esc(member.id)}" aria-label="Edit password for ${esc(member.name)}">✎ Edit password</button>` : ""}${isAdmin() && !member.travellerId && member.role !== "Organiser" ? `<button class="pin-reset-control" data-give-pin="${esc(member.id)}" aria-label="Create account for ${esc(member.name)}">＋ Create account</button>` : ""}${isAdmin() && member.role !== "Organiser" ? `<button class="delete-control trip-disable-control" data-remove-trip-member="${esc(member.id)}">Remove from trip</button>` : ""}</span></footer></article>`;
     }).join("");
     return `${heading("YOUR TRAVEL GROUP", isAdmin() ? "Traveller accounts and feature access" : "Travellers and trip members", isAdmin() ? "Open Control access on a traveller to show or hide each dashboard feature." : "The complete trip member list is shown here.", "travellers")}<div class="share-banner"><div><h3>${isAdmin() ? "Trip-specific traveller access" : `${members.length} trip ${members.length === 1 ? "member" : "members"}`}</h3><p>Trip ID <b>${esc(state.data.trip.tripId)}</b> · ${isAdmin() ? "Feature controls apply to each personal username; shared trip access remains separate" : "Full traveller and member list"}</p></div>${isAdmin() ? `<span class="banner-actions"><button data-add-existing-travellers>＋ Existing traveller</button><button data-add="travellers">＋ New traveller</button><button data-manage-current-trip>Manage access</button><button data-all-trips>All trips</button></span>` : `<span class="readonly-label">TRIP GROUP</span>`}</div><div class="people-grid">${cards || `<div class="empty-trip-members"><b>No trip members yet</b><p>No traveller or member has been added to this trip.</p></div>`}</div>`;
   }
@@ -8077,6 +8195,7 @@ html body #dashboard #view .plan-card-actions>button:active{filter:brightness(.9
 
   function prepareExpenseSharing(form, record = {}) {
     if (!form || form.dataset.sharingPrepared === "true") return;
+    enhanceExpenseEntry(form);
     const groups = shareUnits();
     if (!groups.length) {
       form.elements.amount?.addEventListener("input", () => updateExpenseSharePreview(form, groups));
@@ -8193,6 +8312,7 @@ html body #dashboard #view .plan-card-actions>button:active{filter:brightness(.9
     if (dateInput) { dateInput.min = String(info.trip.startDate || "").slice(0, 10); dateInput.max = String(info.trip.endDate || "").slice(0, 10); }
     const quickForm = slot.querySelector("#quickExpenseForm");
     if (quickForm) {
+      enhanceExpenseEntry(quickForm);
       quickForm.addEventListener("change", updateQuickExpenseSharePreview.bind(null, quickForm));
       quickForm.elements.amount?.addEventListener("input", () => updateQuickExpenseSharePreview(quickForm));
       updateQuickExpenseSharePreview(quickForm);

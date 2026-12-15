@@ -407,7 +407,7 @@ test("Account mobile expenses use the common description and amount cells", asyn
 });
 
 test("Login Quick Add expense shows sharing immediately after payer and updates selection", async () => {
- const app=setup();try{app.win.matchMedia=query=>({matches:query==='(max-width: 760px)',addEventListener(){},removeEventListener(){},addListener(){}});app.document.querySelector('#previewDemoButton').click();await tick();(app.document.querySelector('[data-open-admin-trip="GOA26"]')||app.document.querySelector('[data-open-admin-trip]')).click();await tick();app.document.querySelector('#globalQuickAdd').click();await tick();app.document.querySelector('[data-quick-add="expense"]').click();await tick();const form=app.document.querySelector('#modalBody [data-form="expense"]');assert.ok(form);const picker=form.querySelector('.quick-expense-share-disclosure');assert.ok(picker);assert.equal(picker.open,false);assert.equal(form.elements.paidBy.closest('label').nextElementSibling,picker);const choices=[...picker.querySelectorAll('[name="sharedUnit"]')];assert.ok(choices.length>1);assert.ok(choices.every(c=>c.checked));choices.forEach((c,i)=>c.checked=i===0);choices[0].dispatchEvent(new app.win.Event('change',{bubbles:true}));assert.match(picker.querySelector('summary small').textContent,/only$/);assert.equal(picker.dataset.sharingKind,'one');assert.equal(form.querySelectorAll('.quick-expense-share-disclosure').length,1);assert.equal(app.errors.length,0,app.errors.map(e=>e.message).join('\n'));}finally{app.dispose();}
+ const app=setup();try{app.win.matchMedia=query=>({matches:query==='(max-width: 760px)',addEventListener(){},removeEventListener(){},addListener(){}});app.document.querySelector('#previewDemoButton').click();await tick();(app.document.querySelector('[data-open-admin-trip="GOA26"]')||app.document.querySelector('[data-open-admin-trip]')).click();await tick();app.document.querySelector('#globalQuickAdd').click();await tick();app.document.querySelector('[data-quick-add="expense"]').click();await tick();const form=app.document.querySelector('#modalBody [data-form="expense"]');assert.ok(form);const picker=form.querySelector('.quick-expense-share-disclosure');assert.ok(picker);assert.equal(picker.open,false);assert.equal(form.elements.paidBy.closest('.entry-payer-choices').nextElementSibling,picker);const choices=[...picker.querySelectorAll('[name="sharedUnit"]')];assert.ok(choices.length>1);assert.ok(choices.every(c=>c.checked));choices.forEach((c,i)=>c.checked=i===0);choices[0].dispatchEvent(new app.win.Event('change',{bubbles:true}));assert.match(picker.querySelector('summary small').textContent,/only$/);assert.equal(picker.dataset.sharingKind,'one');assert.equal(form.querySelectorAll('.quick-expense-share-disclosure').length,1);assert.equal(app.errors.length,0,app.errors.map(e=>e.message).join('\n'));}finally{app.dispose();}
 });
 
 test("Traveller directory lists profiles below collapsed help and supports search and clear", async () => {
@@ -1079,4 +1079,65 @@ test("Whole-trip Money overview stays independent of bill filters and its links 
     assert.equal(q(".money-paid-bills").open,false);
     assert.deepEqual(a.errors,[]);
   }finally{a.dispose();}
+});
+
+test("Payer buttons, reviewed calculation and relative dates save the real selected bill fields",async()=>{
+ const a=setup(),q=s=>a.document.querySelector(s);
+ try{
+  a.win.Date=class extends Date{constructor(...args){super(...(args.length?args:[2026,10,21,12]));}};
+  q("#previewDemoButton").click();await tick();q('[data-open-admin-trip="GOA26"]').click();await tick();
+  q('[data-mt-plus]').click();await tick();
+  const form=q(".mobile-expense-entry"), initialShares=[...form.querySelectorAll('[name="sharedUnit"]')].map(e=>e.checked);
+  assert.equal(form.querySelectorAll('[data-entry-payer]').length,6);
+  form.querySelector('[data-entry-payer="Neha"]').click();
+  assert.equal(form.elements.paidBy.value,"Neha");
+  assert.equal(form.querySelector('[data-entry-payer="Neha"]').getAttribute("aria-pressed"),"true");
+  assert.equal(form.querySelectorAll('[data-entry-payer][aria-pressed=true]').length,1);
+  const calc=form.querySelector(".entry-calculator");calc.open=true;
+  calc.querySelector("input").value="250 + 180 + 70";
+  assert.equal(form.elements.amount.value,"");
+  calc.querySelector("[data-use-calculation]").click();
+  assert.equal(form.elements.amount.value,"500");assert.equal(calc.open,false);
+  calc.open=true;calc.querySelector("input").value="2/0";
+  calc.querySelector("[data-use-calculation]").click();
+  assert.equal(form.elements.amount.value,"500");
+  assert.match(calc.querySelector("[role=status]").textContent,/divide by zero/);
+  calc.open=false;
+  form.querySelector('[data-expense-preset="3"]').click();
+  assert.equal(form.elements.category.value,"Local travel");
+  assert.ok(form.elements.category.selectedOptions[0].textContent.includes("Local travel"));
+  form.querySelector('[data-entry-date="2026-11-20"]').click();
+  assert.equal(form.elements.date.value,"2026-11-20");
+  assert.deepEqual([...form.querySelectorAll('[name="sharedUnit"]')].map(e=>e.checked),initialShares);
+  assert.equal(form.querySelector(".expense-each"),null);
+  q(".quick-expense-save").click();await tick();
+  q('[data-mt-plus]').click();await tick();
+  assert.equal(q(".mobile-expense-entry").elements.paidBy.value,"Neha");
+  assert.deepEqual(a.errors,[]);
+ }finally{a.dispose();}
+});
+
+test("Quick Find reveals plans and places, clears hiding day filters and includes checklist and vault",async()=>{
+ const a=setup(),q=s=>a.document.querySelector(s);
+ try{
+  a.win.HTMLElement.prototype.scrollIntoView=()=>{};
+  q("#previewDemoButton").click();await tick();q('[data-open-admin-trip="GOA26"]').click();await tick();
+  q('#mainNav [data-tab="itinerary"]').click();await tick();
+  const day=q('[data-plan-day="2026-11-19"]');assert.ok(day);day.click();await tick();assert.equal(q('[data-plan-row="i5"]'),null);
+  const search=async text=>{q('[data-open-quick-find]').click();await tick();q("#quickFindInput").value=text;q("#quickFindInput").dispatchEvent(new a.win.Event("input",{bubbles:true}));};
+  await search("South Goa beach day");
+  q("#quickFindResults button").click();await tick();await tick();
+  assert.equal(q(".quick-find-hit .plan-cell-title>b").textContent,"South Goa beach day");
+  await search("Fontainhas");
+  const place=[...a.document.querySelectorAll("#quickFindResults button")].find(e=>e.querySelector("small")?.textContent==="PLACE");
+  assert.ok(place);place.click();await tick();await tick();
+  assert.equal(q(".quick-find-hit h3").textContent,"Fontainhas");
+  await search("Checklist");assert.ok(q("#quickFindResults").textContent.includes("Checklist"));
+  q("#quickFindResults button").click();await tick();
+  assert.ok(q(".ck-wrap"));
+  await search("Document vault");assert.ok(q("#quickFindResults").textContent.includes("Document vault"));
+  q("#quickFindResults button").click();await tick();
+  assert.ok(q(".doc-vault"));
+  assert.deepEqual(a.errors,[]);
+ }finally{a.dispose();}
 });

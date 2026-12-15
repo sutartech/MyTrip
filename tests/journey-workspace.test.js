@@ -260,3 +260,12 @@ test("Plan actions follow trip permissions, including read-only access",()=>{
  assert.match(member,/data-row-edit-plan/);
  assert.doesNotMatch(member,/data-row-delete-plan/);
 });
+
+test("Expense calculator respects arithmetic and rejects invalid or unusable bill totals",()=>{
+ const c=vm.createContext({});
+ vm.runInContext(between("  function expenseAmountFromExpression(","  function enhanceExpenseEntry("),c);
+ for(const [expression,amount] of [["250+180+70",500],["1,200 + 300 / 2",1350],["(250+180)*2",860],["10-(-2)",12],[".50 + .25",.75],["100/3",33.33]]) {
+  assert.equal(c.expenseAmountFromExpression(expression),amount);
+ }
+ for(const expression of ["","2/0","2**3","1..2","(1+2","0","-5","alert(1)","1e3","1+","1;2"]) assert.throws(()=>c.expenseAmountFromExpression(expression));
+});

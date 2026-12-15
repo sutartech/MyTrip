@@ -115,12 +115,20 @@ test("A shared-link expense can include two family profiles and exclude the thir
   const app = setup({ saved: true, members: ["Family A", "Family B", "Family C"] });
   try {
     await app.start(); const form = app.document.querySelector("#quickExpenseForm");
-    form.elements.amount.value = "300"; form.elements.label.value = "Dinner";
+    assert.equal(form.querySelectorAll("[data-entry-payer]").length,3);
+    form.querySelector('[data-entry-payer="Family B"]').click();
+    assert.equal(form.elements.paidBy.value,"Family B");
+    const calculation=form.querySelector(".entry-calculator");
+    calculation.querySelector("input").value="(80+20)*3";
+    calculation.querySelector("[data-use-calculation]").click();
+    assert.equal(form.elements.amount.value,"300");
+    assert.equal(form.querySelector(".expense-each"),null);
+    form.elements.label.value = "Dinner";
     form.querySelector('input[name="sharedUnit"][value="2"]').checked = false;
     form.dispatchEvent(new app.win.Event("submit", { bubbles: true, cancelable: true })); await tick();
     const request = app.requests.find(item => item.action === "quickAddExpense");
     assert.ok(request); assert.equal(request.record.sharedBy, "Family A|Family B");
-    assert.equal(request.record.paidBy, "Family A"); assert.equal(request.record.amount, 300);
+    assert.equal(request.record.paidBy, "Family B"); assert.equal(request.record.amount, 300);
     assert.equal(request.quickToken, token); assert.equal(request.password, undefined);
   } finally { app.dispose(); }
 });
