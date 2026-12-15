@@ -766,14 +766,14 @@ html body #modal #modalBody .plan-entry-form .quick-plan-chips>button {
 }
 html body #modal #modalBody .plan-note-content {display:grid;padding:0 0 12px;gap:6px}
 @media(max-width:760px) {
- html body #dashboard #view>.plan-filter-row {
+ html body.journey-release #dashboard #view>.plan-filter-row {
   flex-wrap:nowrap!important;overflow-x:auto!important;overflow-y:hidden!important;
   gap:6px!important;padding:2px 1px 7px!important;scrollbar-width:thin;overscroll-behavior-x:contain
  }
- html body #dashboard #view>.plan-filter-row>button {
+ html body.journey-release #dashboard #view>.plan-filter-row>button {
   flex:0 0 auto!important;white-space:nowrap!important;min-height:44px!important;padding:8px 12px!important;border-radius:22px!important
  }
- html body #dashboard #view>.plan-filter-row>.plan-day-actions {flex:0 0 auto!important;flex-wrap:nowrap!important;gap:6px!important}
+ html body.journey-release #dashboard #view>.plan-filter-row>.plan-day-actions {flex:0 0 auto!important;flex-wrap:nowrap!important;gap:6px!important}
  html body #dashboard #view>.plan-record-panel>.table-headline {gap:10px!important;padding:12px!important}
  html body #dashboard #view>.plan-record-panel .plan-table-tools {
   display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:6px!important
@@ -883,30 +883,30 @@ html[data-theme=dark] body #dashboard #view :is(.journey-account-tools>summary,.
 html[data-theme=dark] body #dashboard #view .journey-account-tools>div {background:var(--panel,#193846)!important;color:var(--ink,#e2efee)!important}
 
 /* The four itinerary tools remain on one line at every phone width. */
-html body #dashboard #view>.plan-record-panel .plan-toolbar-compact {
+html body #dashboard #view>.plan-record-panel .plan-table-tools.plan-toolbar-compact {
  display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr))!important;gap:6px!important;align-items:start!important;min-width:0!important;width:100%!important;max-width:420px!important
 }
-html body #dashboard #view>.plan-record-panel .plan-toolbar-compact>.plan-tool,
-html body #dashboard #view>.plan-record-panel .plan-toolbar-compact>.plan-print-menu>summary {
+html body #dashboard #view>.plan-record-panel .plan-table-tools.plan-toolbar-compact>.plan-tool,
+html body #dashboard #view>.plan-record-panel .plan-table-tools.plan-toolbar-compact>.plan-print-menu>summary {
  display:flex!important;align-items:center!important;justify-content:center!important;gap:3px!important;
  min-width:0!important;min-height:44px!important;width:100%!important;box-sizing:border-box!important;
  padding:7px 3px!important;white-space:nowrap!important;font-size:12px!important;line-height:1.2!important;border-radius:10px!important
 }
-html body #dashboard #view>.plan-record-panel .plan-toolbar-compact>[data-plan-map] {background:#e7f5ed!important;color:#21634b!important;border:1px solid #acd2bd!important}
-html body #dashboard #view>.plan-record-panel .plan-toolbar-compact>[data-plan-view] {background:#eaf4ff!important;color:#245a80!important;border:1px solid #abcbe5!important}
-html body #dashboard #view>.plan-record-panel .plan-toolbar-compact>[data-sort-plan-time] {background:#f2edfb!important;color:#614781!important;border:1px solid #cbbbe0!important}
-html body #dashboard #view>.plan-record-panel .plan-toolbar-compact>.plan-print-menu>summary {background:#fff6df!important;color:#655019!important;border:1px solid #dfc98c!important}
-html body #dashboard #view>.plan-record-panel .plan-toolbar-compact>[data-plan-map].active {background:#096c64!important;color:#fff!important;border-color:#096c64!important}
-html body #dashboard #view>.plan-record-panel .plan-toolbar-compact>.plan-print-menu {min-width:0!important;width:100%!important;max-width:none!important}
-html body #dashboard #view>.plan-record-panel .plan-toolbar-compact>.plan-route-tools {grid-column:1/-1!important}
-html body #dashboard #view>.plan-record-panel .plan-toolbar-compact .plan-print-panel>[data-print=itinerary] {width:100%;min-height:44px;border:0;border-radius:9px;background:#096c64;color:#fff;font:inherit;font-weight:750;padding:10px;cursor:pointer}
+html body #dashboard #view>.plan-record-panel .plan-table-tools.plan-toolbar-compact>[data-plan-map] {background:#e7f5ed!important;color:#21634b!important;border:1px solid #acd2bd!important}
+html body #dashboard #view>.plan-record-panel .plan-table-tools.plan-toolbar-compact>[data-plan-view] {background:#eaf4ff!important;color:#245a80!important;border:1px solid #abcbe5!important}
+html body #dashboard #view>.plan-record-panel .plan-table-tools.plan-toolbar-compact>[data-sort-plan-time] {background:#f2edfb!important;color:#614781!important;border:1px solid #cbbbe0!important}
+html body #dashboard #view>.plan-record-panel .plan-table-tools.plan-toolbar-compact>.plan-print-menu>summary {background:#fff6df!important;color:#655019!important;border:1px solid #dfc98c!important}
+html body #dashboard #view>.plan-record-panel .plan-table-tools.plan-toolbar-compact>[data-plan-map].active {background:#096c64!important;color:#fff!important;border-color:#096c64!important}
+html body #dashboard #view>.plan-record-panel .plan-table-tools.plan-toolbar-compact>.plan-print-menu {min-width:0!important;width:100%!important;max-width:none!important}
+html body #dashboard #view>.plan-record-panel .plan-table-tools.plan-toolbar-compact>.plan-route-tools {grid-column:1/-1!important}
+html body #dashboard #view>.plan-record-panel .plan-table-tools.plan-toolbar-compact .plan-print-panel>[data-print=itinerary] {width:100%;min-height:44px;border:0;border-radius:9px;background:#096c64;color:#fff;font:inherit;font-weight:750;padding:10px;cursor:pointer}
 @media(max-width:760px) {
- html body #dashboard #view>.plan-record-panel .plan-toolbar-compact {max-width:none!important}
- html body #dashboard #view>.plan-record-panel .plan-toolbar-compact>.plan-tool,
- html body #dashboard #view>.plan-record-panel .plan-toolbar-compact>.plan-print-menu>summary {font-size:11px!important}
- html body #dashboard #view>.plan-record-panel .plan-toolbar-compact .plan-print-panel {position:fixed!important;left:12px!important;right:12px!important;top:auto!important;bottom:calc(env(safe-area-inset-bottom) + 84px)!important;width:auto!important;max-width:none!important;max-height:60dvh!important;overflow:auto!important;box-sizing:border-box!important;z-index:95!important}
+ html body #dashboard #view>.plan-record-panel .plan-table-tools.plan-toolbar-compact {max-width:none!important}
+ html body #dashboard #view>.plan-record-panel .plan-table-tools.plan-toolbar-compact>.plan-tool,
+ html body #dashboard #view>.plan-record-panel .plan-table-tools.plan-toolbar-compact>.plan-print-menu>summary {font-size:11px!important}
+ html body #dashboard #view>.plan-record-panel .plan-table-tools.plan-toolbar-compact .plan-print-panel {position:fixed!important;left:12px!important;right:12px!important;top:auto!important;bottom:calc(env(safe-area-inset-bottom) + 84px)!important;width:auto!important;max-width:none!important;max-height:60dvh!important;overflow:auto!important;box-sizing:border-box!important;z-index:95!important}
 }
-html[data-theme=dark] body #dashboard #view>.plan-record-panel .plan-toolbar-compact>[data-plan-map]:not(.active) {background:#243c31!important;color:#bdebd1!important;border-color:#588a72!important}
-html[data-theme=dark] body #dashboard #view>.plan-record-panel .plan-toolbar-compact>[data-plan-view] {background:#243847!important;color:#bdddff!important;border-color:#5c88a8!important}
-html[data-theme=dark] body #dashboard #view>.plan-record-panel .plan-toolbar-compact>[data-sort-plan-time] {background:#342e43!important;color:#ddc8f9!important;border-color:#857199!important}
-html[data-theme=dark] body #dashboard #view>.plan-record-panel .plan-toolbar-compact>.plan-print-menu>summary {background:#393526!important;color:#f6dda0!important;border-color:#8d7a48!important}
+html[data-theme=dark] body #dashboard #view>.plan-record-panel .plan-table-tools.plan-toolbar-compact>[data-plan-map]:not(.active) {background:#243c31!important;color:#bdebd1!important;border-color:#588a72!important}
+html[data-theme=dark] body #dashboard #view>.plan-record-panel .plan-table-tools.plan-toolbar-compact>[data-plan-view] {background:#243847!important;color:#bdddff!important;border-color:#5c88a8!important}
+html[data-theme=dark] body #dashboard #view>.plan-record-panel .plan-table-tools.plan-toolbar-compact>[data-sort-plan-time] {background:#342e43!important;color:#ddc8f9!important;border-color:#857199!important}
+html[data-theme=dark] body #dashboard #view>.plan-record-panel .plan-table-tools.plan-toolbar-compact>.plan-print-menu>summary {background:#393526!important;color:#f6dda0!important;border-color:#8d7a48!important}
