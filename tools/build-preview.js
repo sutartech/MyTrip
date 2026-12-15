@@ -54,7 +54,7 @@ fs.writeFileSync(sw,fs.readFileSync(sw,"utf8").replace(/const STATIC_CACHE = "([
 // GitHub Pages does not process _headers; apply restrictions in HTML as well.
 for (const file of ["index.html", "quick-expense/index.html"]) {
   const dest = path.join(out, file);
-  let html = fs.readFileSync(dest, "utf8");
+  let html = fs.readFileSync(dest, "utf8").replaceAll("app.runtime.js?", "app.js?").replaceAll("app.runtime.css?", "app.css?").replaceAll("journey.runtime.css?", "journey.css?");
   html = html.replace("<head>", "<head>\n<meta http-equiv=\"Content-Security-Policy\" content=\"connect-src 'self'; form-action 'none'\">\n<style>#accessScreen #accountLoginForm,#accessScreen #otpLoginForm,#accessScreen #joinForm,#accessScreen #joinTesterButton,#accessScreen #showCreateButton,#accessScreen #testerFeedbackButton,#accessScreen #clearAppCache,#accessScreen .tester-start small{display:none!important}</style>")
     .replace('<link rel="manifest" href="manifest.webmanifest">', '')
     .replace('<link rel="manifest" href="quick-expense/manifest.webmanifest">', '');

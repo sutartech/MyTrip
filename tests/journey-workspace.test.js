@@ -30,8 +30,8 @@ test("Waiting row corrections leave the original saved bill and balance inputs i
 });
 test("Dashboard and Quick Expense cache the scoped design sheet at the release version",()=>{
  const version=source.match(/const frontendVersion = "([^"]+)"/)[1];
- for(const file of ["index.html","quick-expense/index.html","sw.js"]){assert.ok(fs.readFileSync(path.join(__dirname,"..",file),"utf8").includes(`journey.css?v=${version}`),file);}
- const build=fs.readFileSync(path.join(__dirname,"../tools/build-separate-quick-app.js"),"utf8");assert.ok(build.includes('${main}journey.css?v=${version}'));
+ for(const file of ["index.html","quick-expense/index.html","sw.js"]){assert.ok(fs.readFileSync(path.join(__dirname,"..",file),"utf8").includes(`journey.runtime.css?v=${version}`),file);}
+ const build=fs.readFileSync(path.join(__dirname,"../tools/build-separate-quick-app.js"),"utf8");assert.ok(build.includes('${main}journey.runtime.css?v=${version}'));
 });
 
 test("Simple Premium budget respects expense access and reports overspending accurately",()=>{

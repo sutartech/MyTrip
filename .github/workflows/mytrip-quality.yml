@@ -17,7 +17,15 @@ jobs:
         with:
           node-version: '22'
       - name: Install test and build dependencies
-        run: npm install --prefix "$RUNNER_TEMP/mytrip-qa" jsdom@26 sharp --ignore-scripts --no-audit --no-fund
+        run: npm install --prefix "$RUNNER_TEMP/mytrip-qa" jsdom@26 sharp terser@5.51.4 clean-css@5.3.3 --ignore-scripts --no-audit --no-fund
+      - name: Verify compact browser assets
+        env:
+          MYTRIP_BUILD_DEPENDENCIES: ${{ runner.temp }}/mytrip-qa/node_modules
+        run: node tools/build-runtime.js --check
+      - name: Runtime speed regression tests
+        env:
+          MYTRIP_TEST_DEPENDENCIES: ${{ runner.temp }}/mytrip-qa/node_modules
+        run: node --test tests/runtime-speed.test.js
       - name: Build separate Quick Expense package
         env:
           MYTRIP_BUILD_DEPENDENCIES: ${{ runner.temp }}/mytrip-qa/node_modules

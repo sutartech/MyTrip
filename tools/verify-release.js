@@ -5,7 +5,7 @@ const path = require("path");
 const root = path.resolve(__dirname, "..");
 const read = file => fs.readFileSync(path.join(root, file), "utf8");
 const required = [
-  "index.html", "app.css", "journey.css", "app.js", "sw.js", "config.js",
+  "index.html", "app.css", "journey.css", "app.js", "app.runtime.js", "app.runtime.css", "journey.runtime.css", "sw.js", "config.js",
   "manifest.webmanifest", "quick-expense.webmanifest", "quick-expense-install.html",
   "quick-expense/index.html", "quick-expense/install.html", "quick-expense/manifest.webmanifest",
   "receipt-parser.js", "receipt-scan.js", "ocr/vendor/tesseract.min.js", "ocr/vendor/worker.min.js",
@@ -32,15 +32,15 @@ const fe = app.split('const frontendVersion = "')[1]?.split('"')[0];
 const be = app.split('const requiredBackendVersion = "')[1]?.split('"')[0];
 check(Boolean(fe), `frontend version is declared (${fe || "missing"})`);
 check(Boolean(be), `minimum backend compatibility version is declared (${be || "missing"})`);
-check(html.includes(`app.js?v=${fe}`) && html.includes(`app.css?v=${fe}`), "HTML cache-bust versions match frontend");
+check(html.includes(`app.runtime.js?v=${fe}`) && html.includes(`app.runtime.css?v=${fe}`), "HTML cache-bust versions match frontend");
 check(html.includes(`config.js?v=${fe}`), "config.js cache-bust version matches frontend");
 const visibleVersions = [...html.matchAll(/v\d+\.\d+\.\d+/g)].map(match => match[0]);
 check(visibleVersions.every(version => version === `v${fe}`), "all visible HTML frontend version labels match the running bundle");
 const quickVisibleVersions = [...quickHtml.matchAll(/v\d+\.\d+\.\d+/g)].map(match => match[0]);
 check(quickHtml.includes(`config.js?v=${fe}`) && quickVisibleVersions.every(version => version === `v${fe}`), "Quick Expense version labels and config cache tag match the running bundle");
 check(quickInstall.includes('href="./quick-expense/manifest.webmanifest"'), "Quick Expense installer uses the same-origin nested manifest");
-check(quickSw.includes(`mytrip-quick-separate-v${fe}`) && quickSw.includes(`app.js?v=${fe}`) && quickSw.includes(`app.css?v=${fe}`), "separate Quick Expense worker references the current shared frontend assets");
-check(sw.includes(`mytrip-static-v${fe}`) && sw.includes(`app.js?v=${fe}`) && sw.includes(`app.css?v=${fe}`), "service-worker cache and asset versions match frontend");
+check(quickSw.includes(`mytrip-quick-separate-v${fe}`) && quickSw.includes(`app.js?v=${fe}`) && quickSw.includes(`app.runtime.css?v=${fe}`), "separate Quick Expense worker references the current shared frontend assets");
+check(sw.includes(`mytrip-static-v${fe}`) && sw.includes(`app.runtime.js?v=${fe}`) && sw.includes(`app.runtime.css?v=${fe}`), "service-worker cache and asset versions match frontend");
 check(config.includes("https://script.google.com/macros/s/") && config.includes("/exec"), "Google Apps Script endpoint is configured");
 const quick = JSON.parse(read("quick-expense/manifest.webmanifest")), normal = JSON.parse(read("manifest.webmanifest"));
 check(quick.id !== normal.id, "Quick Expense has a separate PWA identity");

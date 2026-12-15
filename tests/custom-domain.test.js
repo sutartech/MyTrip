@@ -70,7 +70,7 @@ test("mobile readability stylesheet is loaded last and available offline", () =>
   for (const file of ["index.html", "quick-expense/index.html"]) {
     const html = read(file);
     const mobile = html.indexOf('href="mobile-accessibility.css?v=5"');
-    assert.ok(mobile > html.indexOf('href="journey.css?v='));
+    assert.ok(mobile > html.indexOf('href="journey.runtime.css?v='));
     assert.ok(mobile < html.indexOf("</head>"));
   }
   for (const file of ["sw.js","quick-expense/sw.js","tools/separate-quick-app/sw.js","tools/build-separate-quick-app.js"]) assert.ok(read(file).includes("mobile-accessibility.css?v=5"));

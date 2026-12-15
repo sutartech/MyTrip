@@ -6,21 +6,21 @@ const fs = require("node:fs");
 const path = require("node:path");
 function setup(file, scope) {
   const handlers = {}, store = new Map();
-  let online = true, body = "main", status = 200, redirected = false, type = "text/html", failWrite = false, calls = 0;
+  let online = true, body = "main", status = 200, redirected = false, type = "text/html", failWrite = false, stall = false, calls = 0;
   const abs = key => new URL(typeof key === "string" ? key : key.url, scope).href;
   const cache = {match: async key => store.get(abs(key))?.clone(), put: async (key,response) => {if(failWrite) throw Error("cache write failed"); store.set(abs(key),response.clone());}};
   const self = {location:new URL("sw.js", scope),registration:{scope},addEventListener:(name,fn)=>handlers[name]=fn};
   const fetched = [];
   const fetch = async request => {
     fetched.push(abs(request));
-    calls++; if (!online) throw Error("offline");
+    calls++; if (stall) return new Promise(() => {}); if (!online) throw Error("offline");
     const response = new Response(body,{status,headers:{"content-type":type}});
     if (redirected) Object.defineProperty(response,"redirected",{value:true});
     return response;
   };
   vm.runInNewContext(fs.readFileSync(path.join(__dirname,"..",file),"utf8"),{self,URL,Response,fetch,caches:{open:async()=>cache},setTimeout,clearTimeout});
   return {
-    state(next) {({online=online,body=body,status=status,redirected=redirected,type=type,failWrite=failWrite}=next);},
+    state(next) {({online=online,body=body,status=status,redirected=redirected,type=type,failWrite=failWrite,stall=stall}=next);},
     fetched, get calls(){return calls;},
     async navigate(route, mode="navigate") {
       let pending; const background=[];
@@ -32,7 +32,7 @@ function setup(file, scope) {
   };
 }
 for(const scope of ["https://mytrip.sutartech.com/","https://sutartech.github.io/MyTrip/"]) {
-  for (const previous of ["4.100.27", "4.100.28", "4.100.29", "4.100.30", "4.100.31", "4.100.32", "4.100.33", "4.100.34", "4.100.35", "4.100.36", "4.100.37", "4.100.38", "4.100.39", "4.100.40", "4.100.41", "4.100.42", "4.100.43", "4.100.44", "4.100.45", "4.100.46", "4.100.47", "4.100.48", "4.100.49", "4.100.50"]) test("Android " + previous + " loads the current header and plan actions, including offline: "+scope, async () => {
+  for (const previous of ["4.100.27", "4.100.28", "4.100.29", "4.100.30", "4.100.31", "4.100.32", "4.100.33", "4.100.34", "4.100.35", "4.100.36", "4.100.37", "4.100.38", "4.100.39", "4.100.40", "4.100.41", "4.100.42", "4.100.43", "4.100.44", "4.100.45", "4.100.46", "4.100.47", "4.100.48", "4.100.49", "4.100.50", "4.100.51"]) test("Android " + previous + " loads the current header and plan actions, including offline: "+scope, async () => {
     const w = setup("sw.js", scope);
     const source = fs.readFileSync(path.join(__dirname, "../app.js"), "utf8");
     const version = source.match(/const frontendVersion = "([^"]+)"/)[1];
@@ -66,7 +66,7 @@ for(const scope of ["https://mytrip.sutartech.com/","https://sutartech.github.io
   test("failed or redirected navigation does not replace saved main screen: "+scope,async()=>{
     const w=setup("sw.js",scope);
     w.state({body:"dashboard"}); await w.navigate("");
-    w.state({body:"not found",status:404}); assert.equal((await w.navigate("")).status,404);
+    w.state({body:"not found",status:404}); assert.equal((await w.navigate("")).body,"dashboard");
     w.state({body:"redirected",status:200,redirected:true}); await w.navigate("");
     w.state({online:false}); assert.equal((await w.navigate("")).body,"dashboard");
   });
@@ -158,3 +158,28 @@ for (const [file,scope] of [["quick-expense/sw.js","https://sutartech.github.io/
     assert.equal(await w.navigate("other.html"),null);
   });
 }
+
+for (const scope of ["https://mytrip.sutartech.com/", "https://sutartech.github.io/MyTrip/"]) {
+ test("Saved shell and immutable assets do not wait for a stalled network: " + scope, async () => {
+  const w = setup("sw.js", scope);
+  await w.navigate("");
+  const version = fs.readFileSync(path.join(__dirname,"../app.js"),"utf8").match(/const frontendVersion = "([^"]+)"/)[1];
+  const script = "app.runtime.js?v=" + version;
+  w.state({type:"application/javascript",body:"compact release"}); await w.navigate(script,"cors");
+  const calls = w.calls;
+  w.state({stall:true});
+  let timer;
+  try {
+   const results = await Promise.race([Promise.all([w.navigate("?source=android"),w.navigate(script,"cors")]),new Promise((_,reject)=>{timer=setTimeout(()=>reject(new Error("cached startup waited for network")),100);})]);
+   assert.equal(results[0].body,"main"); assert.equal(results[1].body,"compact release"); assert.equal(w.calls,calls);
+  } finally {clearTimeout(timer);}
+ });
+}
+test("An incomplete release cannot activate a mixed shell and script version", async () => {
+ const handlers = {}; let activated = false;
+ const self = {location:new URL("https://mytrip.sutartech.com/sw.js"),registration:{scope:"https://mytrip.sutartech.com/"},addEventListener:(name,fn)=>handlers[name]=fn,skipWaiting:async()=>{activated=true;}};
+ const cache = {put:async()=>{},add:async()=>{}};
+ vm.runInNewContext(fs.readFileSync(path.join(__dirname,"../sw.js"),"utf8"), {self,URL,Response,Request,caches:{open:async()=>cache},fetch:async url=>new Response(String(url).endsWith("index.html") ? "<html>previous release</html>" : "asset",{headers:{"content-type":String(url).includes(".js?")?"application/javascript":String(url).includes(".css?")?"text/css":"text/html"}}),setTimeout,clearTimeout});
+ let installation; handlers.install({waitUntil:p=>installation=p});
+ await assert.rejects(installation,/version mismatch/); assert.equal(activated,false);
+});

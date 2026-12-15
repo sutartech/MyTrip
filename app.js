@@ -8,7 +8,7 @@
   const legacySavedLoginStorageKey = "mytrip_saved_account_login_v1";
   const obsoleteTabPasswordStorageKey = "mytrip_tab_password_v1";
   const quickExpenseShortcutStorageKey = quickExpenseStandalone ? "mytrip_separate_quick_expense_v1" : "mytrip_quick_expense_shortcut_v1";
-  const frontendVersion = "4.100.51";
+  const frontendVersion = "4.100.52";
   // Android wrappers may retain an older HTML shell even after app.js updates.
   // Install the matching responsive rules with the script itself.
   (function ensureMobileOverviewStyles() {
@@ -1230,7 +1230,7 @@ html body #dashboard #view .plan-card-actions>button:active{filter:brightness(.9
   function setTab(tab) {
     const allowed = { itinerary: canViewItinerary(), documents: canViewItinerary(), experiences: canViewExperiences(), photos: true, places: canViewPlaces(), expenses: canViewExpenses(), people: canViewTravellers(), print: canPrintReports() };
     if (allowed[tab] === false) return toast("This feature is hidden for your Traveller ID by the Administrator", true);
-    state.tab = tab; persistSession(true); mtFadeView(); try { (document.scrollingElement || document.documentElement).scrollTo({ top: 0, behavior: "instant" in document.documentElement.style ? "instant" : "auto" }); } catch { try { window.scrollTo(0, 0); } catch {} } $("#crumbLabel").textContent = labels[tab];
+    state.tab = tab; persistSession(true); try { (document.scrollingElement || document.documentElement).scrollTo({ top: 0, behavior: "instant" in document.documentElement.style ? "instant" : "auto" }); } catch { try { window.scrollTo(0, 0); } catch {} } $("#crumbLabel").textContent = labels[tab];
     $$('[data-tab]').forEach((button) => {
       const active = button.dataset.tab === tab;
       button.classList.toggle("active", active);
@@ -1531,6 +1531,7 @@ html body #dashboard #view .plan-card-actions>button:active{filter:brightness(.9
     if (event.target.closest("[data-mt-sticky]") && typeof openStickyPanel === "function") openStickyPanel();
   });
   let mtPhoneWas = mtIsPhone();
+  let mtTabletWas = window.matchMedia("(min-width: 761px) and (max-width: 1100px)").matches;
   let responsiveRenderPending = false;
   function refreshResponsiveView() {
     if (!responsiveRenderPending || !state.data) return;
@@ -1540,6 +1541,8 @@ html body #dashboard #view .plan-card-actions>button:active{filter:brightness(.9
   }
   addEventListener("resize", () => {
     const phone = mtIsPhone();
+    const tablet = window.matchMedia("(min-width: 761px) and (max-width: 1100px)").matches;
+    if (tablet !== mtTabletWas) { mtTabletWas = tablet; if (compactNavigationState === null) applyCompactNavigation(); }
     if (phone === mtPhoneWas) return;
     mtPhoneWas = phone;
     responsiveRenderPending = true;
@@ -3886,9 +3889,9 @@ html body #dashboard #view .plan-card-actions>button:active{filter:brightness(.9
 
   // Entry time is independent of the actual bill date; editing a bill does not
   // make it a new entry. Legacy rows without timestamps retain reverse register order.
-  let compactNavigationState = (() => { try { return localStorage.getItem('mytrip_compact_navigation_v1') === 'true'; } catch { return false; } })();
+  let compactNavigationState = (() => { try { const value = localStorage.getItem('mytrip_compact_navigation_v1'); return value === null ? null : value === 'true'; } catch { return null; } })();
   function applyCompactNavigation() {
-    const collapsed = compactNavigationState;
+    const collapsed = compactNavigationState === null ? window.matchMedia("(min-width: 761px) and (max-width: 1100px)").matches : compactNavigationState;
     document.body.classList.toggle('mt-sidebar-collapsed', collapsed);
     let button = document.getElementById('sidebarCompactToggle');
     // Cached Android pages can receive the current scripts before fresh HTML.
@@ -4304,7 +4307,7 @@ html body #dashboard #view .plan-card-actions>button:active{filter:brightness(.9
   });
 
   /* ---------- v4.35.0: motion, night mode, weather, swipe, pull-to-refresh, offline, quick chips ---------- */
-  function mtFadeView() { const v = $("#view"); if (!v) return; v.classList.remove("mt-fade"); void v.offsetWidth; v.classList.add("mt-fade"); }
+  // Tab changes render immediately, without forcing a synchronous layout or replaying a fade.
 
   const themeKey = "mytrip.theme";
   const themeCookieKey = "mytrip_theme";
