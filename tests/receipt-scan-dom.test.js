@@ -1225,3 +1225,21 @@ test("Phone expense More exposes inline row editing and saves the existing entry
   assert.deepEqual(a.errors,[]);
  }finally{a.dispose();}
 });
+
+test("Plan toolbar has four controls and keeps printing inside its menu",async()=>{
+ const a=setup(),q=s=>a.document.querySelector(s);
+ try {
+  a.win.matchMedia=query=>({matches:query==='(max-width: 760px)',addEventListener(){},removeEventListener(){},addListener(){}});
+  q('#previewDemoButton').click();await tick();q('[data-open-admin-trip="GOA26"]').click();await tick();
+  q('#mtTabbar [data-tab=itinerary]').click();await tick();
+  const toolbar=q('.plan-toolbar-compact');
+  assert.equal(toolbar.querySelectorAll(':scope>button,:scope>details').length,4);
+  assert.equal(toolbar.querySelector(':scope>[data-print="itinerary"]'),null);
+  const menu=toolbar.querySelector('details');assert.match(menu.querySelector('summary').textContent,/Print/);
+  menu.querySelector('summary').click();assert.ok(menu.open);
+  assert.ok(menu.querySelector('[data-print="itinerary"]'));
+  assert.ok(menu.querySelector('[data-reset-plan-columns]'));
+  assert.match(toolbar.querySelector('[data-plan-view]').getAttribute('aria-label'),/Switch to/);
+  assert.deepEqual(a.errors,[]);
+ }finally{a.dispose();}
+});
