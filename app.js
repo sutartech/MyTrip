@@ -8,7 +8,7 @@
   const legacySavedLoginStorageKey = "mytrip_saved_account_login_v1";
   const obsoleteTabPasswordStorageKey = "mytrip_tab_password_v1";
   const quickExpenseShortcutStorageKey = quickExpenseStandalone ? "mytrip_separate_quick_expense_v1" : "mytrip_quick_expense_shortcut_v1";
-  const frontendVersion = "4.100.38";
+  const frontendVersion = "4.100.39";
   // Android wrappers may retain an older HTML shell even after app.js updates.
   // Install the matching responsive rules with the script itself.
   (function ensureMobileOverviewStyles() {
@@ -3876,7 +3876,20 @@ html body #dashboard #view .plan-card-actions>button:active{filter:brightness(.9
   function applyCompactNavigation() {
     const collapsed = compactNavigationState;
     document.body.classList.toggle('mt-sidebar-collapsed', collapsed);
-    const button = document.getElementById('sidebarCompactToggle');
+    let button = document.getElementById('sidebarCompactToggle');
+    // Cached Android pages can receive the current scripts before fresh HTML.
+    if (!button) {
+      const brand = document.querySelector('#dashboard .sidebar .brand');
+      if (brand) {
+        let row = brand.closest('.sidebar-brand-row');
+        if (!row) {
+          row = document.createElement('div');row.className = 'sidebar-brand-row';
+          brand.before(row);row.appendChild(brand);
+        }
+        button = document.createElement('button');button.type = 'button';button.id = 'sidebarCompactToggle';
+        button.setAttribute('aria-controls','mainNav');row.appendChild(button);
+      }
+    }
     if (button) {
       button.setAttribute('aria-expanded', String(!collapsed));
       button.setAttribute('aria-label', collapsed ? 'Expand navigation menu' : 'Collapse navigation menu');

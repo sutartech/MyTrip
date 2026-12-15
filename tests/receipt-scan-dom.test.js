@@ -1145,6 +1145,9 @@ test("Quick Find reveals plans and places, clears hiding day filters and include
 test("Optional sorting keeps the Money totals unchanged and compact navigation retains accessible labels",async()=>{
  const a=setup(),q=s=>a.document.querySelector(s);
  try {
+  const oldBrand=q(".sidebar-brand-row .brand"), oldRow=q(".sidebar-brand-row");
+  oldRow.before(oldBrand);oldRow.remove();
+  assert.equal(q("#sidebarCompactToggle"),null);
   q("#previewDemoButton").click();await tick();q('[data-open-admin-trip="GOA26"]').click();await tick();
   q('#mainNav [data-tab="expenses"]').click();await tick();
   const before=q(".spent-card").textContent;
