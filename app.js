@@ -8,7 +8,7 @@
   const legacySavedLoginStorageKey = "mytrip_saved_account_login_v1";
   const obsoleteTabPasswordStorageKey = "mytrip_tab_password_v1";
   const quickExpenseShortcutStorageKey = quickExpenseStandalone ? "mytrip_separate_quick_expense_v1" : "mytrip_quick_expense_shortcut_v1";
-  const frontendVersion = "4.100.34";
+  const frontendVersion = "4.100.35";
   // Android wrappers may retain an older HTML shell even after app.js updates.
   // Install the matching responsive rules with the script itself.
   (function ensureMobileOverviewStyles() {
@@ -2932,6 +2932,10 @@ html body #dashboard #view .plan-card-actions>button:active{filter:brightness(.9
     return interactive ? `<details class="family-division"><summary><b>Share breakdown</b><small>Common, selected and own bills</small></summary>${table}</details>` : `<section class="family-division-print"><h3>Family division</h3>${table}</section>`;
   }
   function renderExpenseSharingSummary(interactive = true) {
+    if (interactive && !settleShown()) {
+      const groups = shareUnits(), family = groups.some(group => group.length > 1);
+      return `<section class="family-overview"><div class="family-title"><h2>Families &amp; sharing</h2><span>${groups.length} ${family ? "family shares" : "travellers"}</span></div><p>Record who shares each bill during travel. Final shares and who pays whom will appear in Settle Up after the trip.</p>${isAdmin() ? '<button type="button" class="family-setup" data-split-members>Set up or edit families</button>' : ""}<ul>${groups.map(group => `<li><b>${esc(group[0])}${group.length > 1 ? " family" : ""}</b>${group.length > 1 ? " · " + group.map(esc).join(" · ") : ""}</li>`).join("")}</ul></section>`;
+    }
     const model = expenseSharingModel();
     const selected = model.categories.some(category => category.key === state.expenseSharingFilter) ? state.expenseSharingFilter : "any";
     const rows = model.others.map(category => `<div class="sharing-breakdown-row ${category.kind}" data-sharing-key="${esc(category.key)}" title="${esc(category.detail)}"><span><b>${esc(category.label)}</b><small>${category.count} ${category.count === 1 ? "expense" : "expenses"}</small></span><strong>${money.format(category.cents / 100)}</strong></div>`).join("") || `<p>No expenses with a different sharing arrangement.</p>`;
@@ -3355,8 +3359,8 @@ html body #dashboard #view .plan-card-actions>button:active{filter:brightness(.9
       return `<article class="money-balance-card settle-person" data-balance-kind="${balancesVisible ? status : "hidden"}">
         <header><span class="settle-name">${avatarSlot({ name: person.lead })}<b class="money-balance-name">${esc(person.name)}</b></span>${!person.shares ? '<small class="money-no-share">Not sharing bills</small>' : ""}</header>
         ${person.members.length > 1 ? `<p class="money-family-members">${person.members.map(esc).join(" · ")}</p>` : ""}
-        <dl class="money-balance-values"><div><dt>Paid for bills</dt><dd>${money.format(person.paid)}</dd></div><div><dt>Expense share</dt><dd>${money.format(person.owed)}</dd></div></dl>
-        ${balancesVisible ? `<div class="money-net"><span>${clear ? "Balance clear" : person.net > 0 ? "To receive" : "To pay"}</span><strong class="${clear ? "settle-clear" : person.net > 0 ? "settle-get" : "settle-owe"}">${clear ? "✓ Settled" : money.format(Math.abs(person.net))}</strong></div>` : '<p class="money-balance-note">Current balance appears in Settle Up when available.</p>'}
+        <dl class="money-balance-values"><div><dt>Paid for bills</dt><dd>${money.format(person.paid)}</dd></div>${settleShown() ? `<div><dt>Expense share</dt><dd>${money.format(person.owed)}</dd></div>` : ""}</dl>
+        ${balancesVisible ? `<div class="money-net"><span>${clear ? "Balance clear" : person.net > 0 ? "To receive" : "To pay"}</span><strong class="${clear ? "settle-clear" : person.net > 0 ? "settle-get" : "settle-owe"}">${clear ? "✓ Settled" : money.format(Math.abs(person.net))}</strong></div>` : '<p class="money-balance-note">Final shares and balances appear in Settle Up after the trip.</p>'}
         ${person.members.length > 1 ? `<details class="money-contributions"><summary>Who paid in this family</summary><ul>${person.members.map(name => `<li><span>${esc(name)}</span><b>${money.format((paid.get(name.toLowerCase())?.cents || 0) / 100)}</b></li>`).join("")}</ul><p>The family has one expense share. Each payment is credited to the member who made it.</p></details>` : ""}
       </article>`;
     }).join("")}</div>`;
@@ -3379,7 +3383,7 @@ html body #dashboard #view .plan-card-actions>button:active{filter:brightness(.9
         ${rows.length ? `<ul class="money-category-list">${rows.map(([name,cents]) => `<li><div><b>${esc(name)}</b><strong>${money.format(cents/100)}</strong></div><span class="money-category-track" aria-hidden="true"><i style="width:${total > 0 ? Math.min(100, Math.max(0, cents / (total*100) * 100)) : 0}%"></i></span></li>`).join("")}</ul>` : '<p>Add a bill to see category totals.</p>'}
       </section>
       <section class="money-overview-card money-overview-settlement"><span class="kicker">SETTLEMENT</span><h3>${!available ? "Settlement later" : !plan ? "Checking repayments" : outstanding > 0 ? "Still to settle" : total ? "Balances clear" : "No expenses yet"}</h3>
-        ${plan && (total || state.data.settlements?.length) ? `<strong class="money-outstanding-total">${money.format(outstanding)}</strong><p>${plan.transfers.length ? `${plan.transfers.length} suggested payment${plan.transfers.length===1?"":"s"} · after recorded repayments` : 'No outstanding payments.'}</p>` : `<p>${available ? "Saved repayments are checked before showing the current balance." : "Settlement becomes available after the trip or when the administrator shows it."}</p>`}
+        ${plan && (total || state.data.settlements?.length) ? `<strong class="money-outstanding-total">${money.format(outstanding)}</strong><p>${plan.transfers.length ? `${plan.transfers.length} suggested payment${plan.transfers.length===1?"":"s"} · after recorded repayments` : 'No outstanding payments.'}</p>` : `<p>${available ? "Saved repayments are checked before showing the current balance." : "Final division and who pays whom appear after the trip."}</p>`}
         ${available || isAdmin() ? '<button type="button" data-expense-jump="settle">Open Settle Up →</button>' : ""}
         <button type="button" data-expense-jump="division">Families &amp; bill sharing →</button>
       </section></div></details>
@@ -3823,7 +3827,7 @@ html body #dashboard #view .plan-card-actions>button:active{filter:brightness(.9
     const content = view === "expenses" ? `<div class="money-workspace-grid"><div class="money-register-column">${journeyQueuedExpenses()}${bills}<details class="mp-disclosure sp-details"><summary>Expense tools &amp; cash ledger</summary><div class="journey-expense-actions">${actions}<button type="button" data-expense-jump="cash">Borrowed &amp; returned →</button></div></details></div>${renderMoneyOverview(total, budget, phone)}</div>`
       : view === "cash" ? `<section class="cash-ledger-modal"><h2>Borrowed &amp; returned</h2>${cashLedgerContents()}</section>`
       : view === "tools" ? `<section class="journey-view-intro"><h2>Money tools</h2>${actions ? `<div class="journey-expense-actions">${actions}</div>` : ""}<h3>Spending by category and day</h3>${renderSpendChart(total, budget) || "<p>Add an expense to see spending trends.</p>"}</section>`
-      : view === "paid" ? `<section class="traveller-expense-panel" data-expense-paid-panel><div class="traveller-expense-heading"><div><span class="kicker">WHO PAID</span><h2>Money advanced for trip bills</h2><p>Each bill is credited to the person who paid. Family division shows who shares the cost.</p></div><strong>${money.format(total)}</strong></div>${moneyBalanceCards(settleUpPlan(), settleShown() && state.settlementDataFresh !== false)}<details class="money-paid-bills"><summary>Bills grouped by payer</summary>${renderExpensePaidBreakdown(state.data.expenses)}</details><p class="money-balance-note">Paid for bills excludes repayments and borrowing. ${state.settlementDataFresh === false ? "Checking saved repayments before showing current balances." : "Current balances include recorded repayments."}</p></section>${renderCashLedger()}`
+      : view === "paid" ? `<section class="traveller-expense-panel" data-expense-paid-panel><div class="traveller-expense-heading"><div><span class="kicker">WHO PAID</span><h2>Who paid for trip bills</h2><p>Each bill is credited to the person who paid. Family division shows who shares the cost.</p></div><strong>${money.format(total)}</strong></div>${moneyBalanceCards(settleUpPlan(), settleShown() && state.settlementDataFresh !== false)}<details class="money-paid-bills"><summary>Bills grouped by payer</summary>${renderExpensePaidBreakdown(state.data.expenses)}</details><p class="money-balance-note">Paid for bills excludes repayments and borrowing. ${state.settlementDataFresh === false ? "Checking saved repayments before showing current balances." : "Current balances include recorded repayments."}</p></section>${renderCashLedger()}`
       : view === "division" ? renderExpenseSharingSummary()
       : `${renderSettleUp() || `<section class="journey-view-intro"><h2>No settlement yet</h2><p>Who owes whom will appear once shared expenses are recorded and settlement is visible for your account.</p></section>`}${renderPostSettlementActions() ? `<details class="journey-corrections"><summary>Corrections after settlement</summary>${renderPostSettlementActions()}</details>` : ""}${renderCashLedger()}`;
     return `<div class="journey-expenses">${heading("", "Money", "", "expense")}<section class="journey-money-summary" aria-label="Whole-trip expense summary"><article class="spent-card"><small>TRIP EXPENSES</small><strong>${money.format(total)}</strong><span>${state.data.expenses.length} saved bills</span></article><article class="money-summary-budget"><small>TRIP BUDGET</small><strong>${budget ? money.format(budget) : "Not set"}</strong><span>Planned spending</span></article><article class="${left < 0 ? "money-summary-over" : "money-summary-left"}"><small>${left < 0 ? "OVER BUDGET" : "BUDGET LEFT"}</small><strong>${budget ? money.format(Math.abs(left)) : "—"}</strong><span>${budget ? "All saved bills" : "Set a budget in Manage trip"}</span></article></section>${expenseViewShortcuts()}<section class="journey-expense-view" data-expense-view="${view}" aria-label="${{expenses:"Expenses",paid:"Who Paid",division:"Family Division",settle:"Settle Up",cash:"Borrowed and returned",tools:"Money tools"}[view]}">${content}</section></div>`;
@@ -8065,22 +8069,10 @@ html body #dashboard #view .plan-card-actions>button:active{filter:brightness(.9
     if (!chosen.length) { preview.textContent = "Select at least one share before saving."; return; }
     const payer = String(form.elements.paidBy?.value || "").trim();
     const payerGroup = groups.find(g => g.some(name => name.toLowerCase() === payer.toLowerCase()));
-    const credit = !payer || !familyKnown ? "" : `${esc(payer)} paid${amount > 0 ? " " + money.format(amount) : ""}. ${chosen.includes(payerGroup) ? (payerGroup.length > 1 ? "Their family shares the cost." : "They also share the cost.") : "They have no share of this bill."}`;
+    const credit = !payer || !familyKnown ? "" : `${esc(payer)} pays this bill. ${chosen.includes(payerGroup) ? (payerGroup.length > 1 ? "Their family shares the cost." : "They also share the cost.") : "They have no share of this bill."}`;
     const excluded = groups.filter((_, index) => !picked.has(index)).map((group) => group.length > 1 ? `${group[0]} family` : group[0]);
-    preview.innerHTML = `<b>${chosen.length} of ${groups.length} shares selected</b>${credit ? `<small>${credit}</small>` : ""}${excluded.length ? `<small>Excluded from this bill · ${excluded.map(esc).join(", ")}</small>` : ""}${familyKnown ? "" : "<small>Exact family shares will appear after the backend update.</small>"}`;
-    if (familyKnown && valid) {
-      const units = chosen.map(members => ({ members, name: members.length > 1 ? `${members[0]} family` : members[0] }));
-      const allocations = expenseShareAllocations({ amount }, units);
-      if (shareLabel && form.dataset.form === "expense" && allocations.length > 1) {
-        // Only quote an equal amount when the total divides exactly to the paise.
-        const max = allocations[0].amount, min = allocations[allocations.length - 1].amount;
-        const value = document.createElement("span");
-        value.className = "expense-each";
-        value.textContent = min === max ? `${money.format(min)} each` : `${money.format(min)}–${money.format(max)}`;
-        shareLabel.appendChild(value);
-      }
-      preview.innerHTML += `<div class="quick-exact-shares">${allocations.map(({ unit, amount: share }) => `<span>${esc(unit.name)}: <b>${money.format(share)}</b></span>`).join("")}</div>`;
-    }
+    preview.innerHTML = `<b>${chosen.length} of ${groups.length} shares selected</b>${credit ? `<small>${credit}</small>` : ""}${excluded.length ? `<small>Excluded from this bill · ${excluded.map(esc).join(", ")}</small>` : ""}${familyKnown ? "" : "<small>Family selections are checked when the bill is saved.</small>"}`;
+
   }
 
   function prepareExpenseSharing(form, record = {}) {

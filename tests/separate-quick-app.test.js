@@ -135,7 +135,7 @@ test("Configured family groups exclude the payer family and preserve whole-famil
  f.elements.amount.value="100.01";f.elements.label.value="Two-family dinner";f.elements.paidBy.value="C";
  f.querySelector('[name="sharedUnit"][value="2"]').checked=false;
  f.dispatchEvent(new app.win.Event("change",{bubbles:true}));
- assert.match(f.querySelector('.quick-exact-shares').textContent,/50.01/);
+ assert.equal(f.querySelector('.quick-exact-shares'),null);
  f.dispatchEvent(new app.win.Event("submit",{bubbles:true,cancelable:true}));await tick();
  const req=app.requests.find(r=>r.action==='quickAddExpense');
  assert.equal(req.record.sharedBy,"A|A2|B|B2");assert.equal(req.record.paidBy,"C");assert.equal(req.record.amount,100.01);

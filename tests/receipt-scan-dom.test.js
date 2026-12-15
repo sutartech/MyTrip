@@ -234,7 +234,7 @@ test("Quick Add → expense → parse → review applies only to draft, not back
     review.dispatchEvent(new app.win.Event("submit", { bubbles: true, cancelable: true }));
     assert.equal(form.elements.amount.value, "1050"); assert.equal(form.elements.label.value, "SEA VIEW CAFE"); assert.equal(form.elements.date.value, "2026-10-25"); assert.equal(form.elements.paidBy.value, payer);
     assert.equal(form.querySelector(".quick-expense-save").textContent,"Save ₹1,050");
-    assert.equal(form.querySelector(".expense-each").textContent,"₹175 each");
+    assert.equal(form.querySelector(".expense-each"),null);
     assert.equal(app.document.querySelector(".bill-scan-layer"), null);
     assert.equal(app.requests.filter(url => /script\.google/.test(url)).length, 0);
     assert.equal(app.errors.length, 0, app.errors.map(error => error.message).join("\n"));
@@ -893,8 +893,8 @@ test("Family division previews three couples, separates the taxi payer and recon
     const picks = [...edit.querySelectorAll('[name="sharedUnit"]')];
     assert.equal(picks.length,3);
     picks[2].click();
-    assert.match(edit.querySelector(".quick-expense-share-preview").textContent,/Neha paid ₹1,200.*no share/);
-    assert.deepEqual([...edit.querySelectorAll(".quick-exact-shares b")].map(n=>n.textContent),["₹600","₹600"]);
+    assert.match(edit.querySelector(".quick-expense-share-preview").textContent,/Neha pays this bill.*no share/);
+    assert.equal(edit.querySelector(".quick-exact-shares"),null);
     await save(edit);
     assert.deepEqual(rows("#view"), [["Sarada family","₹28,140","₹11,016.68"],["Rohan family","₹3,110","₹11,016.67"],["Vikram family","₹1,200","₹10,416.65"]]);
     const again = await openTaxi();
@@ -967,8 +967,8 @@ test("Phone Add expense keeps an excluded payer separate from a family and a sol
     const shares=[...form.querySelectorAll('[name="sharedUnit"]')];
     assert.equal(shares.length,4);
     shares[2].click(); shares[3].click();
-    assert.deepEqual([...form.querySelectorAll(".quick-exact-shares b")].map(n=>n.textContent),["₹50.01","₹50"]);
-    assert.match(form.querySelector(".quick-expense-share-preview").textContent,/Neha paid ₹100.01.*no share/);
+    assert.equal(form.querySelector(".quick-exact-shares"),null);
+    assert.match(form.querySelector(".quick-expense-share-preview").textContent,/Neha pays this bill.*no share/);
     form.dispatchEvent(new app.win.Event("submit",{bubbles:true,cancelable:true})); await tick();
     assert.match(q(".family-totals").textContent,/NehaNot sharing₹100.01₹0/);
     assert.deepEqual([...q(".family-totals tfoot").querySelectorAll("td")].map(n=>n.textContent),["₹32,550.01","₹32,550.01"]);
@@ -976,7 +976,7 @@ test("Phone Add expense keeps an excluded payer separate from a family and a sol
   } finally { app.dispose(); }
 });
 
-test("Quick entry previews rounded shares and opens the next bill with a fresh split",async()=>{
+test("Quick entry keeps share amounts out of the form and opens the next bill with a fresh split",async()=>{
   const a=setup(undefined,{height:432,offsetTop:0,scale:1}), q=s=>a.document.querySelector(s);
   try {
     a.win.matchMedia=query=>({matches:query==="(max-width: 760px)",addEventListener(){},removeEventListener(){},addListener(){},removeListener(){}});
@@ -990,12 +990,12 @@ test("Quick entry previews rounded shares and opens the next bill with a fresh s
     assert.equal(amount.getAttribute("enterkeyhint"),"next");
     assert.equal(q("#modal").style.getPropertyValue("--expense-height"),"432px");
     set("100");
-    assert.equal(q(".expense-each").textContent,"₹16.66–₹16.67");
+    assert.equal(q(".expense-each"),null);
     set("0");
     assert.equal(q(".expense-each"),null);
     assert.equal(q(".quick-expense-save").textContent,"Save expense");
     set("1200");
-    assert.equal(q(".expense-each").textContent,"₹200 each");
+    assert.equal(q(".expense-each"),null);
     assert.equal(q(".quick-expense-save").textContent,"Save ₹1,200");
     const enter=new a.win.KeyboardEvent("keydown",{key:"Enter",bubbles:true,cancelable:true});
     amount.dispatchEvent(enter);
@@ -1005,7 +1005,7 @@ test("Quick entry previews rounded shares and opens the next bill with a fresh s
     paidBy.selectedIndex=1;
     const payer=paidBy.value;
     form.querySelector('[name="sharedUnit"]').click();
-    assert.equal(q(".expense-each").textContent,"₹240 each");
+    assert.equal(q(".expense-each"),null);
     q("[data-again]").click(); await tick();
     const next=q(".mobile-expense-entry");
     assert.notEqual(form,next);

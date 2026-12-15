@@ -48,7 +48,7 @@ test("Family and individual shares reconcile to paise even with a non-sharing pa
 });
 
 test("Balance cards conceal current repayments until settlement is visible and escape family names",()=>{
- const {c}=fixture();
+ const {c}=fixture();c.settleShown=()=>true;
  vm.runInContext(section("moneyBalanceCards","renderMoneyOverview"),c);
  const plan={people:[{name:"<Family>",members:["Sarada","Sarada spouse"],lead:"Sarada",paid:6000,owed:5000,net:1000,shares:true}]};
  const hidden=c.moneyBalanceCards(plan,false), shown=c.moneyBalanceCards(plan,true);
@@ -57,4 +57,8 @@ test("Balance cards conceal current repayments until settlement is visible and e
  assert.ok(shown.includes("To receive")&&shown.includes("₹1,000"));
  assert.ok(shown.includes("&lt;Family&gt;")&&!shown.includes("<Family>"));
  assert.ok(shown.includes("Who paid in this family"));
+ c.settleShown=()=>false;
+ const during=c.moneyBalanceCards(plan,false);
+ assert.ok(!during.includes("Expense share")&&!during.includes("₹5,000")&&!during.includes("money-net"));
+ assert.ok(during.includes("₹6,000")&&during.includes("after the trip"));
 });

@@ -404,7 +404,6 @@ html[data-theme=dark] :is(#view .family-overview,#splitForm) {
 #modal #modalBody .expense-purpose .expense-recent-presets[open]>summary::after {transform:rotate(225deg);margin-top:3px}
 #modal #modalBody .expense-purpose .expense-recent-presets[open]>.expense-preset-strip {padding:7px 0 0!important;min-width:0}
 #modal .mobile-expense-entry .quick-expense-share-disclosure>summary small {overflow-wrap:anywhere}
-#modal .expense-each {display:inline-block;margin-inline-start:6px;font-weight:800;font-variant-numeric:tabular-nums}
 #modal .expense-entry-actions button {touch-action:manipulation;overflow-wrap:anywhere}
 #modal .expense-entry-actions [aria-busy=true] {cursor:progress;opacity:.86}
 @media screen and (max-width:760px) {
@@ -463,7 +462,6 @@ html[data-theme=dark] :is(#view .family-overview,#splitForm) {
   }
   #modal #modalBody .mobile-expense-entry .quick-expense-share-disclosure[open]>summary b::after {transform:rotate(225deg);margin-bottom:0}
   #modal #modalBody .mobile-expense-entry .quick-expense-share-disclosure>summary small {display:flex;flex-wrap:wrap;align-items:center;gap:3px 8px;max-width:100%;line-height:1.4}
-  #modal #modalBody .mobile-expense-entry .expense-each {margin:0}
   #modal #modalBody .mobile-expense-entry .expense-entry-actions {gap:8px!important}
   #modal #modalBody .mobile-expense-entry .expense-entry-actions>button {font-size:13px!important;min-height:49px!important;border-radius:13px!important}
   #modal #modalBody .mobile-expense-entry .expense-entry-actions .quick-expense-save {
