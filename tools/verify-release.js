@@ -5,7 +5,7 @@ const path = require("path");
 const root = path.resolve(__dirname, "..");
 const read = file => fs.readFileSync(path.join(root, file), "utf8");
 const required = [
-  "index.html", "app.css", "journey.css", "app.js", "app.runtime.js", "app.runtime.css", "journey.runtime.css", "sw.js", "config.js",
+  "welcome-v1.webp", "fonts/plus-jakarta-sans-latin-v5.woff2", "index.html", "app.css", "journey.css", "app.js", "app.runtime.js", "app.runtime.css", "journey.runtime.css", "sw.js", "config.js",
   "manifest.webmanifest", "quick-expense.webmanifest", "quick-expense-install.html",
   "quick-expense/index.html", "quick-expense/install.html", "quick-expense/manifest.webmanifest",
   "receipt-parser.js", "receipt-scan.js", "ocr/vendor/tesseract.min.js", "ocr/vendor/worker.min.js",

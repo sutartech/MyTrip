@@ -404,8 +404,16 @@ test("Who paid opens its saved bills and sharing rules remain collapsed", async 
   } finally { app.dispose(); }
 });
 
-test("Account mobile expenses use the common description and amount cells", async () => {
- const app=setup();try{app.win.matchMedia=query=>({matches:query==='(max-width: 760px)',addEventListener(){},removeEventListener(){},addListener(){}});app.document.querySelector('#previewDemoButton').click();await tick();(app.document.querySelector('[data-open-admin-trip="GOA26"]')||app.document.querySelector('[data-open-admin-trip]')).click();await tick();app.document.querySelector('#mainNav [data-tab="expenses"]').click();await tick();const cards=[...app.document.querySelectorAll('.mt-xrow.expense-compact-card')];assert.ok(cards.length>0);for(const card of cards){assert.ok(card.querySelector('.mt-xheading>b'));assert.ok(card.querySelector('.mt-xheading>.mt-xamount'));assert.match(card.querySelector('.mt-xmeta').textContent,/Paid by/);}assert.equal(app.errors.length,0,app.errors.map(e=>e.message).join('\n'));}finally{app.dispose();}
+test("Account mobile expenses use native table rows with separate amount, payer and date columns", async () => {
+ const app=setup();try{
+  app.win.matchMedia=query=>({matches:query==='(max-width: 760px)',addEventListener(){},removeEventListener(){},addListener(){}});
+  app.document.querySelector('#previewDemoButton').click();await tick();app.document.querySelector('[data-open-admin-trip="GOA26"]').click();await tick();
+  app.document.querySelector('#mainNav [data-tab="expenses"]').click();await tick();
+  const table=app.document.querySelector('table.expense-register-grid');assert.ok(table);assert.equal(table.querySelectorAll('thead th').length,7);
+  const rows=[...table.querySelectorAll('tbody>tr')];assert.equal(rows.length,5);
+  for(const row of rows){const cells=row.querySelectorAll(':scope>td');assert.equal(cells.length,7);assert.ok(cells[0].querySelector('[data-view-expense]'));assert.match(cells[1].textContent,/₹/);assert.ok(cells[2].textContent.trim());assert.ok(cells[3].textContent.trim());}
+  assert.equal(app.errors.length,0,app.errors.map(e=>e.message).join('\n'));
+ }finally{app.dispose();}
 });
 
 test("Login Quick Add expense shows sharing immediately after payer and updates selection", async () => {
@@ -1053,7 +1061,7 @@ test("Choosing a recent item closes the picker and keeps the new amount and paye
     assert.equal(q(".quick-expense-save").textContent,"Save ₹99.99");
     q(".quick-expense-save").click(); await tick();
     assert.ok(q("#modal").classList.contains("hidden"));
-    assert.ok(q("#toast").textContent.includes("₹99.99 expense saved ✓ · Paid by "+payer));
+    assert.ok(q("#toast").textContent.includes("₹99.99 expense saved · Paid by "+payer));
     assert.deepEqual(a.errors,[]);
   }finally{a.dispose();}
 });
@@ -1224,7 +1232,7 @@ test("Phone expense More exposes inline row editing and saves the existing entry
   form.requestSubmit();await tick();
   assert.equal(q('[data-expense-row-form]'),null);
   const updated=a.document.querySelector('[data-view-expense="'+id+'"]');
-  assert.match(updated.textContent,/Updated walk tickets/);assert.match(updated.textContent,/801/);
+  assert.match(updated.textContent,/Updated walk tickets/);assert.match(updated.closest("tr").textContent,/801/);
   assert.equal(a.document.querySelectorAll('.journey-mobile-bill').length,5);
   assert.deepEqual(a.errors,[]);
  }finally{a.dispose();}

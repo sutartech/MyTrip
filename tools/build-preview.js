@@ -5,11 +5,11 @@ const root = path.resolve(__dirname, ".."), out = path.join(root, "preview-dist"
 fs.rmSync(out, { recursive: true, force: true });
 fs.mkdirSync(out, { recursive: true });
 for (const entry of fs.readdirSync(root, { withFileTypes: true })) {
-  if (entry.isFile() && /\.(html|js|css|png|svg|webmanifest)$/i.test(entry.name)) {
+  if (entry.isFile() && /\.(html|js|css|png|webp|svg|webmanifest)$/i.test(entry.name)) {
     fs.copyFileSync(path.join(root, entry.name), path.join(out, entry.name));
   }
 }
-for (const dir of ["ocr", "quick-expense"]) fs.cpSync(path.join(root, dir), path.join(out, dir), { recursive: true });
+for (const dir of ["ocr", "quick-expense", "fonts"]) fs.cpSync(path.join(root, dir), path.join(out, dir), { recursive: true });
 const appPath = path.join(out, "app.js");
 let app = fs.readFileSync(appPath, "utf8");
 const version = app.match(/const frontendVersion = "([^"]+)"/)?.[1];

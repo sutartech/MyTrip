@@ -972,3 +972,46 @@ html[data-theme=dark] #dashboard #view .journey-expenses .expense-saved-highligh
 @media(prefers-reduced-motion:reduce) {
  #dashboard #view .journey-expenses .expense-saved-highlight {animation:none!important;outline:2px solid #168477;outline-offset:-2px}
 }
+
+/* Compact expense register: one saved bill per row, with readable columns. */
+html body #dashboard #view .journey-expenses .expense-grid-hint {font-size:11px;color:var(--journey-muted);padding:8px 12px;background:var(--panel,#fff)}
+html body #dashboard #view .journey-expenses .expense-grid-scroll {max-width:100%;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:thin;touch-action:pan-x pan-y}
+html body #dashboard #view .journey-expenses .expense-grid-scroll:focus-visible {outline:2px solid #168477;outline-offset:-2px}
+html body #dashboard #view .journey-expenses table.expense-register-grid {display:table!important;table-layout:fixed!important;width:100%!important;min-width:760px!important;border-collapse:separate!important;border-spacing:0!important;font-size:12px!important;background:var(--panel,#fff)}
+html body #dashboard #view .journey-expenses .expense-register-grid :is(thead,tbody) {display:table-row-group!important}
+html body #dashboard #view .journey-expenses .expense-register-grid tr.journey-mobile-bill,html body #dashboard #view .journey-expenses .expense-register-grid tr {display:table-row!important;min-height:0!important;height:auto!important;border:0!important;background:var(--panel,#fff)!important}
+html body #dashboard #view .journey-expenses .expense-register-grid :is(th,td) {display:table-cell!important;padding:5px 10px!important;border:0!important;border-bottom:1px solid var(--journey-line)!important;height:48px!important;white-space:nowrap!important;vertical-align:middle!important;text-align:left!important;box-sizing:border-box!important;overflow:hidden;text-overflow:ellipsis}
+html body #dashboard #view .journey-expenses .expense-register-grid th {height:36px!important;background:#eaf3f5;color:#254a58;font-weight:800!important;font-size:11px!important}
+html body #dashboard #view .journey-expenses .expense-register-grid :is(th,td):first-child {width:166px!important;position:sticky;left:0;z-index:1;background:var(--panel,#fff);box-shadow:2px 0 4px #132b3810}
+html body #dashboard #view .journey-expenses .expense-register-grid th:first-child {background:#eaf3f5;z-index:2}
+html body #dashboard #view .journey-expenses .expense-register-grid :is(th,td):nth-child(2) {width:88px!important;text-align:right!important}
+html body #dashboard #view .journey-expenses .expense-register-grid :is(th,td):nth-child(3) {width:90px!important}
+html body #dashboard #view .journey-expenses .expense-register-grid :is(th,td):nth-child(4) {width:74px!important}
+html body #dashboard #view .journey-expenses .expense-register-grid :is(th,td):nth-child(5) {width:100px!important}
+html body #dashboard #view .journey-expenses .expense-register-grid :is(th,td):nth-child(6) {width:112px!important}
+html body #dashboard #view .journey-expenses .expense-register-grid :is(th,td):last-child {width:130px!important;overflow:visible}
+html body #dashboard #view .journey-expenses .expense-register-grid .expense-grid-title {display:block!important;width:100%!important;min-width:0!important;min-height:44px!important;padding:4px 0!important;text-align:left!important;overflow:hidden!important;text-overflow:ellipsis!important;white-space:nowrap!important;border:0!important;box-shadow:none!important;background:transparent!important;color:var(--ink)!important;font-size:12px!important;font-weight:750!important;line-height:1.4!important}
+html body #dashboard #view .journey-expenses .expense-register-grid .expense-grid-amount {font-weight:800!important;color:var(--ink)!important;font-variant-numeric:tabular-nums}
+html body #dashboard #view .journey-expenses .expense-register-grid .journey-mobile-bill-actions>button {display:inline-flex!important;align-items:center;justify-content:center;min-height:44px!important;padding:5px 8px!important;margin:0 3px 0 0!important;font-size:11px!important;border-radius:8px!important;white-space:nowrap!important}
+html body #dashboard #view .journey-expenses .expense-register-grid .expense-more-panel:not([hidden]) {position:static!important;display:grid!important;grid-template-columns:1fr!important;gap:4px!important;padding:5px 0!important;width:110px!important;max-width:none!important}
+html body #dashboard #view .journey-expenses .expense-register-grid .expense-more-panel>button {min-height:44px!important;padding:5px!important;font-size:11px!important}
+html body #dashboard #view .journey-expenses .expense-register-grid .expense-grid-editor>td {position:static!important;white-space:normal!important;overflow:visible!important}
+html body #dashboard #view .journey-expenses .expense-register-grid .expense-row-editing {display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:8px!important;padding:12px!important}
+html body #dashboard #view .journey-expenses .expense-register-grid .expense-row-editing>label:first-child,html body #dashboard #view .journey-expenses .expense-register-grid .expense-row-editing .expense-row-actions {grid-column:1/-1!important}
+html body #dashboard #view .journey-expenses .expense-register-grid .expense-row-editing :is(input,select) {width:100%!important;min-width:0!important;min-height:44px!important}
+html body #dashboard #view .journey-expenses .expense-register-grid tr.expense-saved-highlight>td {background:#e5f7ed!important}
+html[data-theme=dark] body #dashboard #view .journey-expenses .expense-register-grid th {background:#263e4b!important;color:#d4eaf0!important}
+html[data-theme=dark] body #dashboard #view .journey-expenses .expense-register-grid tr.expense-saved-highlight>td {background:#203f35!important}
+@media(min-width:761px) {
+ html body #dashboard #view .journey-expenses .expense-action-table .expense-row:not(.expense-row-editing) {min-height:56px!important;padding-block:5px!important}
+ html body #dashboard #view .journey-expenses .expense-action-table .expense-row:not(.expense-row-editing) .expense-description>span {display:flex!important;align-items:center!important;gap:6px!important;min-width:0!important;white-space:nowrap!important}
+ html body #dashboard #view .journey-expenses .expense-action-table .journey-entry-status {display:none!important}
+ html body #dashboard #view .journey-expenses .expense-action-table .expense-row:not(.expense-row-editing) .expense-description b {overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+}
+
+html body #dashboard #view .journey-expenses .expense-register-grid td.journey-mobile-bill-actions {display:table-cell!important;position:relative!important;gap:0!important;min-height:0!important;padding:5px 8px!important}
+
+/* Keep live search local to the register and large trips inexpensive to paint. */
+html body #dashboard #view .expense-register-results {padding:0;min-width:0}
+html body #dashboard #view .expense-window-controls {display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;padding:12px;border-top:1px solid var(--journey-line);font-size:12px;color:var(--journey-muted)}
+html body #dashboard #view .expense-window-controls button {min-height:44px;padding:8px 12px;border:1px solid #a8cbc2;border-radius:10px;background:var(--journey-wash,#e8f5ef);color:var(--ink);font-weight:750}

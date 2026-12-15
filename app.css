@@ -1,3 +1,5 @@
+/* Plus Jakarta Sans: self-hosted variable Latin font, SIL Open Font License (fonts/OFL.txt). */
+@font-face{font-family:"Plus Jakarta Sans";font-style:normal;font-weight:400 800;font-display:swap;src:url("fonts/plus-jakarta-sans-latin-v5.woff2") format("woff2")}
 :root{--navy:#17263c;--ink:#27364b;--muted:#7f8c9d;--line:#e5eaee;--soft:#f6f8f9;--coral:#f27d63;--teal:#3ba89c;--gold:#f1bd5a;--purple:#8c78c6}
 *{box-sizing:border-box}
 html{scroll-behavior:smooth}

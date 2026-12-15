@@ -85,12 +85,12 @@ test("Only active trip announcements are shown, with inclusive dates and no edit
 
 test("Original MyTrip artwork is retained in both trip libraries and login",()=>{
  const c=vm.createContext({});vm.runInContext(between("  function tripLibraryBrandGraphic(","  function renderAllTrips("),c);
- const graphic=c.tripLibraryBrandGraphic();assert.ok(graphic.includes('02-MyTrip-Feature-Graphic-1024x500.png')&&graphic.includes('width="1024" height="500"'));
+ const graphic=c.tripLibraryBrandGraphic();assert.ok(graphic.includes('welcome-v1.webp')&&graphic.includes('width="1024" height="500"'));
  assert.equal((source.match(/\$\{tripLibraryBrandGraphic\(\)\}/g)||[]).length,2);
  assert.ok(fs.readFileSync(path.join(__dirname,"../index.html"),"utf8").includes('class="mytrip-welcome-graphic"'));
 });
 
-test("Original travel banner remains a real 1024 by 500 PNG available offline",()=>{
+test("Original travel banner remains available and its lightweight copy is used for startup",()=>{
  const root=path.join(__dirname,".."), asset="02-MyTrip-Feature-Graphic-1024x500.png";
  const png=fs.readFileSync(path.join(root,asset));
  assert.equal(png.subarray(0,8).toString("hex"),"89504e470d0a1a0a");
@@ -98,9 +98,9 @@ test("Original travel banner remains a real 1024 by 500 PNG available offline",(
  assert.equal(png.readUInt32BE(16),1024);
  assert.equal(png.readUInt32BE(20),500);
  const html=fs.readFileSync(path.join(root,"index.html"),"utf8");
- assert.ok(html.includes('class="mytrip-welcome-graphic" src="./'+asset+'"'));
+ assert.ok(html.includes('class="mytrip-welcome-graphic" src="./welcome-v1.webp"'));
  const sw=fs.readFileSync(path.join(root,"sw.js"),"utf8");
- assert.ok(sw.includes('"./'+asset+'"'));
+ assert.ok(sw.includes('"./welcome-v1.webp"'));
 });
 
 test("Expense search matches multiple words across fields in any order",()=>{
@@ -222,7 +222,7 @@ test("Newest expense entries appear first regardless of bill date or later edits
  assert.equal(JSON.stringify(rows),before);
  assert.deepEqual(Array.from(c.newestExpenseEntries([])),[]);
  assert.ok(source.includes("sortedExpenseRegister(journeyFilteredExpenses(state.data.expenses))"));
- assert.ok(source.includes("const mobileRows = phone ? visibleExpenses.map"));
+ assert.ok(source.includes("const mobileRows = phone ? renderedExpenses.map"));
 });
 
 test("Active expense filter count includes matching filters even when all rows are visible",()=>{

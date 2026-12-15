@@ -32,7 +32,7 @@ function setup(file, scope) {
   };
 }
 for(const scope of ["https://mytrip.sutartech.com/","https://sutartech.github.io/MyTrip/"]) {
-  for (const previous of ["4.100.27", "4.100.28", "4.100.29", "4.100.30", "4.100.31", "4.100.32", "4.100.33", "4.100.34", "4.100.35", "4.100.36", "4.100.37", "4.100.38", "4.100.39", "4.100.40", "4.100.41", "4.100.42", "4.100.43", "4.100.44", "4.100.45", "4.100.46", "4.100.47", "4.100.48", "4.100.49", "4.100.50", "4.100.51", "4.100.52"]) test("Android " + previous + " loads the current header and plan actions, including offline: "+scope, async () => {
+  for (const previous of ["4.100.27", "4.100.28", "4.100.29", "4.100.30", "4.100.31", "4.100.32", "4.100.33", "4.100.34", "4.100.35", "4.100.36", "4.100.37", "4.100.38", "4.100.39", "4.100.40", "4.100.41", "4.100.42", "4.100.43", "4.100.44", "4.100.45", "4.100.46", "4.100.47", "4.100.48", "4.100.49", "4.100.50", "4.100.51", "4.100.52", "4.100.53"]) test("Android " + previous + " loads the current header and plan actions, including offline: "+scope, async () => {
     const w = setup("sw.js", scope);
     const source = fs.readFileSync(path.join(__dirname, "../app.js"), "utf8");
     const version = source.match(/const frontendVersion = "([^"]+)"/)[1];
@@ -179,7 +179,24 @@ test("An incomplete release cannot activate a mixed shell and script version", a
  const handlers = {}; let activated = false;
  const self = {location:new URL("https://mytrip.sutartech.com/sw.js"),registration:{scope:"https://mytrip.sutartech.com/"},addEventListener:(name,fn)=>handlers[name]=fn,skipWaiting:async()=>{activated=true;}};
  const cache = {put:async()=>{},add:async()=>{}};
- vm.runInNewContext(fs.readFileSync(path.join(__dirname,"../sw.js"),"utf8"), {self,URL,Response,Request,caches:{open:async()=>cache},fetch:async url=>new Response(String(url).endsWith("index.html") ? "<html>previous release</html>" : "asset",{headers:{"content-type":String(url).includes(".js?")?"application/javascript":String(url).includes(".css?")?"text/css":"text/html"}}),setTimeout,clearTimeout});
+ vm.runInNewContext(fs.readFileSync(path.join(__dirname,"../sw.js"),"utf8"), {self,URL,Response,Request,caches:{open:async()=>cache,keys:async()=>[]},fetch:async url=>new Response(String(url).endsWith("index.html") ? "<html>previous release</html>" : "asset",{headers:{"content-type":String(url).includes(".js?")?"application/javascript":String(url).includes(".css?")?"text/css":"text/html"}}),setTimeout,clearTimeout});
  let installation; handlers.install({waitUntil:p=>installation=p});
  await assert.rejects(installation,/version mismatch/); assert.equal(activated,false);
+});
+
+for(const stale of [false,true]) test('Worker installation reuses only matching-version runtime bytes: '+(stale?'reject stale banner':'reuse cached release'),async()=>{
+ const version=fs.readFileSync(path.join(__dirname,'../app.js'),'utf8').match(/const frontendVersion = "([^"]+)"/)[1];
+ const scope='https://mytrip.sutartech.com/',old=new Map(),current=new Map(),handlers={},fetches=[];
+ const abs=key=>new URL(typeof key==='string'?key:key.url,scope).href;
+ const runtime=['app.runtime.js','app.runtime.css','journey.runtime.css'].map(f=>f+'?v='+version);
+ for(const f of runtime)old.set(abs(f),new Response('/*! MyTrip runtime v'+(stale?'0.0.0':version)+' */\nasset',{headers:{'content-type':f.includes('.js?')?'application/javascript':'text/css'}}));
+ old.set(abs('fonts/plus-jakarta-sans-latin-v5.woff2'),new Response('font',{headers:{'content-type':'font/woff2'}}));
+ const cacheFor=store=>({match:async key=>store.get(abs(key))?.clone(),put:async(key,response)=>store.set(abs(key),response.clone()),add:async()=>{}});
+ let activated=false;
+ const self={location:new URL('sw.js',scope),registration:{scope},addEventListener:(name,fn)=>handlers[name]=fn,skipWaiting:async()=>{activated=true;}};
+ const fetch=async url=>{fetches.push(String(url));return new Response(String(url).endsWith('index.html')?runtime.map(f=>'<link href="'+f+'">').join(''):'/*! MyTrip runtime v'+version+' */\nnew asset',{headers:{'content-type':String(url).endsWith('index.html')?'text/html':String(url).includes('.js?')?'application/javascript':'text/css'}});};
+ vm.runInNewContext(fs.readFileSync(path.join(__dirname,'../sw.js'),'utf8'),{self,URL,Response,Request,fetch,caches:{keys:async()=>['mytrip-static-previous'],open:async name=>cacheFor(name==='mytrip-static-previous'?old:current)},setTimeout,clearTimeout});
+ let installation;handlers.install({waitUntil:p=>installation=p});await installation;
+ assert.equal(activated,true);assert.equal(fetches.filter(url=>url.includes('.runtime.')).length,stale?3:0);
+ for(const f of runtime)assert.ok((await current.get(abs(f)).text()).startsWith('/*! MyTrip runtime v'+version+' */'));
 });

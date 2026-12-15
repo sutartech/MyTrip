@@ -11,6 +11,7 @@ if (!versionMatch) throw new Error("Could not determine the MyTrip frontend vers
 const version = versionMatch[1];
 const source = fs.readFileSync(path.join(root, "index.html"), "utf8");
 let html = source
+  .replace('href="fonts/plus-jakarta-sans-latin-v5.woff2"', `href="${main}fonts/plus-jakarta-sans-latin-v5.woff2"`)
   .replace("<title>MyTrip · Plan, share &amp; split trips together</title>", "<title>Quick Expense · MyTrip · No login</title>")
   .replace('href="favicon.svg"', 'href="quick-expense-icon.svg"')
   .replace('href="apple-touch-icon.png"', 'href="quick-expense-icon-192.png"')
