@@ -221,7 +221,7 @@ test("Newest expense entries appear first regardless of bill date or later edits
  assert.deepEqual(Array.from(c.newestExpenseEntries(rows),r=>r.id),["plan-payment","1797100000000-b","1797000000000-a","legacy2","legacy1"]);
  assert.equal(JSON.stringify(rows),before);
  assert.deepEqual(Array.from(c.newestExpenseEntries([])),[]);
- assert.ok(source.includes("newestExpenseEntries(journeyFilteredExpenses(state.data.expenses))"));
+ assert.ok(source.includes("sortedExpenseRegister(journeyFilteredExpenses(state.data.expenses))"));
  assert.ok(source.includes("const mobileRows = visibleExpenses.map"));
 });
 
@@ -268,4 +268,31 @@ test("Expense calculator respects arithmetic and rejects invalid or unusable bil
   assert.equal(c.expenseAmountFromExpression(expression),amount);
  }
  for(const expression of ["","2/0","2**3","1..2","(1+2","0","-5","alert(1)","1e3","1+","1;2"]) assert.throws(()=>c.expenseAmountFromExpression(expression));
+});
+
+
+test("Expense register sorting keeps newest as default, preserves rows and puts missing dates last",()=>{
+ const c=vm.createContext({state:{}});
+ vm.runInContext(between("  function sortedExpenseRegister(","  function expenseSortControl(")+between("  function newestExpenseEntries(","  function journeyFilteredExpenses("),c);
+ const rows=[{id:"a",date:"2026-11-20",amount:20,paidBy:"Zoe"},{id:"b",date:"2026-11-19",amount:300,paidBy:"Anita"},{id:"c",amount:2,paidBy:"Meera"}],before=JSON.stringify(rows);
+ const ids=mode=>Array.from(c.sortedExpenseRegister(rows,mode),r=>r.id);
+ assert.deepEqual(ids(undefined),["c","b","a"]);
+ assert.deepEqual(ids("amount-desc"),["b","a","c"]);
+ assert.deepEqual(ids("date-asc"),["b","a","c"]);
+ assert.deepEqual(ids("date-desc"),["a","b","c"]);
+ assert.deepEqual(ids("payer"),["b","c","a"]);
+ assert.equal(JSON.stringify(rows),before);
+});
+
+test("Non-expense forms show saving state, block repeated submit and restore controls on completion",async()=>{
+ const attributes={}, button={disabled:false,textContent:"Save plan",setAttribute:(k,v)=>attributes[k]=v,removeAttribute:k=>delete attributes[k]};
+ const formAttributes={}, form={dataset:{form:"plan"},isConnected:true,querySelector:()=>button,querySelectorAll:()=>[button],setAttribute:(k,v)=>formAttributes[k]=v,removeAttribute:k=>delete formAttributes[k]};
+ let release,calls=0;
+ const c=vm.createContext({saveFormInner:()=>{calls++;return new Promise(resolve=>release=resolve);}});
+ vm.runInContext(between("  async function saveForm(","  async function saveFormInner("),c);
+ const event={preventDefault(){},currentTarget:form,submitter:button};
+ const saving=c.saveForm(event);await c.saveForm(event);
+ assert.equal(calls,1);assert.equal(button.disabled,true);assert.equal(button.textContent,"Saving…");assert.equal(formAttributes["aria-busy"],"true");
+ release();await saving;
+ assert.equal(button.disabled,false);assert.equal(button.textContent,"Save plan");assert.equal(formAttributes["aria-busy"],undefined);
 });

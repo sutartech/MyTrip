@@ -645,3 +645,33 @@ html[data-theme=dark] #view .quick-find-hit {outline-color:#81dec7!important}
  html body #modal #modalBody .mobile-expense-entry .expense-entry-actions [data-cancel] {display:none!important}
 }
 html body #modal #modalBody .mobile-expense-entry .quick-expense-two {align-items:start!important}
+
+/* Optional desktop navigation density. */
+.sidebar-brand-row {display:flex;align-items:center;gap:8px;margin-bottom:12px;min-width:0}
+.sidebar-brand-row>.brand {flex:1;min-width:0;margin:0!important}
+#sidebarCompactToggle {display:grid;place-items:center;flex:0 0 30px;width:30px;height:34px;padding:0;border:1px solid #66839166;border-radius:9px;background:#ffffff0d;color:#e7f5f3;font-size:27px;line-height:1;cursor:pointer}
+#sidebarCompactToggle:focus-visible {outline:3px solid #a1e4d2;outline-offset:3px}
+.desktop-shortcut-setting {display:none}
+@media(min-width:761px) {
+ html body.journey-release.mt-sidebar-collapsed #dashboard .sidebar {width:76px!important;padding:18px 9px!important}
+ html body.journey-release.mt-sidebar-collapsed #dashboard .workspace {margin-left:76px!important}
+ html body.journey-release.mt-sidebar-collapsed #dashboard .sidebar-brand-row {flex-direction:column;gap:10px}
+ html body.journey-release.mt-sidebar-collapsed #dashboard .sidebar .brand {font-size:0!important;justify-content:center;gap:0!important}
+ html body.journey-release.mt-sidebar-collapsed #dashboard .sidebar nav {gap:9px}
+ html body.journey-release.mt-sidebar-collapsed #dashboard .sidebar nav button {justify-content:center!important;padding:12px 0!important;min-height:48px!important;gap:0!important}
+ html body.journey-release.mt-sidebar-collapsed #dashboard .sidebar nav button>span,
+ html body.journey-release.mt-sidebar-collapsed #dashboard .sidebar .current-trip,
+ html body.journey-release.mt-sidebar-collapsed #dashboard .sidebar .user {display:none!important}
+ .desktop-shortcut-setting {display:block;grid-column:1/-1;padding:14px 16px;border-bottom:1px solid #dce6e2}
+ .desktop-shortcut-setting>label {display:flex;align-items:center;gap:9px;cursor:pointer;font-size:14px;font-weight:700}
+ .desktop-shortcut-setting input {width:18px;height:18px;accent-color:#0b7467}
+ .desktop-shortcut-setting>small {display:block;margin:8px 0 0 27px;font-size:11px;line-height:1.6;color:var(--muted,#526a71)}
+}
+#view .expense-sort-control {display:flex;align-items:center;gap:8px;font-size:12px;font-weight:650;min-width:0;margin:0}
+#view .expense-sort-control select {max-width:240px;min-width:0;min-height:36px;padding:7px 9px;background:#fff;color:#254950;border:1px solid #bdcec9;border-radius:9px;font:inherit;cursor:pointer}
+#view .expense-sort-control select:focus-visible {outline:2px solid #0b7467;outline-offset:2px}
+@media(max-width:760px) {
+ #view .expense-sort-control {width:100%;justify-content:space-between}
+ #view .expense-sort-control select {font-size:14px;min-height:42px}
+}
+html[data-theme=dark] #view .expense-sort-control select {background:var(--panel,#193846);color:var(--ink,#d9f2ee);border-color:var(--line,#60817d)}

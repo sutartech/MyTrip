@@ -8,7 +8,7 @@
   const legacySavedLoginStorageKey = "mytrip_saved_account_login_v1";
   const obsoleteTabPasswordStorageKey = "mytrip_tab_password_v1";
   const quickExpenseShortcutStorageKey = quickExpenseStandalone ? "mytrip_separate_quick_expense_v1" : "mytrip_quick_expense_shortcut_v1";
-  const frontendVersion = "4.100.37";
+  const frontendVersion = "4.100.38";
   // Android wrappers may retain an older HTML shell even after app.js updates.
   // Install the matching responsive rules with the script itself.
   (function ensureMobileOverviewStyles() {
@@ -1165,7 +1165,7 @@ html body #dashboard #view .plan-card-actions>button:active{filter:brightness(.9
     state.cashLedgerAvailable = data.cashBorrowing === true;
     state.settlementDataFresh = data._settlementSnapshotCached !== true;
     state.data = normalize(clone(data)); state.pin = pin; state.demoMode = demoMode;
-    state.expenseView = "expenses"; state.expenseFilters = {}; state.expenseTravellerFilter = ""; state.expenseSharingFilter = "any";
+    state.expenseView = "expenses"; state.expenseSort = "newest"; state.expenseFilters = {}; state.expenseTravellerFilter = ""; state.expenseSharingFilter = "any";
     state.accessRole = roleOverride || data.accessRole || "traveller";
     state.currentUser = name || (state.accessRole === "administrator" ? ((data.trip && data.trip.createdBy) || "Administrator") : "Traveller");
     state.travellerId = travellerId; state.loginMode = loginMode;
@@ -3872,6 +3872,80 @@ html body #dashboard #view .plan-card-actions>button:active{filter:brightness(.9
 
   // Entry time is independent of the actual bill date; editing a bill does not
   // make it a new entry. Legacy rows without timestamps retain reverse register order.
+  let compactNavigationState = (() => { try { return localStorage.getItem('mytrip_compact_navigation_v1') === 'true'; } catch { return false; } })();
+  function applyCompactNavigation() {
+    const collapsed = compactNavigationState;
+    document.body.classList.toggle('mt-sidebar-collapsed', collapsed);
+    const button = document.getElementById('sidebarCompactToggle');
+    if (button) {
+      button.setAttribute('aria-expanded', String(!collapsed));
+      button.setAttribute('aria-label', collapsed ? 'Expand navigation menu' : 'Collapse navigation menu');
+      button.title = collapsed ? 'Expand navigation menu' : 'Collapse navigation menu';
+      button.textContent = collapsed ? '›' : '‹';
+    }
+    document.querySelectorAll('#mainNav [data-tab]').forEach(item => {
+      const name = item.querySelector('span')?.textContent?.trim();
+      if (name) { item.title = name; item.setAttribute('aria-label', name); }
+    });
+    document.querySelector('#mainNav [data-night-toggle]')?.setAttribute('aria-label', 'Toggle night mode');
+  }
+  let desktopShortcutState = (() => { try { return localStorage.getItem('mytrip_keyboard_shortcuts_v1') === 'on'; } catch { return false; } })();
+  function desktopShortcutsEnabled() { return desktopShortcutState; }
+  function desktopShortcutSettings() {
+    return `<div class="desktop-shortcut-setting"><label><input type="checkbox" data-keyboard-toggle${desktopShortcutsEnabled() ? ' checked' : ''}>Keyboard shortcuts</label><small>N · Add expense &nbsp; 1 · Today &nbsp; 2 · Plan &nbsp; 3 · Money<br>Active only on the desktop page, while you are not typing.</small></div>`;
+  }
+  function sortedExpenseRegister(rows, mode = state.expenseSort || 'newest') {
+    const sorted = newestExpenseEntries(rows);
+    if (mode === 'amount-desc') return sorted.sort((a,b)=>Number(b.amount || 0)-Number(a.amount || 0));
+    if (mode === 'payer') return sorted.sort((a,b)=>String(a.paidBy || '').localeCompare(String(b.paidBy || ''), 'en', {sensitivity:'base'}));
+    if (mode === 'date-desc' || mode === 'date-asc') return sorted.sort((a,b)=>{
+      if (!a.date) return b.date ? 1 : 0;
+      if (!b.date) return -1;
+      return mode === 'date-asc' ? String(a.date).localeCompare(String(b.date)) : String(b.date).localeCompare(String(a.date));
+    });
+    return sorted;
+  }
+  function expenseSortControl() {
+    const mode = state.expenseSort || 'newest';
+    const options = [['newest','Newest entries first'],['date-desc','Bill date · latest first'],['date-asc','Bill date · earliest first'],['amount-desc','Amount · highest first'],['payer','Payer · A–Z']];
+    return `<label class="expense-sort-control"><span>Sort</span><select data-expense-sort aria-label="Sort saved bills">${options.map(([value,label])=>`<option value="${value}"${value===mode?' selected':''}>${label}</option>`).join('')}</select></label>`;
+  }
+  document.addEventListener('click', event => {
+    if (!event.target.closest('#sidebarCompactToggle')) return;
+    const next = !document.body.classList.contains('mt-sidebar-collapsed');
+    compactNavigationState = next;
+    try { localStorage.setItem('mytrip_compact_navigation_v1', String(next)); } catch { toast('Navigation changed for this session.'); }
+    applyCompactNavigation();
+  });
+  document.addEventListener('change', event => {
+    if (event.target.matches('[data-keyboard-toggle]')) {
+      desktopShortcutState = event.target.checked;
+      try { localStorage.setItem('mytrip_keyboard_shortcuts_v1', event.target.checked ? 'on' : 'off'); }
+      catch { return toast('Shortcut preference changed for this session.'); }
+      toast(event.target.checked ? 'Desktop keyboard shortcuts enabled' : 'Desktop keyboard shortcuts off');
+    }
+    if (event.target.matches('[data-expense-sort]')) {
+      if (!['newest','date-desc','date-asc','amount-desc','payer'].includes(event.target.value)) return;
+      state.expenseSort = event.target.value; render();
+      document.querySelector('[data-expense-sort]')?.focus({preventScroll:true});
+    }
+  });
+  addEventListener('keydown', event => {
+    if (event.defaultPrevented || event.repeat || event.isComposing || event.ctrlKey || event.metaKey || event.altKey) return;
+    if (!desktopShortcutsEnabled() || matchMedia('(max-width: 760px)').matches || !state.data || document.getElementById('dashboard').classList.contains('hidden')) return;
+    if (event.target.closest?.('input,textarea,select,[contenteditable=true],[contenteditable=""],[role=textbox]') || event.target.isContentEditable) return;
+    if (!document.getElementById('modal').classList.contains('hidden') || !document.getElementById('quickFindLayer').classList.contains('hidden') || document.querySelector('dialog[open],.bill-scan-layer,.camera-layer')) return;
+    if (document.querySelector('[data-plan-row-form],[data-expense-row-form]')) return;
+    const key = event.key.toLowerCase();
+    if (key === 'n' && canAdd('expense')) {
+      event.preventDefault(); showAddModal('expense'); document.querySelector('#modalBody [name=amount]')?.focus();
+    } else {
+      const tab = {1:'overview',2:'itinerary',3:'expenses'}[key];
+      if (!tab || tab === 'itinerary' && !canViewItinerary() || tab === 'expenses' && !canViewExpenses()) return;
+      event.preventDefault(); setTab(tab);
+    }
+  });
+
   function newestExpenseEntries(expenses) {
     const entryTime = row => {
       const raw = row.createdAt;
@@ -3927,7 +4001,7 @@ html body #dashboard #view .plan-card-actions>button:active{filter:brightness(.9
     const view = ["expenses", "paid", "division", "settle", "cash", "tools"].includes(state.expenseView) ? state.expenseView : "expenses";
     const budget = Number(state.data.trip.budget || 0), total = spent(), left = budget - total;
     const bills = view === "expenses" ? (()=>{
-    const visibleExpenses = newestExpenseEntries(journeyFilteredExpenses(state.data.expenses));
+    const visibleExpenses = sortedExpenseRegister(journeyFilteredExpenses(state.data.expenses));
     const filteredTotal = visibleExpenses.reduce((sum, e) => sum + Math.round(Number(e.amount || 0) * 100), 0) / 100;
     const rows = (phone ? [] : visibleExpenses).map((expense) => {
       if (String(state.expenseRowEditId) === String(expense.id)) return renderExpenseRowEditor(expense);
@@ -3938,7 +4012,7 @@ html body #dashboard #view .plan-card-actions>button:active{filter:brightness(.9
       return `<div class="expense-row"><span class="expense-description"><i>₹</i><span><b>${esc(expense.label)}</b>${expenseShareBadge(expense)}<small class="journey-entry-status">${state.demoMode ? "Demo record" : "Saved record"}</small></span></span><span>${displayDate(expense.date)}</span><span><em class="expense-category">${esc(expense.category || "Other")}</em></span><span><b class="expense-payer">${esc(expense.paidBy || "Not specified")}</b></span><span class="expense-amount"><strong>${money.format(expense.amount)}</strong></span><span class="expense-row-actions"><button type="button" data-view-expense="${esc(expense.id)}">View</button>${directEdit}${expense.receiptUrl || editable ? `<button class="receipt-btn${expense.receiptUrl ? " has" : ""}" data-receipt-open="${esc(expense.id)}" title="${expense.receiptUrl ? "View receipt" : "Add receipt photo"}">🧾</button>` : ""}${editActions || deleteAction ? `<details class="sp-row-menu"><summary aria-label="Edit or delete expense">•••</summary><div>${editActions}${deleteAction}</div></details>` : ""}</span></div>`;
     }).join("");
     const mobileRows = phone ? (()=>{ const mobileRows = visibleExpenses.map(e => `<article class="journey-mobile-bill"><button type="button" class="mt-xrow expense-compact-card" data-view-expense="${esc(e.id)}">${renderCompactExpenseContent(e)}</button><div class="journey-mobile-bill-actions"><small>${state.demoMode ? "Demo record" : "Saved record"}</small>${e.receiptUrl || canEditRecords("Expenses", e) ? `<button type="button" class="receipt-btn${e.receiptUrl ? " has" : ""}" data-receipt-open="${esc(e.id)}">${e.receiptUrl ? "Receipt" : "Add receipt"}</button>` : ""}${canEditRecords("Expenses", e) ? `<button type="button" data-edit data-sheet="Expenses" data-id="${esc(e.id)}">Edit</button>` : ""}${isAdmin() ? `<button type="button" data-delete-expense="${esc(e.id)}">Delete</button>` : ""}</div></article>`).join(""); return mobileRows; })() : "";
-    return `<section class="table-panel expense-record-panel"><div class="table-headline"><div><span class="kicker">SAVED BILLS</span><h2>Expense register</h2></div>${!phone && canPrintReports() ? printOptionsMenu(`<label class="plan-print-line"><span>Column widths</span><button type="button" class="plan-tool" data-reset-expense-columns>⇔ Reset</button></label>`) : ""}</div>${journeyExpenseFilters()}<p class="expense-filter-result" role="status"><b>${visibleExpenses.length} of ${state.data.expenses.length} expenses · ${money.format(filteredTotal)} shown</b><span class="expense-sort-note">↓ Newest entries first</span>${activeExpenseFilterCount() ? `<span class="expense-filter-active">${activeExpenseFilterCount()} active filter${activeExpenseFilterCount()===1?"":"s"} · whole trip ${money.format(total)}</span>` : ""}</p>${visibleExpenses.length ? phone ? `<div class="mt-xlist">${mobileRows}</div><div class="expense-register-top"><button type="button" data-expense-register-top>↑ Back to expense register</button></div>` : `<div class="expense-table expense-action-table" style="${expenseColumnStyle()}"><div class="expense-table-header">${expenseColumnLabels.map((label, index) => `<span>${label}${index < expenseColumnLabels.length - 1 ? `<i class="expense-col-grip" data-exp-col="${index}" title="Drag to resize this column">⋮⋮</i>` : ""}</span>`).join("")}</div>${rows}</div>` : `<div class="expense-empty-row"><b>${state.data.expenses.length ? "No bills match these filters" : "Your first expense starts here"}</b><p>${state.data.expenses.length ? "Clear filters or choose a wider date range." : "Add a bill, scan a receipt or paste expense text."}</p><button type="button" ${state.data.expenses.length ? "data-journey-clear" : 'data-add="expense"'}>${state.data.expenses.length ? "Clear filters" : "Add expense"}</button></div>`}</section>`;
+    return `<section class="table-panel expense-record-panel"><div class="table-headline"><div><span class="kicker">SAVED BILLS</span><h2>Expense register</h2></div>${!phone && canPrintReports() ? printOptionsMenu(`<label class="plan-print-line"><span>Column widths</span><button type="button" class="plan-tool" data-reset-expense-columns>⇔ Reset</button></label>`) : ""}</div>${journeyExpenseFilters()}<p class="expense-filter-result" role="status"><b>${visibleExpenses.length} of ${state.data.expenses.length} expenses · ${money.format(filteredTotal)} shown</b>${expenseSortControl()}${activeExpenseFilterCount() ? `<span class="expense-filter-active">${activeExpenseFilterCount()} active filter${activeExpenseFilterCount()===1?"":"s"} · whole trip ${money.format(total)}</span>` : ""}</p>${visibleExpenses.length ? phone ? `<div class="mt-xlist">${mobileRows}</div><div class="expense-register-top"><button type="button" data-expense-register-top>↑ Back to expense register</button></div>` : `<div class="expense-table expense-action-table" style="${expenseColumnStyle()}"><div class="expense-table-header">${expenseColumnLabels.map((label, index) => `<span>${label}${index < expenseColumnLabels.length - 1 ? `<i class="expense-col-grip" data-exp-col="${index}" title="Drag to resize this column">⋮⋮</i>` : ""}</span>`).join("")}</div>${rows}</div>` : `<div class="expense-empty-row"><b>${state.data.expenses.length ? "No bills match these filters" : "Your first expense starts here"}</b><p>${state.data.expenses.length ? "Clear filters or choose a wider date range." : "Add a bill, scan a receipt or paste expense text."}</p><button type="button" ${state.data.expenses.length ? "data-journey-clear" : 'data-add="expense"'}>${state.data.expenses.length ? "Clear filters" : "Add expense"}</button></div>`}</section>`;
     })() : "";
     const actions = ["expenses","tools"].includes(view) ? `${canAdd("expense") ? `<button type="button" data-text-import="auto">Paste &amp; import</button>` : ""}${isAdmin() ? `<button type="button" data-quick-expense-links>Quick expense links</button>` : ""}${canPrintReports() ? `<button type="button" data-print="expenses">▤ Print expenses</button>` : ""}` : "";
     const content = view === "expenses" ? `<div class="money-workspace-grid"><div class="money-register-column">${journeyQueuedExpenses()}${bills}<details class="mp-disclosure sp-details"><summary>Expense tools &amp; cash ledger</summary><div class="journey-expense-actions">${actions}<button type="button" data-expense-jump="cash">Borrowed &amp; returned →</button></div></details></div>${renderMoneyOverview(total, budget, phone)}</div>`
@@ -4980,7 +5054,7 @@ html body #dashboard #view .plan-card-actions>button:active{filter:brightness(.9
     maybeWelcome(); if (state.tab === "overview") loadWeather();
     if (state.tab === "itinerary" && planMapOpen()) { try { initPlanMap(); } catch (error) {} }
     if (state.tab === "places") { try { initPlacesMap(); } catch (error) {} }
-    try { applyLineIcons(); } catch {} try { updateTabbar(); } catch {}
+    try { applyLineIcons(); } catch {} try { updateTabbar(); applyCompactNavigation(); } catch {}
     if (state.tab === "itinerary") { bindPlanColumnResizers(); bindPlanRowDragging(); }
     if (state.tab === "expenses") bindExpenseColumnResizers();
     const printMenu = $(".plan-print-menu");
@@ -7455,8 +7529,9 @@ html body #dashboard #view .plan-card-actions>button:active{filter:brightness(.9
     const form = event.currentTarget;
     if (form.dataset.saving === "1") return;
     const expense = form.dataset.form === "expense";
-    const active = expense && (event.submitter || form.querySelector(".quick-expense-save"));
+    const active = event.submitter || form.querySelector("button[type=submit]");
     const caption = active && active.textContent;
+    form.setAttribute("aria-busy", "true");
     form.dataset.saving = "1";
     form.querySelectorAll("button[type=submit]").forEach(b => { b.disabled = true; });
     if (active) { active.setAttribute("aria-busy","true"); active.textContent = "Saving…"; }
@@ -7464,6 +7539,7 @@ html body #dashboard #view .plan-card-actions>button:active{filter:brightness(.9
     finally {
       if (form.isConnected) {
         form.dataset.saving = "";
+        form.removeAttribute("aria-busy");
         form.querySelectorAll("button[type=submit]").forEach(b => { b.disabled = false; });
         if (active) { active.removeAttribute("aria-busy"); active.textContent = caption; }
         if (expense) updateExpenseSharePreview(form);
@@ -8007,7 +8083,7 @@ html body #dashboard #view .plan-card-actions>button:active{filter:brightness(.9
       .filter(([tab]) => allowed[tab] !== false).map(([tab, label]) => `<button type="button" class="mt-more-row" data-mt-go="${tab}">${mtIcon(tab)}<span>${label}</span><em>›</em></button>`).join("");
     const trips = state.travellerId && !isAdmin() ? `<button type="button" class="mt-more-row" data-mt-action="mytrips">${mtIcon("trips")}<span>My trips</span><em>›</em></button>` : (isAdmin() ? `<button type="button" class="mt-more-row" data-mt-action="alltrips">${mtIcon("trips")}<span>All trips</span><em>›</em></button>` : "");
     const size = $("#textSizeValue") ? $("#textSizeValue").textContent : "100%";
-    showModal("More", `<div class="mt-more"><div class="mt-more-group">${items}</div><div class="mt-more-group"><button type="button" class="mt-more-row" data-mt-action="tester-feedback"><span>★</span><span>Feedback on Google Play</span><em>›</em></button></div><details class="mt-settings"><summary>Settings</summary><div class="mt-more-group">${trips}${!state.demoMode ? '<button type="button" class="mt-more-row" data-mt-action="sync"><span class="mt-update-ico" aria-hidden="true">↻</span><span>Sync trip now</span><em>›</em></button>' : ""}${nightModeRow()}<a class="mt-more-row" href="./privacy.html" target="_blank" rel="noopener"><span>Privacy policy</span><em>›</em></a><a class="mt-more-row" href="./account-deletion.html" target="_blank" rel="noopener"><span>Request account deletion</span><em>›</em></a><button type="button" class="mt-more-row" data-mt-action="safety"><span>Report a safety concern</span><em>›</em></button><a class="mt-more-row" href="./community-guidelines.html" target="_blank" rel="noopener"><span>Community guidelines</span><em>›</em></a><div class="mt-more-row mt-more-size"><span>Text size</span><div><button type="button" data-mt-action="size-down">A−</button><b>${esc(size)}</b><button type="button" data-mt-action="size-up">A+</button></div></div><button type="button" class="mt-more-row" data-mt-action="update"><span class="mt-update-ico">↻</span><span>Clear cache &amp; update</span><em>›</em></button><button type="button" class="mt-more-row mt-more-danger" data-mt-action="logout">${mtIcon("logout")}<span>Sign out</span></button></div></details><p class="mt-more-meta">Trip ID ${esc((state.data && state.data.trip && state.data.trip.tripId) || "")} · FE v${frontendVersion}${typeof backendVersion !== "undefined" && backendVersion ? ` · BE v${esc(backendVersion)}` : ""}</p></div>`);
+    showModal("More", `<div class="mt-more"><div class="mt-more-group">${items}</div><div class="mt-more-group"><button type="button" class="mt-more-row" data-mt-action="tester-feedback"><span>★</span><span>Feedback on Google Play</span><em>›</em></button></div><details class="mt-settings"><summary>Settings</summary><div class="mt-more-group">${desktopShortcutSettings()}${trips}${!state.demoMode ? '<button type="button" class="mt-more-row" data-mt-action="sync"><span class="mt-update-ico" aria-hidden="true">↻</span><span>Sync trip now</span><em>›</em></button>' : ""}${nightModeRow()}<a class="mt-more-row" href="./privacy.html" target="_blank" rel="noopener"><span>Privacy policy</span><em>›</em></a><a class="mt-more-row" href="./account-deletion.html" target="_blank" rel="noopener"><span>Request account deletion</span><em>›</em></a><button type="button" class="mt-more-row" data-mt-action="safety"><span>Report a safety concern</span><em>›</em></button><a class="mt-more-row" href="./community-guidelines.html" target="_blank" rel="noopener"><span>Community guidelines</span><em>›</em></a><div class="mt-more-row mt-more-size"><span>Text size</span><div><button type="button" data-mt-action="size-down">A−</button><b>${esc(size)}</b><button type="button" data-mt-action="size-up">A+</button></div></div><button type="button" class="mt-more-row" data-mt-action="update"><span class="mt-update-ico">↻</span><span>Clear cache &amp; update</span><em>›</em></button><button type="button" class="mt-more-row mt-more-danger" data-mt-action="logout">${mtIcon("logout")}<span>Sign out</span></button></div></details><p class="mt-more-meta">Trip ID ${esc((state.data && state.data.trip && state.data.trip.tripId) || "")} · FE v${frontendVersion}${typeof backendVersion !== "undefined" && backendVersion ? ` · BE v${esc(backendVersion)}` : ""}</p></div>`);
     $("#modalBody").querySelectorAll("[data-mt-go]").forEach((b) => b.addEventListener("click", () => { closeModal(); setTab(b.dataset.mtGo); }));
     $("#modalBody").querySelectorAll("[data-mt-action]").forEach((b) => b.addEventListener("click", () => {
       const a = b.dataset.mtAction;

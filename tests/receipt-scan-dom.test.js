@@ -1141,3 +1141,41 @@ test("Quick Find reveals plans and places, clears hiding day filters and include
   assert.deepEqual(a.errors,[]);
  }finally{a.dispose();}
 });
+
+test("Optional sorting keeps the Money totals unchanged and compact navigation retains accessible labels",async()=>{
+ const a=setup(),q=s=>a.document.querySelector(s);
+ try {
+  q("#previewDemoButton").click();await tick();q('[data-open-admin-trip="GOA26"]').click();await tick();
+  q('#mainNav [data-tab="expenses"]').click();await tick();
+  const before=q(".spent-card").textContent;
+  const select=q("[data-expense-sort]");assert.equal(select.value,"newest");
+  select.value="amount-desc";select.dispatchEvent(new a.win.Event("change",{bubbles:true}));await tick();
+  assert.equal(q(".spent-card").textContent,before);
+  assert.match(q(".expense-record-panel .expense-description").textContent,/Casa Sol/);
+  q("#sidebarCompactToggle").click();
+  assert.ok(a.document.body.classList.contains("mt-sidebar-collapsed"));
+  assert.equal(q("#sidebarCompactToggle").getAttribute("aria-expanded"),"false");
+  assert.equal(q('#mainNav [data-tab="expenses"]').getAttribute("aria-label"),"Money");
+  assert.equal(a.win.localStorage.getItem("mytrip_compact_navigation_v1"),"true");
+  q("#sidebarCompactToggle").click();assert.ok(!a.document.body.classList.contains("mt-sidebar-collapsed"));
+  assert.deepEqual(a.errors,[]);
+ } finally {a.dispose();}
+});
+
+test("Desktop single-key shortcuts require opt-in and stay inactive in text fields and forms",async()=>{
+ const a=setup(),q=s=>a.document.querySelector(s);
+ const key=(text,target=a.document.body)=>target.dispatchEvent(new a.win.KeyboardEvent("keydown",{key:text,bubbles:true,cancelable:true}));
+ try {
+  q("#previewDemoButton").click();await tick();q('[data-open-admin-trip="GOA26"]').click();await tick();
+  key("n");assert.equal(q(".mobile-expense-entry"),null);
+  q("[data-mt-more]").click();await tick();
+  const toggle=q("[data-keyboard-toggle]");assert.ok(toggle);assert.equal(toggle.checked,false);
+  toggle.click();assert.equal(a.win.localStorage.getItem("mytrip_keyboard_shortcuts_v1"),"on");
+  q("#closeModal").click();await tick();
+  key("3");await tick();assert.ok(q(".journey-expenses"));
+  key("n",q('[name="query"]'));assert.equal(q(".mobile-expense-entry"),null);
+  key("n");await tick();assert.ok(q(".mobile-expense-entry"));
+  key("2");await tick();assert.ok(q(".mobile-expense-entry"));
+  assert.deepEqual(a.errors,[]);
+ } finally {a.dispose();}
+});
