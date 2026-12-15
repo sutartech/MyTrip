@@ -1182,3 +1182,20 @@ test("Desktop single-key shortcuts require opt-in and stay inactive in text fiel
   assert.deepEqual(a.errors,[]);
  } finally {a.dispose();}
 });
+
+test("Phone Money has three primary views and summary sharing opens a review without sending",async()=>{
+ const a=setup(),q=s=>a.document.querySelector(s);
+ try {
+  a.win.matchMedia=query=>({matches:query==='(max-width: 760px)',addEventListener(){},removeEventListener(){},addListener(){}});
+  q('#previewDemoButton').click();await tick();q('[data-open-admin-trip="GOA26"]').click();await tick();
+  q('#mtTabbar [data-tab=expenses]').click();await tick();
+  assert.equal(q('.compact-money-tabs').querySelectorAll('button').length,3);
+  assert.ok(q('.money-secondary-views [data-expense-jump=division]'));
+  q('.compact-money-tabs [data-expense-jump=settle]').click();await tick();
+  q('[data-share-trip-summary]').click();await tick();
+  const field=q('.trip-summary-preview textarea');assert.ok(field.readOnly);assert.match(field.value,/Goa Escape/);
+  assert.match(q('.trip-summary-preview a').getAttribute('href'),/^https:\/\/wa.me\/\?text=/);
+  assert.equal(a.requests.filter(url=>/wa.me/.test(url)).length,0);
+  assert.deepEqual(a.errors,[]);
+ }finally{a.dispose();}
+});
