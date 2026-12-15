@@ -22,6 +22,10 @@ jobs:
         env:
           MYTRIP_BUILD_DEPENDENCIES: ${{ runner.temp }}/mytrip-qa/node_modules
         run: node tools/build-runtime.js --check
+      - name: Verify opening-screen critical CSS
+        env:
+          MYTRIP_BUILD_DEPENDENCIES: ${{ runner.temp }}/mytrip-qa/node_modules
+        run: node tools/build-startup-css.js --check
       - name: Runtime speed regression tests
         env:
           MYTRIP_TEST_DEPENDENCIES: ${{ runner.temp }}/mytrip-qa/node_modules

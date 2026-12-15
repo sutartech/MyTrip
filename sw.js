@@ -1,12 +1,12 @@
 "use strict";
 
-const STATIC_CACHE = "mytrip-static-v4.100.54";
+const STATIC_CACHE = "mytrip-static-v4.100.55";
 const VERSIONED_ASSETS = [
   "./index.html",
   "./welcome-v1.webp", "./fonts/plus-jakarta-sans-latin-v5.woff2",
-  "./app.runtime.css?v=4.100.54",
-  "./app.runtime.js?v=4.100.54",
-  "./journey.runtime.css?v=4.100.54",
+  "./app.runtime.css?v=4.100.55",
+  "./app.runtime.js?v=4.100.55",
+  "./journey.runtime.css?v=4.100.55",
   "./mobile-accessibility.css?v=5",
   "./favicon.svg", "./manifest.webmanifest", "./apple-touch-icon.png",
   "./icon-192.png", "./icon-512.png", "./icon-maskable-512.png", "./quick-expense-icon.svg", "./quick-expense-icon-192.png", "./quick-expense-icon-512.png", "./quick-expense-install.html", "./quick-expense.webmanifest",
@@ -52,6 +52,10 @@ self.addEventListener("install", (event) => {
     }));
     await self.skipWaiting();
   })());
+});
+
+self.addEventListener("message", event => {
+  if (event.data?.type === "MYTRIP_RELEASE" && event.ports?.[0]) event.ports[0].postMessage({version: STATIC_CACHE.slice("mytrip-static-v".length)});
 });
 
 self.addEventListener("activate", (event) => {
@@ -125,7 +129,7 @@ function validStaticResponse(url, response) {
 // An older entry page can still be restored after this worker takes control.
 // Only upgrade those three frontend files inside the application scope.
 function entryAssetUrl(url) {
-  if (!["4.100.27", "4.100.28", "4.100.29", "4.100.30", "4.100.31", "4.100.32", "4.100.33", "4.100.34", "4.100.35", "4.100.36", "4.100.37", "4.100.38", "4.100.39", "4.100.40", "4.100.41", "4.100.42", "4.100.43", "4.100.44", "4.100.45", "4.100.46", "4.100.47", "4.100.48", "4.100.49", "4.100.50", "4.100.51", "4.100.52", "4.100.53"].includes(url.searchParams.get("v"))) return url;
+  if (!["4.100.27", "4.100.28", "4.100.29", "4.100.30", "4.100.31", "4.100.32", "4.100.33", "4.100.34", "4.100.35", "4.100.36", "4.100.37", "4.100.38", "4.100.39", "4.100.40", "4.100.41", "4.100.42", "4.100.43", "4.100.44", "4.100.45", "4.100.46", "4.100.47", "4.100.48", "4.100.49", "4.100.50", "4.100.51", "4.100.52", "4.100.53", "4.100.54"].includes(url.searchParams.get("v"))) return url;
   const scope = self.registration.scope;
   const path = url.pathname;
   const release = STATIC_CACHE.slice("mytrip-static-v".length);

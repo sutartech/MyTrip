@@ -112,3 +112,18 @@ test('Large expense registers render 25 rows at a time while totals include ever
  state.expenseRenderLimit=50;html=c.renderExpenseRegisterResults(true);assert.equal((html.match(/data-saved-expense-id=/g)||[]).length,50);assert.ok(html.includes('950 remaining'));
  assert.equal(state.data.expenses.length,1000);
 });
+
+test('First cache installation does not restart the already loaded application',async()=>{
+ const dom=new JSDOM(fs.readFileSync(path.join(root,'index.html'),'utf8'),{url:'https://example.test/',runScripts:'outside-only',pretendToBeVisual:true,virtualConsole:new VirtualConsole()});
+ const w=dom.window,handlers={},observers=[],Observer=w.MutationObserver;let messages=0;
+ w.MutationObserver=class extends Observer{constructor(fn){super(fn);observers.push(this);}};
+ w.matchMedia=()=>({matches:false,addEventListener(){},addListener(){}});w.scrollTo=()=>{};w.MYTRIP_CONFIG={API_URL:''};
+ w.requestIdleCallback=fn=>fn();
+ Object.defineProperty(w.navigator,'serviceWorker',{value:{controller:null,register:async()=>({update:async()=>{}}),addEventListener:(name,fn)=>{handlers[name]=fn;}}});
+ try{
+  w.eval(fs.readFileSync(path.join(root,'app.runtime.js'),'utf8'));await tick();
+  w.navigator.serviceWorker.controller={postMessage:()=>{messages++;}};
+  assert.equal(typeof handlers.controllerchange,'function');await handlers.controllerchange();
+  assert.equal(messages,0);assert.equal(w.sessionStorage.getItem('mytrip_sw_reloaded_4.100.55'),null);
+ }finally{observers.forEach(observer=>observer.disconnect());w.close();}
+});

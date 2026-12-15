@@ -8,7 +8,7 @@
   const legacySavedLoginStorageKey = "mytrip_saved_account_login_v1";
   const obsoleteTabPasswordStorageKey = "mytrip_tab_password_v1";
   const quickExpenseShortcutStorageKey = quickExpenseStandalone ? "mytrip_separate_quick_expense_v1" : "mytrip_quick_expense_shortcut_v1";
-  const frontendVersion = "4.100.54";
+  const frontendVersion = "4.100.55";
   // Android wrappers may retain an older HTML shell even after app.js updates.
   // Install the matching responsive rules with the script itself.
   (function ensureMobileOverviewStyles() {
@@ -8670,10 +8670,23 @@ html body #dashboard #view .plan-card-actions>button:active{filter:brightness(.9
      running an old cached app.js. */
   if ("serviceWorker" in navigator && location.protocol === "https:") scheduleBackgroundTask(async () => {
     try {
+      const alreadyControlled = Boolean(navigator.serviceWorker.controller);
       const registration = await navigator.serviceWorker.register("./sw.js", { scope: "./", updateViaCache: "none" });
       registration.update().catch(() => {});
       const reloadKey = "mytrip_sw_reloaded_" + frontendVersion;
-      navigator.serviceWorker.addEventListener("controllerchange", () => {
+      navigator.serviceWorker.addEventListener("controllerchange", async () => {
+        // First installation already displays this release; claiming it must not restart the app.
+        if (!alreadyControlled) return;
+        const controller = navigator.serviceWorker.controller;
+        if (controller && typeof MessageChannel !== "undefined") {
+          const version = await new Promise(resolve => {
+            const channel = new MessageChannel();
+            const timeout = setTimeout(() => { channel.port1.close(); resolve(""); }, 1500);
+            channel.port1.onmessage = event => { clearTimeout(timeout); channel.port1.close(); resolve(event.data?.version || ""); };
+            controller.postMessage({ type: "MYTRIP_RELEASE" }, [channel.port2]);
+          });
+          if (version === frontendVersion) return;
+        }
         // Never replace an open editor or an unfinished quick-expense form.
         if (!$("#modal").classList.contains("hidden") || document.querySelector("[data-expense-row-form], [data-plan-row-form]") || expenseDraftActive(document.getElementById("quickExpenseForm")) || activeRequests > 0) {
           toast("Update ready · finish your entry, then reopen MyTrip."); return;

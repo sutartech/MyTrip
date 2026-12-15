@@ -200,3 +200,10 @@ for(const stale of [false,true]) test('Worker installation reuses only matching-
  assert.equal(activated,true);assert.equal(fetches.filter(url=>url.includes('.runtime.')).length,stale?3:0);
  for(const f of runtime)assert.ok((await current.get(abs(f)).text()).startsWith('/*! MyTrip runtime v'+version+' */'));
 });
+
+test('The active worker identifies its exact release without a network request',()=>{
+ const handlers={},source=fs.readFileSync(path.join(__dirname,'../sw.js'),'utf8');let reply;
+ vm.runInNewContext(source,{self:{addEventListener:(name,fn)=>handlers[name]=fn},URL,setTimeout,clearTimeout});
+ handlers.message({data:{type:'MYTRIP_RELEASE'},ports:[{postMessage:value=>reply=value}]});
+ assert.equal(reply.version,source.match(/mytrip-static-v([\d.]+)/)[1]);
+});
