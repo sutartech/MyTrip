@@ -12,7 +12,7 @@
   "navigationDividerColorDark": "#102B46",
   "backgroundColor": "#F2F5F9",
   "enableNotifications": false,
-  "startUrl": "/index.html?source=android",
+  "startUrl": "/?source=android",
   "iconUrl": "https://raw.githubusercontent.com/sutartech/MyTrip/5b85934fdb29a8124f967d8f3f6e05ea9c20de4a/icon-512.png",
   "maskableIconUrl": "https://raw.githubusercontent.com/sutartech/MyTrip/5b85934fdb29a8124f967d8f3f6e05ea9c20de4a/icon-maskable-512.png",
   "splashScreenFadeOutDuration": 300,

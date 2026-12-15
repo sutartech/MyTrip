@@ -26,6 +26,12 @@ const CleanCSS=require(process.env.MYTRIP_BUILD_DEPENDENCIES?path.join(process.e
 css=new CleanCSS({level:1,rebase:false}).minify(css).styles;
 const marker=/<style id="mytrip-startup-css">[\s\S]*?<\/style>/;
 const block='<style id="mytrip-startup-css">'+css+'</style>';
-const updated=marker.test(html)?html.replace(marker,block):html.replace('  <link rel="preload" href="fonts/',block+'\n  <link rel="preload" href="fonts/');
+let updated=marker.test(html)?html.replace(marker,block):html.replace('  <link rel="preload" href="fonts/',block+'\n  <link rel="preload" href="fonts/');
+const version=fs.readFileSync(path.join(root,'app.js'),'utf8').match(/const frontendVersion = "([^"]+)"/)[1];
+const config=fs.readFileSync(path.join(root,'config.js'),'utf8').replace(/<\/script/gi,'<\\/script');
+const bootstrap='<script id="mytrip-bootstrap-config" data-source="config.js?v='+version+'">\n'+config+'\n</script>';
+const previous=/<script id="mytrip-bootstrap-config"[^>]*>[\s\S]*?<\/script>/;
+updated=previous.test(updated)?updated.replace(previous,()=>bootstrap):updated.replace(/<script defer src="config\.js\?v=[^"]+"><\/script>/,()=>bootstrap);
+updated=updated.replace(/  <link rel="preload" href="config\.js\?v=[^"]+" as="script">\n/,'');
 if(process.argv.includes('--check')){if(html!==updated)throw Error('Regenerate startup CSS');}else fs.writeFileSync(file,updated);
 console.log('Inline opening-screen CSS: '+Buffer.byteLength(css)+' bytes; full sheets load without blocking paint.');dom.window.close();

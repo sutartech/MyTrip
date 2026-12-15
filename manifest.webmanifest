@@ -3,7 +3,7 @@
   "short_name": "MyTrip",
   "description": "Plan trips, share itineraries and track expenses together.",
   "id": "./",
-  "start_url": "./index.html?source=app",
+  "start_url": "./?source=app",
   "scope": "./",
   "display": "standalone",
   "orientation": "any",

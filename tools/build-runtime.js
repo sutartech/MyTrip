@@ -6,7 +6,20 @@ const dependency = name => require(process.env.MYTRIP_BUILD_DEPENDENCIES ? path.
 (async () => {
   const terser = dependency('terser'), CleanCSS = dependency('clean-css');
   const source = fs.readFileSync(path.join(root, 'app.js'), 'utf8');
-  const js = await terser.minify(source, {compress:{passes:1},mangle:true,format:{comments:false}});
+  let browserSource = source;
+  // Static compatibility styles live in JavaScript for older Android shells.
+  // Compact their CSS before JS minification so phones parse fewer duplicate bytes.
+  let compactedStyles=0;
+  browserSource=browserSource.replace(/(style\.textContent\s*=\s*)("(?:\\.|[^"\\])*"|`[^`]*`)(;)/g,(whole,prefix,literal,suffix)=>{
+    if(literal.includes("${")) return whole;
+    let css;try{css=vm.runInNewContext("("+literal+")",Object.create(null),{timeout:100});}catch{return whole;}
+    if(typeof css!=="string"||!css.includes("{"))return whole;
+    const result=new CleanCSS({level:1,rebase:false}).minify(css);
+    if(result.errors.length)throw Error(result.errors.join("\n"));
+    compactedStyles++;return prefix+JSON.stringify(result.styles)+suffix;
+  });
+  console.log("Compacted "+compactedStyles+" embedded compatibility styles.");
+  const js = await terser.minify(browserSource, {compress:{passes:1},mangle:true,format:{comments:false}});
   if (js.error) throw js.error;
   new vm.Script(js.code);
   const version = source.match(/const frontendVersion = "([^"]+)"/)[1];

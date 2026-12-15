@@ -1,0 +1,12 @@
+# Each release uses a new ?v= URL. Reuse its static bytes without revalidation.
+# HTML, config, service worker and all backend/auth responses retain fresh checks.
+/app.runtime.js
+  Cache-Control: public, max-age=31536000, immutable
+/app.runtime.css
+  Cache-Control: public, max-age=31536000, immutable
+/journey.runtime.css
+  Cache-Control: public, max-age=31536000, immutable
+/fonts/plus-jakarta-sans-latin-v5.woff2
+  Cache-Control: public, max-age=31536000, immutable
+/welcome-v1.webp
+  Cache-Control: public, max-age=31536000, immutable

@@ -33,7 +33,7 @@ const be = app.split('const requiredBackendVersion = "')[1]?.split('"')[0];
 check(Boolean(fe), `frontend version is declared (${fe || "missing"})`);
 check(Boolean(be), `minimum backend compatibility version is declared (${be || "missing"})`);
 check(html.includes(`app.runtime.js?v=${fe}`) && html.includes(`app.runtime.css?v=${fe}`), "HTML cache-bust versions match frontend");
-check(html.includes(`config.js?v=${fe}`), "config.js cache-bust version matches frontend");
+check(html.includes(`data-source="config.js?v=${fe}"`) && html.includes('id="mytrip-bootstrap-config"') && !html.includes(`<script defer src="config.js?v=${fe}"`), "embedded configuration source matches frontend");
 const visibleVersions = [...html.matchAll(/v\d+\.\d+\.\d+/g)].map(match => match[0]);
 check(visibleVersions.every(version => version === `v${fe}`), "all visible HTML frontend version labels match the running bundle");
 const quickVisibleVersions = [...quickHtml.matchAll(/v\d+\.\d+\.\d+/g)].map(match => match[0]);

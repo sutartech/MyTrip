@@ -367,6 +367,7 @@ test("Sharing filters select bills on desktop and phone while whole-trip totals 
    app.document.querySelector('#previewDemoButton').click();await tick();
    app.document.querySelector('[data-open-admin-trip="GOA26"]').click();await tick();
    app.document.querySelector('#mainNav [data-tab="expenses"]').click();await tick();
+   const sharingColumn=app.document.querySelector('[data-expense-column-choice=sharing]');sharingColumn.checked=true;sharingColumn.dispatchEvent(new app.win.Event('change',{bubbles:true}));
    const before=app.document.querySelector('.spent-card strong').textContent;
    assert.equal(app.document.querySelectorAll('[data-expense-view]').length,1);
    assert.equal(app.document.querySelector('.settle-panel'),null);
@@ -409,9 +410,9 @@ test("Account mobile expenses use native table rows with separate amount, payer 
   app.win.matchMedia=query=>({matches:query==='(max-width: 760px)',addEventListener(){},removeEventListener(){},addListener(){}});
   app.document.querySelector('#previewDemoButton').click();await tick();app.document.querySelector('[data-open-admin-trip="GOA26"]').click();await tick();
   app.document.querySelector('#mainNav [data-tab="expenses"]').click();await tick();
-  const table=app.document.querySelector('table.expense-register-grid');assert.ok(table);assert.equal(table.querySelectorAll('thead th').length,7);
+  const table=app.document.querySelector('table.expense-register-grid');assert.ok(table);assert.equal(table.querySelectorAll('thead th').length,5);
   const rows=[...table.querySelectorAll('tbody>tr')];assert.equal(rows.length,5);
-  for(const row of rows){const cells=row.querySelectorAll(':scope>td');assert.equal(cells.length,7);assert.ok(cells[0].querySelector('[data-view-expense]'));assert.match(cells[1].textContent,/₹/);assert.ok(cells[2].textContent.trim());assert.ok(cells[3].textContent.trim());}
+  for(const row of rows){const cells=row.querySelectorAll(':scope>td');assert.equal(cells.length,5);assert.ok(cells[0].textContent.trim());assert.match(cells[1].textContent,/₹/);assert.ok(cells[2].querySelector('[data-view-expense]'));assert.ok(cells[3].textContent.trim());}
   assert.equal(app.errors.length,0,app.errors.map(e=>e.message).join('\n'));
  }finally{app.dispose();}
 });

@@ -54,7 +54,7 @@ for (const phone of [false,true]) test(`Save from Photos opens and highlights th
   assert.equal(d.querySelector('#mainNav [data-tab="expenses"]').getAttribute('aria-current'),'page');
   assert.equal(d.querySelector('[data-expense-view]').dataset.expenseView,'expenses');
   assert.equal(d.querySelector('[data-journey-filters]').elements.query.value,'');assert.equal(d.querySelector('[data-expense-sort]').value,'newest');
-  if(phone){const table=d.querySelector('table.expense-register-grid');assert.ok(table);assert.equal(table.querySelectorAll('thead th').length,7);assert.equal(table.querySelectorAll('tbody>tr').length,6);assert.equal(table.querySelectorAll('tbody>tr')[0].querySelectorAll(':scope>td').length,7);}
+  if(phone){const table=d.querySelector('table.expense-register-grid');assert.ok(table);assert.equal(table.querySelectorAll('thead th').length,5);assert.equal(table.querySelectorAll('tbody>tr').length,6);assert.equal(table.querySelectorAll('tbody>tr')[0].querySelectorAll(':scope>td').length,5);}
   const first=d.querySelector('[data-saved-expense-id]');assert.ok(first.textContent.includes('Saved from Photos'));assert.ok(first.classList.contains('expense-saved-highlight'));
   assert.ok(d.querySelector('#toast').textContent.includes('expense saved'));
   form=await openFromPhotos();form.elements.amount.value='246';form.elements.label.value='Continue entry';form.elements.paidBy.value='Meera';form.elements.date.value='2026-11-21';
@@ -106,7 +106,7 @@ test('Large expense registers render 25 rows at a time while totals include ever
  const fn=source.slice(source.indexOf('  function renderExpenseRegisterResults('),source.indexOf('  function renderExpenseRegister(phone'));
  const expenses=Array.from({length:1000},(_,i)=>({id:String(i),label:'Bill '+i,amount:1,date:'2026-12-15',paidBy:'A',category:'Food'}));
  const state={data:{expenses},expenseRenderLimit:25};
- const c=vm.createContext({state,spent:()=>1000,sortedExpenseRegister:rows=>[...rows].reverse(),journeyFilteredExpenses:rows=>rows,canEditRecords:()=>false,isAdmin:()=>false,savedExpenseClass:()=>'',esc:String,displayDate:String,money:{format:n=>'INR '+n},expenseShareBadge:()=>'',expenseSortControl:()=>'',activeExpenseFilterCount:()=>0,expenseColumnStyle:()=>'',expenseColumnLabels:['Expense','Date','Category','Payer','Amount','Actions']});
+ const c=vm.createContext({state,spent:()=>1000,sortedExpenseRegister:rows=>[...rows].reverse(),journeyFilteredExpenses:rows=>rows,canEditRecords:()=>false,isAdmin:()=>false,savedExpenseClass:()=>'',esc:String,displayDate:String,money:{format:n=>'INR '+n},expenseShareBadge:()=>'',expenseSortControl:()=>'',activeExpenseFilterCount:()=>0,expenseVisibleColumns:()=>[{key:'date',label:'Date'},{key:'amount',label:'Amount'},{key:'reason',label:'Reason'},{key:'payer',label:'Paid by'},{key:'actions',label:'Actions'}],expenseColumnDefinitions:[],expenseColumnStyle:()=>'',expenseColumnLabels:['Expense','Date','Category','Payer','Amount','Actions']});
  vm.runInContext(fn,c);let html=c.renderExpenseRegisterResults(true);
  assert.equal((html.match(/data-saved-expense-id=/g)||[]).length,25);assert.ok(html.includes('INR 1000'));assert.ok(html.includes('975 remaining'));assert.ok(html.indexOf('Bill 999')<html.indexOf('Bill 998'));
  state.expenseRenderLimit=50;html=c.renderExpenseRegisterResults(true);assert.equal((html.match(/data-saved-expense-id=/g)||[]).length,50);assert.ok(html.includes('950 remaining'));
@@ -126,4 +126,47 @@ test('First cache installation does not restart the already loaded application',
   assert.equal(typeof handlers.controllerchange,'function');await handlers.controllerchange();
   assert.equal(messages,0);assert.equal(w.sessionStorage.getItem('mytrip_sw_reloaded_4.100.55'),null);
  }finally{observers.forEach(observer=>observer.disconnect());w.close();}
+});
+
+for(const phone of [false,true])test(`Date-first optional expense columns persist without changing totals or an unfinished row (${phone?'phone':'desktop'})`,async()=>{
+ const errors=[],vc=new VirtualConsole();vc.on('jsdomError',error=>{if(!/scrollTo|navigation/.test(error.message))errors.push(error.message);});
+ const dom=new JSDOM(fs.readFileSync(path.join(root,'index.html'),'utf8'),{url:'https://example.test/',runScripts:'outside-only',pretendToBeVisual:true,virtualConsole:vc});
+ const w=dom.window,observers=[],Observer=w.MutationObserver;w.MutationObserver=class extends Observer{constructor(fn){super(fn);observers.push(this);}};
+ w.matchMedia=q=>({matches:phone&&/max-width:\s*760px/.test(q),addEventListener(){},addListener(){}});w.scrollTo=()=>{};w.HTMLElement.prototype.scrollIntoView=function(){};
+ w.MYTRIP_CONFIG={API_URL:''};const d=w.document;
+ const headings=()=>[...d.querySelectorAll(phone?'.expense-register-grid th':'.expense-action-table .expense-table-header>[data-expense-column]')].map(e=>e.dataset.expenseColumn);
+ const choice=key=>d.querySelector(`[data-expense-column-choice="${key}"]`);
+ const toggle=key=>{const input=choice(key);input.checked=!input.checked;input.dispatchEvent(new w.Event('change',{bubbles:true}));};
+ try{
+  w.eval(fs.readFileSync(path.join(root,'app.runtime.js'),'utf8'));d.querySelector('#previewDemoButton').click();await tick();d.querySelector('[data-open-admin-trip="GOA26"]').click();await tick();d.querySelector('#mainNav [data-tab="expenses"]').click();await tick();
+  assert.deepEqual(headings(),['date','amount','reason','payer','actions']);
+  const total=d.querySelector('.journey-money-summary').textContent;
+  for(const key of ['category','sharing','receipt'])toggle(key);
+  assert.deepEqual(headings(),['date','amount','reason','payer','category','sharing','receipt','actions']);
+  assert.equal(d.querySelector('.journey-money-summary').textContent,total);
+  assert.equal(d.querySelectorAll('[data-saved-expense-id]').length,5);
+  const stripes=[...d.querySelectorAll('[data-saved-expense-id]')].map(e=>e.dataset.expenseStripe);assert.deepEqual(stripes,['0','1','0','1','0']);
+  d.querySelector('#mainNav [data-tab="overview"]').click();await tick();d.querySelector('#mainNav [data-tab="expenses"]').click();await tick();assert.equal(choice('category').checked,true);assert.equal(headings().length,8);
+  const row=d.querySelector('[data-saved-expense-id]'),more=row.querySelector('[data-expense-more]');more.click();assert.equal(more.getAttribute('aria-expanded'),'true');assert.equal(row.querySelector('.expense-more-panel').hidden,false);
+  row.querySelector('[data-row-edit-expense]').click();await tick();const form=d.querySelector('[data-expense-row-form]');assert.ok(form);form.elements.label.value='Unfinished edit stays here';assert.equal(choice('category').disabled,true);
+  toggle('category');assert.equal(form.elements.label.value,'Unfinished edit stays here');assert.equal(choice('category').checked,true);
+  d.querySelector('[data-cancel-expense-row]').click();await tick();assert.equal(d.querySelector('.journey-money-summary').textContent,total);assert.deepEqual(errors,[]);
+ }finally{observers.forEach(observer=>observer.disconnect());w.close();}
+});
+
+test('Long browser caching is limited to public versioned static assets',()=>{
+ const headers=fs.readFileSync(path.join(root,'_headers'),'utf8'),paths=headers.split('\n').filter(line=>line.startsWith('/'));
+ assert.deepEqual(paths,['/app.runtime.js','/app.runtime.css','/journey.runtime.css','/fonts/plus-jakarta-sans-latin-v5.woff2','/welcome-v1.webp']);
+ assert.equal((headers.match(/immutable/g)||[]).length,5);
+ for(const file of ['app.runtime.js','app.runtime.css','journey.runtime.css'])assert.match(fs.readFileSync(path.join(root,'index.html'),'utf8'),new RegExp(file.replaceAll('.','\\.')+'\\?v=4\\.100\\.'));
+});
+
+test('The cached opening page contains its public config and needs no config.js network gate',()=>{
+ const html=fs.readFileSync(path.join(root,'index.html'),'utf8'),config=fs.readFileSync(path.join(root,'config.js'),'utf8');
+ const dom=new JSDOM(html);try{
+  const bootstrap=dom.window.document.querySelector('#mytrip-bootstrap-config');assert.ok(bootstrap);assert.equal(bootstrap.textContent.trim(),config.trim());
+  assert.equal(dom.window.document.querySelector('script[src^="config.js"],link[rel="preload"][href^="config.js"]'),null);
+  assert.equal(new URL(JSON.parse(fs.readFileSync(path.join(root,'manifest.webmanifest'),'utf8')).start_url,'https://example.test/manifest.webmanifest').pathname,'/');
+  assert.equal(new URL(JSON.parse(fs.readFileSync(path.join(root,'android/twa-manifest.json'),'utf8')).startUrl,'https://example.test').pathname,'/');
+ }finally{dom.window.close();}
 });

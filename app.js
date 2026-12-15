@@ -8,7 +8,7 @@
   const legacySavedLoginStorageKey = "mytrip_saved_account_login_v1";
   const obsoleteTabPasswordStorageKey = "mytrip_tab_password_v1";
   const quickExpenseShortcutStorageKey = quickExpenseStandalone ? "mytrip_separate_quick_expense_v1" : "mytrip_quick_expense_shortcut_v1";
-  const frontendVersion = "4.100.55";
+  const frontendVersion = "4.100.56";
   // Android wrappers may retain an older HTML shell even after app.js updates.
   // Install the matching responsive rules with the script itself.
   (function ensureMobileOverviewStyles() {
@@ -1686,17 +1686,44 @@ html body #dashboard #view .plan-card-actions>button:active{filter:brightness(.9
   }
 
   /* ---- drag-resizable expense columns ---- */
-  const expenseColumnKey = "mytrip_expense_columns_v1";
-  const expenseColumnLabels = ["DESCRIPTION", "DATE", "CATEGORY", "PAID BY", "AMOUNT", "ACTIONS"];
-  const expenseColumnDefaults = [240, 110, 120, 130, 110];
-  const expenseColumnMinimums = [160, 70, 80, 90, 80];
+  const expenseColumnKey = "mytrip_expense_columns_v2";
+  const expenseColumnDefinitions = [
+    {key:"date",label:"Date"}, {key:"amount",label:"Amount"}, {key:"reason",label:"Reason"}, {key:"payer",label:"Paid by"},
+    {key:"category",label:"Category",optional:true}, {key:"sharing",label:"Shared by",optional:true}, {key:"receipt",label:"Receipt",optional:true},
+    {key:"actions",label:"Actions"}
+  ];
+  const expenseColumnLabels = expenseColumnDefinitions.map(column => column.label);
+  const expenseColumnDefaults = [88, 108, 240, 120, 110, 120, 100];
+  const expenseColumnMinimums = [74, 88, 160, 90, 90, 100, 85];
+  const expenseVisibleColumnsKey = "mytrip_expense_visible_columns_v1";
+  function expenseVisibleColumns() {
+    let selected = [];
+    try { const stored=JSON.parse(localStorage.getItem(expenseVisibleColumnsKey)||"[]"); if(Array.isArray(stored)) selected=stored; } catch {}
+    return expenseColumnDefinitions.filter(column => !column.optional || selected.includes(column.key));
+  }
+  function expenseColumnsMenu() {
+    const columns=expenseVisibleColumns();
+    return `<details class="expense-columns-menu"><summary>▦ Show columns</summary><fieldset><legend>Always shown: Date, Amount, Reason, Paid by</legend>${expenseColumnDefinitions.filter(column=>column.optional).map(column=>`<label><input type="checkbox" data-expense-column-choice="${column.key}"${columns.some(item=>item.key===column.key)?" checked":""}${state.expenseRowEditId?" disabled":""}><span>${column.label}</span></label>`).join("")}<small>Display only · saved on this device. All bill details stay available under Reason or More.</small></fieldset></details>`;
+  }
+  document.addEventListener("change", event => {
+    const input=event.target.closest("[data-expense-column-choice]"); if(!input) return;
+    if(state.expenseRowEditId){input.checked=!input.checked;return toast("Finish your row edit before changing columns.");}
+    const selected=[...document.querySelectorAll("[data-expense-column-choice]:checked")].map(item=>item.dataset.expenseColumnChoice).filter(key=>expenseColumnDefinitions.some(column=>column.optional&&column.key===key));
+    try {localStorage.setItem(expenseVisibleColumnsKey,JSON.stringify(selected));} catch {return toast("This browser could not save the column choice.",true);}
+    refreshExpenseRegisterResults();
+  });
   function expenseColumnWidths() {
     let saved = null;
     try { saved = JSON.parse(localStorage.getItem(expenseColumnKey) || "null"); } catch { saved = null; }
     if (!Array.isArray(saved) || saved.length !== expenseColumnDefaults.length) return [...expenseColumnDefaults];
     return saved.map((value, index) => Math.max(expenseColumnMinimums[index], Number(value) || expenseColumnDefaults[index]));
   }
-  function expenseColumnStyle() { return expenseColumnWidths().map((width, index) => `--exp-col-${index}:${Math.round(width)}px`).join(";"); }
+  function expenseColumnStyle() {
+    const widths=expenseColumnWidths(), columns=expenseVisibleColumns();
+    const grid=columns.map(column=>column.key==="actions"?"110px":column.key==="reason"?"minmax(var(--exp-col-2),1fr)":`var(--exp-col-${expenseColumnDefinitions.indexOf(column)})`).join(" ");
+    const minimum=columns.reduce((sum,column)=>sum+(column.key==="actions"?110:widths[expenseColumnDefinitions.indexOf(column)]),0)+28;
+    return widths.map((width,index)=>`--exp-col-${index}:${Math.round(width)}px`).join(";")+`;--expense-visible-grid:${grid};--expense-table-min:${minimum}px`;
+  }
   function saveExpenseColumns(widths) { try { localStorage.setItem(expenseColumnKey, JSON.stringify(widths.map(Math.round))); } catch {} }
   function bindExpenseColumnResizers() {
     const table = $(".expense-action-table");
@@ -1712,6 +1739,7 @@ html body #dashboard #view .plan-card-actions>button:active{filter:brightness(.9
         const move = (moveEvent) => {
           widths[index] = Math.max(expenseColumnMinimums[index], startWidth + (moveEvent.clientX - startX));
           table.style.setProperty(`--exp-col-${index}`, `${Math.round(widths[index])}px`);
+          table.style.setProperty("--expense-table-min", `${expenseVisibleColumns().reduce((sum,column)=>sum+(column.key==="actions"?110:widths[expenseColumnDefinitions.indexOf(column)]),28)}px`);
         };
         const finish = () => {
           grip.removeEventListener("pointermove", move); grip.removeEventListener("pointerup", finish); grip.removeEventListener("pointercancel", finish);
@@ -3765,7 +3793,7 @@ html body #dashboard #view .plan-card-actions>button:active{filter:brightness(.9
   document.addEventListener("click", event => {
     const button = event.target.closest("[data-expense-more]");
     if (!button) return;
-    const panel = button.closest(".journey-mobile-bill-actions")?.querySelector(".expense-more-panel");
+    const panel = button.closest(".journey-mobile-bill-actions, .expense-row-actions")?.querySelector(".expense-more-panel");
     if (!panel) return;
     panel.hidden = !panel.hidden;
     button.setAttribute("aria-expanded", String(!panel.hidden));
@@ -4084,25 +4112,29 @@ html body #dashboard #view .plan-card-actions>button:active{filter:brightness(.9
     const visibleExpenses = sortedExpenseRegister(journeyFilteredExpenses(state.data.expenses));
     const filteredTotal = visibleExpenses.reduce((sum, e) => sum + Math.round(Number(e.amount || 0) * 100), 0) / 100;
     const renderedExpenses = visibleExpenses.slice(0, Math.max(25, Number(state.expenseRenderLimit) || 25));
-    const rows = (phone ? [] : renderedExpenses).map((expense) => {
-      if (String(state.expenseRowEditId) === String(expense.id)) return renderExpenseRowEditor(expense);
-      const editable = canEditRecords("Expenses", expense);
-      const directEdit = editable ? `<button type="button" class="expense-direct-edit" data-edit data-sheet="Expenses" data-id="${esc(expense.id)}">Edit</button>` : "";
-      const editActions = editable ? `<button class="row-edit" data-row-edit-expense="${esc(expense.id)}">Row edit</button>` : "";
-      const deleteAction = isAdmin() ? `<button class="delete" data-delete-expense="${esc(expense.id)}">Delete</button>` : "";
-      return `<div class="expense-row${savedExpenseClass(expense)}" data-saved-expense-id="${esc(expense.id)}" tabindex="-1"><span class="expense-description"><i>₹</i><span><b>${esc(expense.label)}</b>${expenseShareBadge(expense)}<small class="journey-entry-status">${state.demoMode ? "Demo record" : "Saved record"}</small></span></span><span>${displayDate(expense.date)}</span><span><em class="expense-category">${esc(expense.category || "Other")}</em></span><span><b class="expense-payer">${esc(expense.paidBy || "Not specified")}</b></span><span class="expense-amount"><strong>${money.format(expense.amount)}</strong></span><span class="expense-row-actions"><button type="button" data-view-expense="${esc(expense.id)}">View</button>${directEdit}${expense.receiptUrl || editable ? `<button class="receipt-btn${expense.receiptUrl ? " has" : ""}" data-receipt-open="${esc(expense.id)}" title="${expense.receiptUrl ? "View receipt" : "Add receipt photo"}">🧾</button>` : ""}${editActions || deleteAction ? `<details class="sp-row-menu"><summary aria-label="Edit or delete expense">•••</summary><div>${editActions}${deleteAction}</div></details>` : ""}</span></div>`;
+    const columns=expenseVisibleColumns();
+    const cells = (expense) => {
+      const editable=canEditRecords("Expenses",expense);
+      const receipt=expense.receiptUrl||editable?`<button type="button" class="receipt-btn${expense.receiptUrl?" has":""}" data-receipt-open="${esc(expense.id)}">${expense.receiptUrl?"View receipt":"Add receipt"}</button>`:"";
+      const more=`${editable?`<button type="button" data-row-edit-expense="${esc(expense.id)}">Row edit</button>`:""}${receipt}${isAdmin()?`<button type="button" data-delete-expense="${esc(expense.id)}">Delete</button>`:""}`;
+      return {
+        date:esc(displayDate(expense.date,{day:"numeric",month:"short"})),
+        amount:`<strong>${money.format(expense.amount)}</strong>`,
+        reason:`<button type="button" class="expense-grid-title expense-compact-card" data-view-expense="${esc(expense.id)}" title="${esc(expense.label)}">${esc(expense.label||expense.category||"Expense")}</button>`,
+        payer:esc(expense.paidBy||"Not specified"), category:esc(expense.category||"Other"), sharing:expenseShareBadge(expense),
+        receipt:expense.receiptUrl?`<button type="button" class="expense-receipt-status" data-receipt-open="${esc(expense.id)}">Attached</button>`:`<span class="expense-no-receipt">—</span>`,
+        actions:`${editable?`<button type="button" class="expense-direct-edit" data-edit data-sheet="Expenses" data-id="${esc(expense.id)}">Edit</button>`:""}${more?`<button type="button" class="expense-mobile-more" data-expense-more aria-expanded="false" aria-controls="expenseMore-${esc(expense.id)}" aria-label="More actions for ${esc(expense.label||"expense")}">More ⋯</button><div class="expense-more-panel" id="expenseMore-${esc(expense.id)}" role="group" aria-label="Additional expense actions" hidden>${more}</div>`:""}`
+      };
+    };
+    const rows=renderedExpenses.map((expense,index)=>{
+      if(String(state.expenseRowEditId)===String(expense.id)) return phone?`<tr class="expense-grid-editor"><td colspan="${columns.length}">${renderExpenseRowEditor(expense)}</td></tr>`:renderExpenseRowEditor(expense);
+      const values=cells(expense), attributes=`data-saved-expense-id="${esc(expense.id)}" data-expense-stripe="${index%2}" tabindex="-1"`;
+      return phone?`<tr class="journey-mobile-bill${savedExpenseClass(expense)}" ${attributes}>${columns.map(column=>`<td data-expense-column="${column.key}"${column.key==="amount"?' class="expense-grid-amount"':column.key==="actions"?' class="journey-mobile-bill-actions"':""}>${values[column.key]}</td>`).join("")}</tr>`:`<div class="expense-row${savedExpenseClass(expense)}" ${attributes}>${columns.map(column=>`<span data-expense-column="${column.key}"${column.key==="actions"?' class="expense-row-actions"':column.key==="amount"?' class="expense-amount"':column.key==="reason"?' class="expense-description"':""}>${values[column.key]}</span>`).join("")}</div>`;
     }).join("");
-    const mobileRows = phone ? renderedExpenses.map(e => {
-      const editable = canEditRecords("Expenses", e);
-      if (editable && String(state.expenseRowEditId) === String(e.id)) return `<tr class="expense-grid-editor"><td colspan="7">${renderExpenseRowEditor(e)}</td></tr>`;
-      const receipt = e.receiptUrl || editable ? `<button type="button" class="receipt-btn${e.receiptUrl ? " has" : ""}" data-receipt-open="${esc(e.id)}">${e.receiptUrl ? "View receipt" : "Add receipt"}</button>` : "";
-      const more = `${editable ? `<button type="button" data-row-edit-expense="${esc(e.id)}">Row edit</button>` : ""}${receipt}${isAdmin() ? `<button type="button" data-delete-expense="${esc(e.id)}">Delete</button>` : ""}`;
-      return `<tr class="journey-mobile-bill${savedExpenseClass(e)}" data-saved-expense-id="${esc(e.id)}" tabindex="-1"><td><button type="button" class="expense-grid-title expense-compact-card" data-view-expense="${esc(e.id)}" title="${esc(e.label)}">${esc(e.label || e.category || "Expense")}${e.receiptUrl ? ' <span aria-label="Receipt attached">🧾</span>' : ""}</button></td><td class="expense-grid-amount">${money.format(e.amount)}</td><td>${esc(e.paidBy || "Not specified")}</td><td>${esc(displayDate(e.date, {day:"numeric",month:"short"}))}</td><td>${esc(e.category || "Other")}</td><td>${expenseShareBadge(e)}</td><td class="journey-mobile-bill-actions">${editable ? `<button type="button" data-edit data-sheet="Expenses" data-id="${esc(e.id)}">Edit</button>` : ""}${more ? `<button type="button" class="expense-mobile-more" data-expense-more aria-expanded="false" aria-controls="expenseMore-${esc(e.id)}" aria-label="More actions for ${esc(e.label || "expense")}">More ⋯</button><div class="expense-more-panel" id="expenseMore-${esc(e.id)}" role="group" aria-label="Additional expense actions" hidden>${more}</div>` : ""}</td></tr>`;
-    }).join("") : "";
-    return `<p class="expense-filter-result" role="status"><b>${visibleExpenses.length} of ${state.data.expenses.length} expenses · ${money.format(filteredTotal)} shown</b>${expenseSortControl()}${activeExpenseFilterCount() ? `<span class="expense-filter-active">${activeExpenseFilterCount()} active filter${activeExpenseFilterCount()===1?"":"s"} · whole trip ${money.format(total)}</span>` : ""}</p>${visibleExpenses.length ? phone ? `<div class="expense-grid-hint">One expense per row · swipe sideways for more columns</div><div class="expense-grid-scroll" role="region" aria-label="Expense register, scroll sideways for all columns" tabindex="0"><table class="expense-register-grid"><thead><tr><th scope="col">Expense</th><th scope="col">Amount</th><th scope="col">Paid by</th><th scope="col">Date</th><th scope="col">Category</th><th scope="col">Shared by</th><th scope="col">Actions</th></tr></thead><tbody>${mobileRows}</tbody></table></div><div class="expense-register-top"><button type="button" data-expense-register-top>↑ Back to expense register</button></div>` : `<div class="expense-table expense-action-table" style="${expenseColumnStyle()}"><div class="expense-table-header">${expenseColumnLabels.map((label, index) => `<span>${label}${index < expenseColumnLabels.length - 1 ? `<i class="expense-col-grip" data-exp-col="${index}" title="Drag to resize this column">⋮⋮</i>` : ""}</span>`).join("")}</div>${rows}</div>` : `<div class="expense-empty-row"><b>${state.data.expenses.length ? "No bills match these filters" : "Your first expense starts here"}</b><p>${state.data.expenses.length ? "Clear filters or choose a wider date range." : "Add a bill, scan a receipt or paste expense text."}</p><button type="button" ${state.data.expenses.length ? "data-journey-clear" : 'data-add="expense"'}>${state.data.expenses.length ? "Clear filters" : "Add expense"}</button></div>`}${visibleExpenses.length > 25 ? `<div class="expense-window-controls"><span role="status">Showing ${renderedExpenses.length} of ${visibleExpenses.length} matching expenses</span>${renderedExpenses.length < visibleExpenses.length ? `<button type="button" data-expense-load-more>Show 25 more · ${visibleExpenses.length - renderedExpenses.length} remaining</button>` : ""}</div>` : ""}`;
+    return `<p class="expense-filter-result" role="status"><b>${visibleExpenses.length} of ${state.data.expenses.length} expenses · ${money.format(filteredTotal)} shown</b>${expenseSortControl()}${activeExpenseFilterCount() ? `<span class="expense-filter-active">${activeExpenseFilterCount()} active filter${activeExpenseFilterCount()===1?"":"s"} · whole trip ${money.format(total)}</span>` : ""}</p>${visibleExpenses.length ? phone ? `<div class="expense-grid-hint">One expense per row · swipe sideways for more columns</div><div class="expense-grid-scroll" role="region" aria-label="Expense register, scroll sideways for all columns" tabindex="0"><table class="expense-register-grid" style="--expense-grid-width:${columns.reduce((sum,column)=>sum+({date:74,amount:88,reason:170,payer:95,actions:110}[column.key]||110),0)}px"><thead><tr>${columns.map(column=>`<th scope="col" data-expense-column="${column.key}">${column.label}</th>`).join("")}</tr></thead><tbody>${rows}</tbody></table></div><div class="expense-register-top"><button type="button" data-expense-register-top>↑ Back to expense register</button></div>` : `<div class="expense-desktop-scroll" role="region" aria-label="Expense register, scroll sideways for all columns" tabindex="0"><div class="expense-table expense-action-table" style="${expenseColumnStyle()}"><div class="expense-table-header">${columns.map(column => `<span data-expense-column="${column.key}">${column.label}${column.key!=="actions" ? `<i class="expense-col-grip" data-exp-col="${expenseColumnDefinitions.indexOf(column)}" title="Drag to resize this column">⋮⋮</i>` : ""}</span>`).join("")}</div>${rows}</div></div>` : `<div class="expense-empty-row"><b>${state.data.expenses.length ? "No bills match these filters" : "Your first expense starts here"}</b><p>${state.data.expenses.length ? "Clear filters or choose a wider date range." : "Add a bill, scan a receipt or paste expense text."}</p><button type="button" ${state.data.expenses.length ? "data-journey-clear" : 'data-add="expense"'}>${state.data.expenses.length ? "Clear filters" : "Add expense"}</button></div>`}${visibleExpenses.length > 25 ? `<div class="expense-window-controls"><span role="status">Showing ${renderedExpenses.length} of ${visibleExpenses.length} matching expenses</span>${renderedExpenses.length < visibleExpenses.length ? `<button type="button" data-expense-load-more>Show 25 more · ${visibleExpenses.length - renderedExpenses.length} remaining</button>` : ""}</div>` : ""}`;
   }
   function renderExpenseRegister(phone = false) {
-    return `<section class="table-panel expense-record-panel"><div class="table-headline"><div><span class="kicker">SAVED BILLS</span><h2>Expense register</h2></div>${!phone && canPrintReports() ? printOptionsMenu(`<label class="plan-print-line"><span>Column widths</span><button type="button" class="plan-tool" data-reset-expense-columns>⇔ Reset</button></label>`) : ""}</div>${journeyExpenseFilters()}<div class="expense-register-results" tabindex="-1">${renderExpenseRegisterResults(phone)}</div></section>`;
+    return `<section class="table-panel expense-record-panel"><div class="table-headline"><div><span class="kicker">SAVED BILLS</span><h2>Expense register</h2></div>${!phone && canPrintReports() ? printOptionsMenu(`<label class="plan-print-line"><span>Column widths</span><button type="button" class="plan-tool" data-reset-expense-columns>⇔ Reset</button></label>`) : ""}</div>${journeyExpenseFilters()}${expenseColumnsMenu()}<div class="expense-register-results" tabindex="-1">${renderExpenseRegisterResults(phone)}</div></section>`;
   }
   function refreshExpenseRegisterResults() {
     const results = document.querySelector(".expense-register-results");

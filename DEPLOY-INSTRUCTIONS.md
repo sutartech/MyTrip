@@ -187,3 +187,24 @@ The username must be 3–40 characters, start with a letter or number, and use o
 20. Reopen MyTrip once more and confirm the login screen appears immediately from the controlled static cache; verify that passwords are still blank and live trip data still comes from Apps Script.
 21. Open Itinerary or Expenses, select **Paste & import**, paste several sample rows, correct one preview field, leave a possible duplicate unticked, and confirm accepted rows appear in the correct Google Sheet tabs.
 22. Open **All trips → Access & Audit**. Test an account sign-in, a failed sign-in and a no-login Quick Expense entry; confirm each appears with the correct verified/unverified badge, filters and CSV export.
+
+## Frontend startup and register update (4.100.56)
+
+The opening HTML now embeds the public `config.js` contents so a network check for
+that file cannot hold up the cached app. After changing configuration or styles,
+run `node tools/build-runtime.js`, `node tools/build-startup-css.js`, then
+`node tools/sync-quick-expense-entry.js` with the build/test dependencies installed.
+The quality workflow checks all generated outputs against their sources.
+
+Cloudflare static assets use `_headers` to cache release-versioned JS/CSS, the
+versioned local font and welcome image. Always increment the frontend release and
+its `?v=` URLs when changing those bundles. HTML, service-worker checks, backend
+requests and authentication keep their existing freshness behaviour.
+
+The PWA start URL and Android source project now use the root URL directly.
+Existing installed Android builds receive the frontend update from the website;
+the launch-URL change itself takes effect when a new Android package is built.
+
+The expense register defaults to Date, Amount, Reason, Paid by and Actions.
+Category, Shared by and Receipt are optional display columns remembered on the
+current device. These choices do not alter saved records or financial totals.

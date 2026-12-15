@@ -188,8 +188,8 @@ test("Opening a trip renders Overview even when it is already the selected tab",
 });
 
 test("Expense register offers direct permission-checked edit and expense details place disclosure sections above actions",()=>{
- const rows=source.slice(source.indexOf('const editable = canEditRecords("Expenses", expense)'),source.indexOf('const mobileRows = [...visibleExpenses]'));
- assert.ok(rows.includes('const directEdit = editable ?')&&rows.includes('data-view-expense')&&rows.includes('${directEdit}'));
+ const rows=between("  function renderExpenseRegisterResults(","  function renderExpenseRegister(phone");
+ assert.ok(rows.includes('const editable=canEditRecords("Expenses",expense)')&&rows.includes('data-view-expense')&&rows.includes('actions:`${editable?'));
  const view=between("  function showExpenseDetailsInner(","  async function saveExpenseRow(");
  assert.ok(view.includes('expense-view-scroll')&&view.includes('expense-view-receipt')&&view.includes('expense-view-disclosure'));
  assert.ok(view.indexOf('expense-view-receipt')<view.indexOf('id="editExpenseFromView"'));
@@ -222,7 +222,7 @@ test("Newest expense entries appear first regardless of bill date or later edits
  assert.equal(JSON.stringify(rows),before);
  assert.deepEqual(Array.from(c.newestExpenseEntries([])),[]);
  assert.ok(source.includes("sortedExpenseRegister(journeyFilteredExpenses(state.data.expenses))"));
- assert.ok(source.includes("const mobileRows = phone ? renderedExpenses.map"));
+ assert.ok(source.includes("const rows=renderedExpenses.map"));
 });
 
 test("Active expense filter count includes matching filters even when all rows are visible",()=>{
