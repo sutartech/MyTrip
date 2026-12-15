@@ -8,7 +8,7 @@
   const legacySavedLoginStorageKey = "mytrip_saved_account_login_v1";
   const obsoleteTabPasswordStorageKey = "mytrip_tab_password_v1";
   const quickExpenseShortcutStorageKey = quickExpenseStandalone ? "mytrip_separate_quick_expense_v1" : "mytrip_quick_expense_shortcut_v1";
-  const frontendVersion = "4.100.42";
+  const frontendVersion = "4.100.43";
   // Android wrappers may retain an older HTML shell even after app.js updates.
   // Install the matching responsive rules with the script itself.
   (function ensureMobileOverviewStyles() {
@@ -1750,7 +1750,7 @@ html body #dashboard #view .plan-card-actions>button:active{filter:brightness(.9
 
   function addModalTextSizeControl() {
     const header = $("#modal > section > header");
-    if ($("#testerLinkForm") || $("#modalBody .mt-more, #modalBody .plan-entry-form, #modalBody .mobile-expense-entry, #splitForm, #editRecordForm.expense-entry-form")) { header?.querySelector(".modal-text-size")?.remove(); return; }
+    if ($("#testerLinkForm") || $("#modalBody .mt-more, #modalBody .trip-summary-preview, #modalBody .plan-entry-form, #modalBody .mobile-expense-entry, #splitForm, #editRecordForm.expense-entry-form")) { header?.querySelector(".modal-text-size")?.remove(); return; }
     if (!header || header.querySelector(".modal-text-size")) { applyTextScale(); return; }
     const control = document.createElement("span");
     control.className = "text-size-control modal-text-size";
