@@ -682,6 +682,26 @@ html body #dashboard #view .compact-money-tabs>button {display:flex!important;al
 .money-secondary-views>div {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;padding-bottom:12px}
 .money-secondary-views button {min-width:0;min-height:42px;border:1px solid var(--journey-line);border-radius:9px;background:var(--panel,#fff);color:var(--ink);font-size:11px;padding:6px}
 .money-secondary-views button.on {background:#096c64;color:white}
+html body #dashboard #view .journey-expenses .money-secondary-views {
+ border:1px solid #b5cbd7!important;border-left:4px solid #397b96!important;
+ border-radius:12px!important;background:#edf5fa!important;padding:0 12px!important
+}
+html body #dashboard #view .journey-expenses .money-secondary-views>summary {
+ display:flex!important;align-items:center!important;justify-content:space-between!important;gap:8px!important;
+ min-height:48px!important;padding:11px 0!important;box-sizing:border-box!important;
+ font-size:13px!important;font-weight:800!important;line-height:1.4!important;color:#173f56!important;
+ cursor:pointer!important;list-style:none!important
+}
+html body #dashboard #view .journey-expenses .money-secondary-views>summary::-webkit-details-marker {display:none!important}
+html body #dashboard #view .journey-expenses .money-secondary-views>summary::after {
+ content:'+';display:grid;place-items:center;flex:0 0 26px;height:26px;border:1px solid #b5cbd7;
+ border-radius:8px;background:#fff;color:#245a74;font-size:20px;font-weight:750;line-height:1
+}
+html body #dashboard #view .journey-expenses .money-secondary-views[open]>summary::after {content:'−'}
+html body #dashboard #view .journey-expenses .money-secondary-views>summary:focus-visible {outline:3px solid #187b71;outline-offset:2px;border-radius:6px}
+html[data-theme=dark] body #dashboard #view .journey-expenses .money-secondary-views {background:#243b4b!important;border-color:#65899d!important;border-left-color:#90c6dd!important}
+html[data-theme=dark] body #dashboard #view .journey-expenses .money-secondary-views>summary {color:#e0f0f8!important}
+html[data-theme=dark] body #dashboard #view .journey-expenses .money-secondary-views>summary::after {background:#193441;color:#d4edf7;border-color:#65899d}
 .trip-summary-preview {display:grid;gap:14px}
 .trip-summary-preview p {font-size:13px;line-height:1.6}
 .trip-summary-preview label {display:grid;gap:6px;font-size:13px;font-weight:700}
