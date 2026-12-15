@@ -8,7 +8,7 @@
   const legacySavedLoginStorageKey = "mytrip_saved_account_login_v1";
   const obsoleteTabPasswordStorageKey = "mytrip_tab_password_v1";
   const quickExpenseShortcutStorageKey = quickExpenseStandalone ? "mytrip_separate_quick_expense_v1" : "mytrip_quick_expense_shortcut_v1";
-  const frontendVersion = "4.100.40";
+  const frontendVersion = "4.100.41";
   // Android wrappers may retain an older HTML shell even after app.js updates.
   // Install the matching responsive rules with the script itself.
   (function ensureMobileOverviewStyles() {
@@ -4454,7 +4454,7 @@ html body #dashboard #view .plan-card-actions>button:active{filter:brightness(.9
         </div>
         <label>Place<input name="place" placeholder="Place or address"${suggestions.length ? ' list="planSavedPlaces"' : ""} required></label>
         ${suggestions.length ? `<datalist id="planSavedPlaces">${suggestions.map(place => `<option value="${esc(place)}"></option>`).join("")}</datalist>` : ""}
-        <label><span>Planning note <small>(optional)</small></span><textarea name="notes" rows="2" placeholder="Meeting point, tickets or reminders"></textarea></label>
+        <details class="plan-extra-fields plan-note-fields"><summary>Notes &amp; reminders <small>Optional</small></summary><label class="plan-note-content">Planning note<textarea name="notes" rows="2" placeholder="Meeting point, tickets or reminders"></textarea></label></details>
         <details class="plan-extra-fields">
           <summary>Booking details <small data-plan-category>Optional</small></summary>
           <div class="plan-booking-fields">

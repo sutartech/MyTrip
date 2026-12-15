@@ -763,7 +763,7 @@ test("Add to itinerary keeps the selected day, custom title, booking and manual 
     fields.bookingRef.value="DEMO123"; fields.cost.value="850";
     fields.photoUrl.value="invalid";
     form.requestSubmit();
-    assert.equal(q(".plan-entry-form details").open,true);
+    assert.equal(q(".plan-booking-fields").closest("details").open,true);
     fields.photoUrl.value="";
     const v=a.win.visualViewport;
     v.height=418; v.dispatchEvent(new a.win.Event("resize"));
