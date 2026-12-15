@@ -32,7 +32,7 @@ function setup(file, scope) {
   };
 }
 for(const scope of ["https://mytrip.sutartech.com/","https://sutartech.github.io/MyTrip/"]) {
-  for (const previous of ["4.100.27", "4.100.28", "4.100.29", "4.100.30", "4.100.31", "4.100.32"]) test("Android " + previous + " loads the current header and plan actions, including offline: "+scope, async () => {
+  for (const previous of ["4.100.27", "4.100.28", "4.100.29", "4.100.30", "4.100.31", "4.100.32", "4.100.33"]) test("Android " + previous + " loads the current header and plan actions, including offline: "+scope, async () => {
     const w = setup("sw.js", scope);
     const source = fs.readFileSync(path.join(__dirname, "../app.js"), "utf8");
     const version = source.match(/const frontendVersion = "([^"]+)"/)[1];
