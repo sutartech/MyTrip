@@ -835,14 +835,15 @@ html body #mtTabbar>button[data-tab="overview"]:not(.active) {background:#eaf6f0
 html body #mtTabbar>button[data-tab="itinerary"]:not(.active) {background:#edf4fd!important;color:#2b5f88!important}
 html body #mtTabbar>button[data-tab="expenses"]:not(.active) {background:#fff4e4!important;color:#79551f!important}
 html body #mtTabbar>button[data-mt-more]:not(.active) {background:#f3eefb!important;color:#694a83!important}
-.expense-mobile-more {min-width:0;border:0;padding:0;margin:0}
-.expense-mobile-more>summary {display:flex;align-items:center;justify-content:center;min-height:44px;padding:7px 12px;box-sizing:border-box;border:1px solid #bacddd;border-radius:10px;background:#edf4fd;color:#285981;font-size:12px;font-weight:750;cursor:pointer;list-style:none}
-.expense-mobile-more>summary::-webkit-details-marker {display:none}
-.expense-mobile-more>div {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;padding-top:8px;min-width:0}
-.expense-mobile-more>div>button {min-height:44px!important;min-width:0!important;padding:7px 4px!important;font-size:12px!important;border-radius:10px!important}
-.expense-mobile-more [data-row-edit-expense] {background:#edf4fd!important;color:#285981!important;border-color:#bacddd!important}
-.expense-mobile-more [data-delete-expense] {background:#fff0f2!important;color:#9a2f46!important;border-color:#d9a9b6!important}
-.expense-mobile-more>summary:focus-visible {outline:3px solid #187b71;outline-offset:2px}
+.expense-mobile-more {display:flex;align-items:center;justify-content:center;min-height:44px;padding:7px 12px;box-sizing:border-box;border:1px solid #bacddd;border-radius:10px;background:#edf4fd;color:#285981;font-size:12px;font-weight:750;cursor:pointer}
+.expense-more-panel {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;padding-top:3px;min-width:0;grid-column:1/-1;grid-row:2}
+.expense-more-panel[hidden] {display:none!important}
+.expense-more-panel>button {min-height:44px!important;min-width:0!important;padding:7px 4px!important;font-size:12px!important;border-radius:10px!important}
+.expense-more-panel [data-row-edit-expense] {background:#edf4fd!important;color:#285981!important;border-color:#bacddd!important}
+.expense-more-panel [data-delete-expense] {background:#fff0f2!important;color:#9a2f46!important;border-color:#d9a9b6!important}
+.expense-mobile-more:focus-visible {outline:3px solid #187b71;outline-offset:2px}
+.journey-mobile-bill-actions>.expense-mobile-more {background:#edf4fd!important;color:#285981!important;border-color:#bacddd!important}
+.journey-mobile-bill-actions>.expense-mobile-more[aria-expanded=true] {background:#dfecfb!important;border-color:#7ea5c4!important}
 @media(max-width:760px) {
  html body #dashboard #view .journey-access {display:grid!important;grid-template-columns:minmax(0,1fr)!important;gap:6px!important;padding:6px 0 10px!important;margin-bottom:10px!important}
  html body #dashboard #view .journey-access>span {display:flex!important;align-items:center!important;gap:6px!important;flex-wrap:wrap!important;font-size:11px!important}
@@ -863,10 +864,11 @@ html body #mtTabbar>button[data-mt-more]:not(.active) {background:#f3eefb!import
  html body #dashboard #view .journey-expenses .expense-compact-card .mt-xmeta {font-size:11px!important;line-height:1.4!important;gap:0!important}
  html body #dashboard #view .journey-expenses .expense-compact-card .mt-xpayer {display:none!important}
  html body #dashboard #view .journey-expenses .expense-compact-card .mt-xmeta-text {white-space:nowrap!important;overflow:hidden!important;text-overflow:ellipsis!important}
- html body #dashboard #view .journey-expenses .journey-mobile-bill-actions {display:flex!important;justify-content:flex-end!important;align-items:start!important;gap:6px!important;padding:2px 10px 6px!important;flex-wrap:wrap!important}
+ html body #dashboard #view .journey-expenses .journey-mobile-bill-actions {display:grid!important;grid-template-columns:minmax(0,1fr) auto auto!important;align-items:center!important;gap:6px!important;padding:2px 10px 6px!important}
  html body #dashboard #view .journey-expenses .journey-mobile-bill-actions>small {align-self:center!important;margin-right:auto!important;font-size:9px!important}
- html body #dashboard #view .journey-expenses .expense-mobile-more[open] {flex-basis:100%!important}
- html body #dashboard #view .journey-expenses .expense-mobile-more[open]>summary {margin-left:auto;width:90px}
+ html body #dashboard #view .journey-expenses .journey-mobile-bill-actions>[data-edit] {grid-column:2!important;grid-row:1!important}
+ html body #dashboard #view .journey-expenses .expense-mobile-more {grid-column:3!important;grid-row:1!important}
+ html body #dashboard #view .journey-expenses .journey-mobile-bill-actions>small {grid-column:1!important;grid-row:1!important}
  html body #dashboard #view .journey-expenses .mt-xlist>.expense-row-editing {display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:10px!important;padding:12px!important;min-width:0!important;border:1px solid #dfca95!important;border-radius:12px!important;margin:8px!important;box-sizing:border-box!important}
  html body #dashboard #view .journey-expenses .mt-xlist>.expense-row-editing>label:first-child {grid-column:1/-1!important}
  html body #dashboard #view .journey-expenses .mt-xlist>.expense-row-editing label {font-size:12px!important;min-width:0!important}
@@ -877,5 +879,5 @@ html body #mtTabbar>button[data-mt-more]:not(.active) {background:#f3eefb!import
  html body #dashboard #view .journey-expenses .mt-xlist>.expense-row-editing button {min-height:44px!important;font-size:12px!important}
 }
 html[data-theme=dark] body #dashboard #view :is(.expense-view-tabs,.money-secondary-views) [data-expense-jump]:not(.on) {background:color-mix(in srgb,var(--tab-ink) 25%,#172f3b)!important;color:var(--tab-wash)!important;border-color:var(--tab-edge)!important}
-html[data-theme=dark] body #dashboard #view :is(.journey-account-tools>summary,.quick-find-trigger,.expense-mobile-more>summary,.expense-mobile-more>div>button) {background:#263d4c!important;color:#d6e9f4!important;border-color:#648195!important}
+html[data-theme=dark] body #dashboard #view :is(.journey-account-tools>summary,.quick-find-trigger,.expense-mobile-more,.expense-more-panel>button) {background:#263d4c!important;color:#d6e9f4!important;border-color:#648195!important}
 html[data-theme=dark] body #dashboard #view .journey-account-tools>div {background:var(--panel,#193846)!important;color:var(--ink,#e2efee)!important}

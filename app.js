@@ -8,7 +8,7 @@
   const legacySavedLoginStorageKey = "mytrip_saved_account_login_v1";
   const obsoleteTabPasswordStorageKey = "mytrip_tab_password_v1";
   const quickExpenseShortcutStorageKey = quickExpenseStandalone ? "mytrip_separate_quick_expense_v1" : "mytrip_quick_expense_shortcut_v1";
-  const frontendVersion = "4.100.46";
+  const frontendVersion = "4.100.47";
   // Android wrappers may retain an older HTML shell even after app.js updates.
   // Install the matching responsive rules with the script itself.
   (function ensureMobileOverviewStyles() {
@@ -3710,6 +3710,14 @@ html body #dashboard #view .plan-card-actions>button:active{filter:brightness(.9
 
   function mtMoneyMobile() { return renderExpenseWorkspace(true); }
   document.addEventListener("click", event => {
+    const button = event.target.closest("[data-expense-more]");
+    if (!button) return;
+    const panel = button.closest(".journey-mobile-bill-actions")?.querySelector(".expense-more-panel");
+    if (!panel) return;
+    panel.hidden = !panel.hidden;
+    button.setAttribute("aria-expanded", String(!panel.hidden));
+  });
+  document.addEventListener("click", event => {
     const button = event.target.closest("[data-expense-jump]"); if (!button) return;
     if (["expenses", "paid", "division", "settle", "cash", "tools"].includes(button.dataset.expenseJump)) {
       event.preventDefault(); state.expenseView = button.dataset.expenseJump; render();
@@ -4035,7 +4043,7 @@ html body #dashboard #view .plan-card-actions>button:active{filter:brightness(.9
       if (editable && String(state.expenseRowEditId) === String(e.id)) return renderExpenseRowEditor(e);
       const receipt = e.receiptUrl || editable ? `<button type="button" class="receipt-btn${e.receiptUrl ? " has" : ""}" data-receipt-open="${esc(e.id)}">${e.receiptUrl ? "View receipt" : "Add receipt"}</button>` : "";
       const more = `${editable ? `<button type="button" data-row-edit-expense="${esc(e.id)}">Row edit</button>` : ""}${receipt}${isAdmin() ? `<button type="button" data-delete-expense="${esc(e.id)}">Delete</button>` : ""}`;
-      return `<article class="journey-mobile-bill"><button type="button" class="mt-xrow expense-compact-card" data-view-expense="${esc(e.id)}">${renderCompactExpenseContent(e)}</button><div class="journey-mobile-bill-actions"><small>${state.demoMode ? "Demo record" : "Saved record"}</small>${editable ? `<button type="button" data-edit data-sheet="Expenses" data-id="${esc(e.id)}">Edit</button>` : ""}${more ? `<details class="expense-mobile-more"><summary aria-label="More actions for ${esc(e.label || "expense")}">More ···</summary><div>${more}</div></details>` : ""}</div></article>`;
+      return `<article class="journey-mobile-bill"><button type="button" class="mt-xrow expense-compact-card" data-view-expense="${esc(e.id)}">${renderCompactExpenseContent(e)}</button><div class="journey-mobile-bill-actions"><small>${state.demoMode ? "Demo record" : "Saved record"}</small>${editable ? `<button type="button" data-edit data-sheet="Expenses" data-id="${esc(e.id)}">Edit</button>` : ""}${more ? `<button type="button" class="expense-mobile-more" data-expense-more aria-expanded="false" aria-controls="expenseMore-${esc(e.id)}" aria-label="More actions for ${esc(e.label || "expense")}">More ···</button><div class="expense-more-panel" id="expenseMore-${esc(e.id)}" role="group" aria-label="Additional expense actions" hidden>${more}</div>` : ""}</div></article>`;
     }).join("") : "";
     return `<section class="table-panel expense-record-panel"><div class="table-headline"><div><span class="kicker">SAVED BILLS</span><h2>Expense register</h2></div>${!phone && canPrintReports() ? printOptionsMenu(`<label class="plan-print-line"><span>Column widths</span><button type="button" class="plan-tool" data-reset-expense-columns>⇔ Reset</button></label>`) : ""}</div>${journeyExpenseFilters()}<p class="expense-filter-result" role="status"><b>${visibleExpenses.length} of ${state.data.expenses.length} expenses · ${money.format(filteredTotal)} shown</b>${expenseSortControl()}${activeExpenseFilterCount() ? `<span class="expense-filter-active">${activeExpenseFilterCount()} active filter${activeExpenseFilterCount()===1?"":"s"} · whole trip ${money.format(total)}</span>` : ""}</p>${visibleExpenses.length ? phone ? `<div class="mt-xlist">${mobileRows}</div><div class="expense-register-top"><button type="button" data-expense-register-top>↑ Back to expense register</button></div>` : `<div class="expense-table expense-action-table" style="${expenseColumnStyle()}"><div class="expense-table-header">${expenseColumnLabels.map((label, index) => `<span>${label}${index < expenseColumnLabels.length - 1 ? `<i class="expense-col-grip" data-exp-col="${index}" title="Drag to resize this column">⋮⋮</i>` : ""}</span>`).join("")}</div>${rows}</div>` : `<div class="expense-empty-row"><b>${state.data.expenses.length ? "No bills match these filters" : "Your first expense starts here"}</b><p>${state.data.expenses.length ? "Clear filters or choose a wider date range." : "Add a bill, scan a receipt or paste expense text."}</p><button type="button" ${state.data.expenses.length ? "data-journey-clear" : 'data-add="expense"'}>${state.data.expenses.length ? "Clear filters" : "Add expense"}</button></div>`}</section>`;
     })() : "";

@@ -1208,8 +1208,12 @@ test("Phone expense More exposes inline row editing and saves the existing entry
   q('#mtTabbar [data-tab=expenses]').click();await tick();
   const card=q('.journey-mobile-bill'),id=card.querySelector('[data-view-expense]').dataset.viewExpense;
   assert.ok(card.querySelector('[data-edit]'));
-  assert.equal(card.querySelector('[data-row-edit-expense]').closest('details').className,'expense-mobile-more');
-  card.querySelector('.expense-mobile-more>summary').click();
+  assert.ok(card.querySelector('.expense-more-panel').hidden);
+  const moreButton=card.querySelector('[data-expense-more]');moreButton.click();
+  assert.equal(moreButton.getAttribute('aria-expanded'),'true');
+  assert.equal(card.querySelector('.expense-more-panel').hidden,false);
+  moreButton.click();assert.ok(card.querySelector('.expense-more-panel').hidden);
+  moreButton.click();
   card.querySelector('[data-row-edit-expense]').click();await tick();
   const form=q('[data-expense-row-form]');assert.equal(form.dataset.expenseRowForm,id);
   form.elements.label.value='Updated walk tickets';form.elements.amount.value='801';
