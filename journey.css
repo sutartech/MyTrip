@@ -797,3 +797,27 @@ html body #modal #modalBody .plan-note-content {display:grid;padding:0 0 12px;ga
 html body #modal:has(.trip-summary-preview)>section {padding:0!important}
 html body #modal:has(.trip-summary-preview)>section::before {display:none!important}
 html body #modal:has(.trip-summary-preview) #closeModal {width:44px!important;height:44px!important;flex:none!important}
+
+/* Soft shortcut colours help recognition while teal always marks selection. */
+html body #modal #modalBody .mobile-expense-entry .expense-preset-strip>[data-expense-preset="0"] {--preset-wash:#fff6df;--preset-ink:#655019;--preset-edge:#dfc98c}
+html body #modal #modalBody .mobile-expense-entry .expense-preset-strip>[data-expense-preset="1"] {--preset-wash:#fff0e5;--preset-ink:#7a4525;--preset-edge:#e3bea0}
+html body #modal #modalBody .mobile-expense-entry .expense-preset-strip>[data-expense-preset="2"] {--preset-wash:#f2edfb;--preset-ink:#614781;--preset-edge:#cbbbe0}
+html body #modal #modalBody .mobile-expense-entry .expense-preset-strip>[data-expense-preset="3"] {--preset-wash:#eaf4ff;--preset-ink:#245a80;--preset-edge:#abcbe5}
+html body #modal #modalBody .mobile-expense-entry .expense-preset-strip>[data-expense-preset="4"] {--preset-wash:#e9f6ef;--preset-ink:#25634d;--preset-edge:#a8d0bb}
+html body #modal #modalBody .mobile-expense-entry .expense-preset-strip>[data-expense-preset="5"] {--preset-wash:#fdeef3;--preset-ink:#803c56;--preset-edge:#e1b8c8}
+html body #modal #modalBody .mobile-expense-entry .expense-preset-strip>[data-expense-preset][aria-pressed="false"] {
+ background:var(--preset-wash,#fff)!important;color:var(--preset-ink,#254851)!important;border-color:var(--preset-edge,#adc7c1)!important
+}
+html body #modal #modalBody .mobile-expense-entry .expense-preset-strip>[data-expense-preset][aria-pressed="true"] {
+ background:#096c64!important;color:#fff!important;border-color:#096c64!important;box-shadow:inset 0 0 0 1px #ffffff45!important
+}
+html body #modal #modalBody .mobile-expense-entry .entry-choice-strip>[data-entry-payer] {position:relative}
+html body #modal #modalBody .mobile-expense-entry .entry-choice-strip>[data-entry-payer][aria-pressed="true"]::after {
+ content:'✓';position:absolute;right:4px;top:2px;font:800 10px/1 system-ui;color:white;pointer-events:none
+}
+html[data-theme=dark] body #modal #modalBody .mobile-expense-entry .expense-preset-strip>[data-expense-preset="0"] {--preset-wash:#393526;--preset-ink:#f6dda0;--preset-edge:#8d7a48}
+html[data-theme=dark] body #modal #modalBody .mobile-expense-entry .expense-preset-strip>[data-expense-preset="1"] {--preset-wash:#3c3029;--preset-ink:#ffd2b0;--preset-edge:#947158}
+html[data-theme=dark] body #modal #modalBody .mobile-expense-entry .expense-preset-strip>[data-expense-preset="2"] {--preset-wash:#342e43;--preset-ink:#ddc8f9;--preset-edge:#857199}
+html[data-theme=dark] body #modal #modalBody .mobile-expense-entry .expense-preset-strip>[data-expense-preset="3"] {--preset-wash:#243847;--preset-ink:#bdddff;--preset-edge:#5c88a8}
+html[data-theme=dark] body #modal #modalBody .mobile-expense-entry .expense-preset-strip>[data-expense-preset="4"] {--preset-wash:#243c31;--preset-ink:#bdebd1;--preset-edge:#588a72}
+html[data-theme=dark] body #modal #modalBody .mobile-expense-entry .expense-preset-strip>[data-expense-preset="5"] {--preset-wash:#402d36;--preset-ink:#f6c6d7;--preset-edge:#9b7284}
