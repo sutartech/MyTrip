@@ -506,6 +506,7 @@ test("daily tester link survives navigation and records only intentional feedbac
  const w=dom.window;
  try{
  w.eval(fs.readFileSync(path.join(root,'config.js'),'utf8'));
+ await tick();
  const script=w.document.querySelector('script[data-app="mytrip"]');
  assert.ok(script);assert.equal(w.location.hash,'');
  Object.defineProperty(w.document,'currentScript',{value:script});

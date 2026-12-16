@@ -8,7 +8,7 @@
   const legacySavedLoginStorageKey = "mytrip_saved_account_login_v1";
   const obsoleteTabPasswordStorageKey = "mytrip_tab_password_v1";
   const quickExpenseShortcutStorageKey = quickExpenseStandalone ? "mytrip_separate_quick_expense_v1" : "mytrip_quick_expense_shortcut_v1";
-  const frontendVersion = "4.100.57";
+  const frontendVersion = "4.100.58";
   // Android wrappers may retain an older HTML shell even after app.js updates.
   // Install the matching responsive rules with the script itself.
   (function ensureMobileOverviewStyles() {
@@ -1174,6 +1174,7 @@ html body #dashboard #view .plan-card-actions>button:active{filter:brightness(.9
   }
 
   async function openTrip(data, pin, demoMode, name, roleOverride, travellerId = "", loginMode = "trip") {
+    await window.ensureMyTripStyles?.();
     if (!data || !data.trip) throw new Error("This trip could not be opened. Please pick it again from the list.");
     state.cashLedgerAvailable = data.cashBorrowing === true;
     state.settlementDataFresh = data._settlementSnapshotCached !== true;
@@ -5312,6 +5313,7 @@ html body #dashboard #view .plan-card-actions>button:active{filter:brightness(.9
 
   function openMap(query) { window.open(`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(query)}`, "_blank", "noopener,noreferrer"); }
   function showModal(title, html) {
+    window.ensureMyTripStyles?.();
     const accountWording = String(html)
       .replaceAll("Edit PIN", "Edit password")
       .replaceAll("personal PIN", "personal password")
@@ -6590,6 +6592,7 @@ html body #dashboard #view .plan-card-actions>button:active{filter:brightness(.9
       const result = demoMode ? { trips: demoTrips, account: { username: state.accountUsername, role: "administrator", email: "", phone: "", otpEnabled: false, emailOnlyOtp: true } } : await api("listTrips", { username: state.accountUsername, password: administratorSecret, pin: administratorSecret });
       state.accountProfile = result.account || state.accountProfile || {};
       const trips = result.trips || [];
+      await window.ensureMyTripStyles?.();
       renderAllTrips(trips, administratorSecret, demoMode);
     } catch (error) { toast(error.message, true); }
   }
@@ -6604,6 +6607,7 @@ html body #dashboard #view .plan-card-actions>button:active{filter:brightness(.9
       state.accountUsername = String(traveller.travellerId || state.accountUsername || "").trim().toUpperCase(); state.pin = pin; state.demoMode = demoMode; state.authenticated = true; state.accessRole = "traveller"; state.travellerId = state.accountUsername;
       const result = demoMode ? { traveller, trips: demoTrips.filter((trip) => tripEnabled(trip) && traveller.tripIds.includes(trip.tripId)) } : await api("listMyTrips", { username: state.accountUsername, password: pin, travellerId: state.accountUsername, pin });
       state.accountProfile = result.traveller || state.accountProfile || {};
+      await window.ensureMyTripStyles?.();
       renderMyTrips(result.trips || [], pin, result.traveller || traveller, demoMode);
     } catch (error) { toast(error.message, true); }
   }
@@ -8064,7 +8068,8 @@ html body #dashboard #view .plan-card-actions>button:active{filter:brightness(.9
     if (password) password.required = true;
   }
 
-  function completeAccountLogin(result, rememberedIdentifier) {
+  async function completeAccountLogin(result, rememberedIdentifier) {
+    await window.ensureMyTripStyles?.();
     const sessionSecret = String(result.sessionSecret || "");
     if (!sessionSecret) throw new Error("The backend did not create a secure login session. Deploy the latest Code.gs.");
     if ($("#rememberLogin").checked) saveAccountLogin(rememberedIdentifier); else clearSavedAccountLogin();
@@ -8096,7 +8101,7 @@ html body #dashboard #view .plan-card-actions>button:active{filter:brightness(.9
          list and backend version. Waiting for a second simultaneous ping made
          Apps Script cold starts visibly slower without adding security. */
       const result = await api("login", { identifier, password });
-      completeAccountLogin(result, identifier);
+      await completeAccountLogin(result, identifier);
       $("#loginPassword").value = "";
     } catch (error) {
       state.pin = ""; state.accountUsername = ""; state.accountProfile = {}; state.authenticated = false;
@@ -8131,7 +8136,7 @@ html body #dashboard #view .plan-card-actions>button:active{filter:brightness(.9
     const submit = form.querySelector('button[type="submit"]'); submit.disabled = true; submit.textContent = "Verifying…";
     try {
       const result = await api("loginWithOtp", { identifier: loginOtpIdentifier, challengeId: loginOtpChallengeId, otp });
-      completeAccountLogin(result, loginOtpIdentifier);
+      await completeAccountLogin(result, loginOtpIdentifier);
     } catch (error) { toast(error.message, true); }
     finally { submit.disabled = false; submit.textContent = "Verify OTP & sign in"; }
   }
@@ -8154,7 +8159,7 @@ html body #dashboard #view .plan-card-actions>button:active{filter:brightness(.9
         const submit = form.querySelector('button[type="submit"]'); submit.disabled = true; submit.textContent = "Resetting securely…";
         try {
           const account = await api("resetPasswordWithOtp", { identifier, challengeId: result.challengeId, otp: String(values.otp || "").trim(), newPassword: String(values.newPassword || "") });
-          closeModal(); $("#loginPassword").value = ""; completeAccountLogin(account, identifier); toast("Password reset. You are signed in securely.");
+          closeModal(); $("#loginPassword").value = ""; await completeAccountLogin(account, identifier); toast("Password reset. You are signed in securely.");
         } catch (error) { submit.disabled = false; submit.textContent = "Reset password & sign in"; toast(error.message, true); }
       });
       form.querySelector("[data-cancel]").addEventListener("click", closeModal);
@@ -8180,7 +8185,7 @@ html body #dashboard #view .plan-card-actions>button:active{filter:brightness(.9
     openTesterFeedback();
   });
 
-  $("#previewDemoButton").addEventListener("click", () => { state.accountUsername = "administrator"; state.pin = "654321"; state.demoMode = true; state.authenticated = true; state.accessRole = "administrator"; renderAllTrips(demoTrips, state.pin, true); });
+  $("#previewDemoButton").addEventListener("click", async () => { await window.ensureMyTripStyles?.(); state.accountUsername = "administrator"; state.pin = "654321"; state.demoMode = true; state.authenticated = true; state.accessRole = "administrator"; renderAllTrips(demoTrips, state.pin, true); });
   $("#showCreateButton").addEventListener("click", async () => {
     if (!apiUrlReady()) return showBackendSetup(() => $("#showCreateButton").click());
     try { await ensureCurrentBackend(); showCreateTrip(); }
@@ -8695,7 +8700,11 @@ html body #dashboard #view .plan-card-actions>button:active{filter:brightness(.9
   } else if (quickExpenseMode) setTimeout(() => openQuickExpenseMode(quickExpenseHashToken), 0);
   else if (!inviteQuery.get("join") && !inviteQuery.get("trip")) setTimeout(() => { resumeSession(); }, 0);
   if (!quickExpenseMode && inviteQuery.get("join")) setTimeout(() => showJoinByInvite(inviteQuery.get("join")), 700);
-  const scheduleBackgroundTask = (task) => "requestIdleCallback" in window ? requestIdleCallback(task, { timeout: 1500 }) : setTimeout(task, 40);
+  const scheduleBackgroundTask = (task) => {
+    const run = () => "requestIdleCallback" in window ? requestIdleCallback(task, { timeout: 1500 }) : setTimeout(task, 40);
+    if (document.readyState === "complete") run();
+    else window.addEventListener("load", run, {once:true});
+  };
   // Login/trip responses report the backend version. Do not cold-start Apps Script with an extra ping before sign-in.
   /* Self-healing update: registers the worker, forces an update check, and
      reloads once when a newer build takes control — so a phone can never keep

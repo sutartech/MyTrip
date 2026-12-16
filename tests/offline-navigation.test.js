@@ -207,3 +207,9 @@ test('The active worker identifies its exact release without a network request',
  handlers.message({data:{type:'MYTRIP_RELEASE'},ports:[{postMessage:value=>reply=value}]});
  assert.equal(reply.version,source.match(/mytrip-static-v([\d.]+)/)[1]);
 });
+
+test('A saved versioned mobile stylesheet opens without a network revalidation',async()=>{
+ const w=setup('sw.js','https://mytrip.sutartech.com/');
+ w.state({body:'body{color:teal}',type:'text/css'});await w.navigate('mobile-accessibility.css?v=5','cors');const before=w.calls;
+ w.state({online:false});assert.equal((await w.navigate('mobile-accessibility.css?v=5','cors')).body,'body{color:teal}');assert.equal(w.calls,before);
+});

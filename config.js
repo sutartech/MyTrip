@@ -22,6 +22,8 @@ if (typeof document !== 'undefined' && typeof location !== 'undefined' && !/quic
     daily.dataset.app = 'mytrip';
     daily.dataset.endpoint = window.MYTRIP_CONFIG.TESTING_FEEDBACK_URL;
     daily.src = './SutarTech-Daily.js?v=1';
-    document.head.append(daily);
+    const startDaily = () => setTimeout(() => document.head.append(daily), 0);
+    if (document.readyState === 'complete') startDaily();
+    else window.addEventListener('load', startDaily, { once: true });
   }
 }

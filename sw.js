@@ -1,12 +1,12 @@
 "use strict";
 
-const STATIC_CACHE = "mytrip-static-v4.100.57";
+const STATIC_CACHE = "mytrip-static-v4.100.58";
 const VERSIONED_ASSETS = [
   "./index.html",
   "./welcome-v1.webp", "./fonts/plus-jakarta-sans-latin-v5.woff2",
-  "./app.runtime.css?v=4.100.57",
-  "./app.runtime.js?v=4.100.57",
-  "./journey.runtime.css?v=4.100.57",
+  "./app.runtime.css?v=4.100.58",
+  "./app.runtime.js?v=4.100.58",
+  "./journey.runtime.css?v=4.100.58",
   "./mobile-accessibility.css?v=5",
   "./favicon.svg", "./manifest.webmanifest", "./apple-touch-icon.png",
   "./icon-192.png", "./icon-512.png", "./icon-maskable-512.png", "./quick-expense-icon.svg", "./quick-expense-icon-192.png", "./quick-expense-icon-512.png", "./quick-expense-install.html", "./quick-expense.webmanifest",
@@ -16,7 +16,7 @@ const VERSIONED_ASSETS = [
 self.addEventListener("install", (event) => {
   event.waitUntil((async () => {
     const cache = await caches.open(STATIC_CACHE);
-    const core = VERSIONED_ASSETS.filter(asset => asset === "./index.html" || /\.runtime\.|\.woff2$/.test(asset));
+    const core = VERSIONED_ASSETS.filter(asset => asset === "./index.html" || /\.runtime\.|\.woff2$|mobile-accessibility\.css\?v=5$/.test(asset));
     // A partial deployment must not activate a mixed HTML/script/style release.
     await Promise.all(core.map(async asset => {
       const url = new URL(asset, self.registration.scope);
@@ -129,7 +129,7 @@ function validStaticResponse(url, response) {
 // An older entry page can still be restored after this worker takes control.
 // Only upgrade those three frontend files inside the application scope.
 function entryAssetUrl(url) {
-  if (!["4.100.27", "4.100.28", "4.100.29", "4.100.30", "4.100.31", "4.100.32", "4.100.33", "4.100.34", "4.100.35", "4.100.36", "4.100.37", "4.100.38", "4.100.39", "4.100.40", "4.100.41", "4.100.42", "4.100.43", "4.100.44", "4.100.45", "4.100.46", "4.100.47", "4.100.48", "4.100.49", "4.100.50", "4.100.51", "4.100.52", "4.100.53", "4.100.54", "4.100.55", "4.100.56"].includes(url.searchParams.get("v"))) return url;
+  if (!["4.100.27", "4.100.28", "4.100.29", "4.100.30", "4.100.31", "4.100.32", "4.100.33", "4.100.34", "4.100.35", "4.100.36", "4.100.37", "4.100.38", "4.100.39", "4.100.40", "4.100.41", "4.100.42", "4.100.43", "4.100.44", "4.100.45", "4.100.46", "4.100.47", "4.100.48", "4.100.49", "4.100.50", "4.100.51", "4.100.52", "4.100.53", "4.100.54", "4.100.55", "4.100.56", "4.100.57"].includes(url.searchParams.get("v"))) return url;
   const scope = self.registration.scope;
   const path = url.pathname;
   const release = STATIC_CACHE.slice("mytrip-static-v".length);
@@ -143,11 +143,11 @@ async function staticResponse(event, freshFirst) {
   const cache = await caches.open(STATIC_CACHE);
   const entry = await cache.match(request);
   const cached = validStaticResponse(url, entry) ? entry : null;
-  const immutable = VERSIONED_ASSETS.some(asset => /\.runtime\.|\.woff2$|welcome-v1\.webp$/.test(asset) && new URL(asset, self.registration.scope).href === url.href);
+  const immutable = VERSIONED_ASSETS.some(asset => /\.runtime\.|\.woff2$|welcome-v1\.webp$|mobile-accessibility\.css\?v=5$/.test(asset) && new URL(asset, self.registration.scope).href === url.href);
   if (cached && immutable) return cached;
   const fresh = (async () => {
     try {
-      const response = await fetch(request, freshFirst ? { cache: "reload" } : undefined);
+      const response = await fetch(request, immutable ? {cache:"default"} : freshFirst ? { cache: "reload" } : undefined);
       if (validStaticResponse(url, response)) {
         await cache.put(request, response.clone()).catch(() => {});
         return response;

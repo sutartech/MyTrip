@@ -208,3 +208,21 @@ the launch-URL change itself takes effect when a new Android package is built.
 The expense register defaults to Date, Amount, Reason, Paid by and Actions.
 Category, Shared by and Receipt are optional display columns remembered on the
 current device. These choices do not alter saved records or financial totals.
+
+## App opening sequence (4.100.58)
+
+The Welcome screen and basic dialog styling are embedded in the HTML. Full view
+styles are listed in `data-mytrip-style` attributes and start after the initial
+window load or the first interaction. Account/trip transitions await the shared
+`window.ensureMyTripStyles()` promise. Keep that readiness gate when adding new
+routes. Optional tester code and service-worker installation also start after
+initial load so they cannot hold up the opening document.
+
+The unchanged `mobile-accessibility.css?v=5` file is now included in the worker's
+atomic core cache and long-lived public browser cache. If its contents change,
+change its URL version in all shells, workers, generators and tests as well.
+
+Validation includes a controlled local comparison with each full stylesheet
+response delayed 1500ms: initial document load completed in 1750ms before and
+134ms after this change. Those figures demonstrate removal of the stylesheet
+wait; they are not measurements from an Android device or a real mobile network.

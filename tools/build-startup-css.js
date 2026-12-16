@@ -7,7 +7,10 @@ const dependencyRoot=process.env.MYTRIP_TEST_DEPENDENCIES||process.env.MYTRIP_BU
 const {JSDOM,VirtualConsole}=require(dependencyRoot?path.join(dependencyRoot,'jsdom'):'jsdom');
 const file=path.join(root,'index.html'),html=fs.readFileSync(file,'utf8');
 const dom=new JSDOM(html,{virtualConsole:new VirtualConsole()}),d=dom.window.document;
-const targets=new Set([d.documentElement,d.body,...d.querySelectorAll('#accessScreen,#accessScreen *,#quickExpenseScreen,#quickExpenseScreen *,.skip-link')]);
+// Basic dialogs stay readable if an action is tapped while full styles are arriving.
+const modal=d.getElementById('modalBody');
+if(modal)modal.innerHTML='<form class="modal-form"><p class="form-help"></p><label>Field<input></label><label>Choice<select></select></label><textarea></textarea><div class="form-actions"><button></button></div></form>';
+const targets=new Set([d.documentElement,d.body,...d.querySelectorAll('#accessScreen,#accessScreen *,#quickExpenseScreen,#quickExpenseScreen *,#modal,#modal *,.skip-link')]);
 function needed(selector){
  const base=selector.replace(/::[\w-]+(?:\([^)]*\))?/g,'').replace(/:(?:hover|focus-visible|focus-within|focus|active|visited|disabled|checked)\b/g,'');
  try{return [...d.querySelectorAll(base)].some(e=>targets.has(e));}catch{return /access-|login-|tester-|quick-expense-|:root|\[data-theme/.test(selector);}

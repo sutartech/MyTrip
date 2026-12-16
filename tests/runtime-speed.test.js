@@ -156,8 +156,8 @@ for(const phone of [false,true])test(`Date-first optional expense columns persis
 
 test('Long browser caching is limited to public versioned static assets',()=>{
  const headers=fs.readFileSync(path.join(root,'_headers'),'utf8'),paths=headers.split('\n').filter(line=>line.startsWith('/'));
- assert.deepEqual(paths,['/app.runtime.js','/app.runtime.css','/journey.runtime.css','/fonts/plus-jakarta-sans-latin-v5.woff2','/welcome-v1.webp']);
- assert.equal((headers.match(/immutable/g)||[]).length,5);
+ assert.deepEqual(paths,['/app.runtime.js','/app.runtime.css','/journey.runtime.css','/fonts/plus-jakarta-sans-latin-v5.woff2','/welcome-v1.webp','/mobile-accessibility.css']);
+ assert.equal((headers.match(/immutable/g)||[]).length,6);
  for(const file of ['app.runtime.js','app.runtime.css','journey.runtime.css'])assert.match(fs.readFileSync(path.join(root,'index.html'),'utf8'),new RegExp(file.replaceAll('.','\\.')+'\\?v=4\\.100\\.'));
 });
 
@@ -169,4 +169,44 @@ test('The cached opening page contains its public config and needs no config.js 
   assert.equal(new URL(JSON.parse(fs.readFileSync(path.join(root,'manifest.webmanifest'),'utf8')).start_url,'https://example.test/manifest.webmanifest').pathname,'/');
   assert.equal(new URL(JSON.parse(fs.readFileSync(path.join(root,'android/twa-manifest.json'),'utf8')).startUrl,'https://example.test').pathname,'/');
  }finally{dom.window.close();}
+});
+
+for(const trigger of ['load','focusin'])test(`Initial page finishes independently of dashboard styles; ${trigger} starts one shared download`,async()=>{
+ const dom=new JSDOM(fs.readFileSync(path.join(root,'index.html'),'utf8'),{url:'https://example.test/',runScripts:'outside-only',pretendToBeVisual:true,virtualConsole:new VirtualConsole()});
+ const w=dom.window,d=w.document;
+ try{
+  Object.defineProperty(d,'readyState',{value:'loading',configurable:true});
+  const links=[...d.querySelectorAll('link[data-mytrip-style]')];assert.equal(links.length,3);assert.ok(links.every(link=>!link.hasAttribute('href')));
+  w.eval(d.querySelector('#mytrip-view-style-loader').textContent);assert.ok(links.every(link=>!link.hasAttribute('href')));
+  if(trigger==='load')w.dispatchEvent(new w.Event('load'));else d.querySelector('#loginUsername').dispatchEvent(new w.Event('focusin',{bubbles:true}));
+  await tick();assert.ok(links.every(link=>link.hasAttribute('href')));
+  const first=w.ensureMyTripStyles();assert.equal(w.ensureMyTripStyles(),first);let finished=false;first.then(()=>finished=true);
+  links[0].dispatchEvent(new w.Event('load'));links[1].dispatchEvent(new w.Event('load'));await tick();assert.equal(finished,false);
+  links[2].dispatchEvent(new w.Event('load'));await first;assert.equal(finished,true);assert.ok(links.every(link=>link.media==='all'));
+ }finally{w.close();}
+});
+
+test('Fast demo tap waits for dashboard styling while keeping the opening screen visible',async()=>{
+ const dom=new JSDOM(fs.readFileSync(path.join(root,'index.html'),'utf8'),{url:'https://example.test/',runScripts:'outside-only',pretendToBeVisual:true,virtualConsole:new VirtualConsole()});
+ const w=dom.window,d=w.document,observers=[],Observer=w.MutationObserver;w.MutationObserver=class extends Observer{constructor(fn){super(fn);observers.push(this);}};
+ w.matchMedia=()=>({matches:false,addEventListener(){},addListener(){}});w.scrollTo=()=>{};w.HTMLElement.prototype.scrollIntoView=function(){};w.MYTRIP_CONFIG={API_URL:''};
+ try{
+  w.eval(d.querySelector('#mytrip-view-style-loader').textContent);w.eval(fs.readFileSync(path.join(root,'app.runtime.js'),'utf8'));
+  d.querySelector('#previewDemoButton').click();await tick();assert.equal(d.querySelector('#accessScreen').classList.contains('hidden'),false);assert.equal(d.querySelector('#accountHub').classList.contains('hidden'),true);
+  [...d.querySelectorAll('link[data-mytrip-style]')].forEach(link=>link.dispatchEvent(new w.Event('load')));await tick();assert.equal(d.querySelector('#accountHub').classList.contains('hidden'),false);assert.match(d.querySelector('#accountHub').textContent,/Goa Escape/);
+ }finally{observers.forEach(observer=>observer.disconnect());w.close();}
+});
+
+test('A completed login keeps the welcome screen until styles are ready and clears the password after entering',async()=>{
+ const dom=new JSDOM(fs.readFileSync(path.join(root,'index.html'),'utf8'),{url:'https://example.test/',runScripts:'outside-only',pretendToBeVisual:true,virtualConsole:new VirtualConsole()});
+ const w=dom.window,d=w.document,observers=[],Observer=w.MutationObserver;w.MutationObserver=class extends Observer{constructor(fn){super(fn);observers.push(this);}};
+ w.matchMedia=()=>({matches:false,addEventListener(){},addListener(){}});w.scrollTo=()=>{};w.MYTRIP_CONFIG={API_URL:'https://script.google.com/macros/s/test/exec'};
+ let logins=0;w.fetch=async(url,options)=>{const body=JSON.parse(options.body);if(body.action==='login')logins++;return {ok:true,json:async()=>({ok:true,data:body.action==='login'?{backendVersion:'4.33.0',sessionSecret:'test-session-not-a-real-token',account:{username:'test-owner'},accessRole:'administrator',trips:[]}: {}})};};
+ try{
+  w.eval(d.querySelector('#mytrip-view-style-loader').textContent);w.eval(fs.readFileSync(path.join(root,'app.runtime.js'),'utf8'));
+  const form=d.querySelector('#accountLoginForm');form.elements.username.value='test-owner';form.elements.password.value='not-a-real-password';form.dispatchEvent(new w.Event('submit',{bubbles:true,cancelable:true}));await tick();
+  assert.equal(logins,1);assert.equal(d.querySelector('#accessScreen').classList.contains('hidden'),false);assert.equal(form.querySelector('[type=submit]').disabled,true);
+  [...d.querySelectorAll('link[data-mytrip-style]')].forEach(link=>link.dispatchEvent(new w.Event('load')));await tick();await tick();
+  assert.equal(d.querySelector('#accountHub').classList.contains('hidden'),false);assert.equal(form.elements.password.value,'');assert.equal(logins,1);
+ }finally{observers.forEach(observer=>observer.disconnect());w.close();}
 });
