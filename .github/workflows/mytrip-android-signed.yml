@@ -10,11 +10,11 @@ on:
       version_code:
         description: 'Positive Android version code; increase after each Play upload'
         required: true
-        default: '1'
+        default: '3'
       version_name:
         description: 'User-visible version'
         required: true
-        default: '1.0.0'
+        default: '1.0.2'
   push:
     branches: [main]
     paths:
@@ -49,8 +49,8 @@ jobs:
           cp android/twa-manifest.json "$RUNNER_TEMP/mytrip-production/"
       - name: Apply validated release version
         env:
-          VERSION_CODE: ${{ inputs.version_code || '1' }}
-          VERSION_NAME: ${{ inputs.version_name || '1.0.0' }}
+          VERSION_CODE: ${{ inputs.version_code || '3' }}
+          VERSION_NAME: ${{ inputs.version_name || '1.0.2' }}
         run: |
           node -e 'const fs=require("node:fs"),p=process.env.RUNNER_TEMP+"/mytrip-production/twa-manifest.json",m=JSON.parse(fs.readFileSync(p)),c=process.env.VERSION_CODE,n=process.env.VERSION_NAME;if(!/^[1-9][0-9]{0,9}$/.test(c)||Number(c)>2100000000||!/^\d+\.\d+\.\d+(?:[-.][A-Za-z0-9]+)*$/.test(n)||n.length>60)throw Error("Invalid version");m.appVersionCode=Number(c);m.appVersionName=n;m.appVersion=n;fs.writeFileSync(p,JSON.stringify(m,null,2));'
       - name: Generate production Android Studio project
