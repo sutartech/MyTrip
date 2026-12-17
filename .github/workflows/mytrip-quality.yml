@@ -26,6 +26,10 @@ jobs:
         env:
           MYTRIP_BUILD_DEPENDENCIES: ${{ runner.temp }}/mytrip-qa/node_modules
         run: node tools/build-startup-css.js --check
+      - name: Testing access, consent and activity regressions
+        env:
+          MYTRIP_TEST_DEPENDENCIES: ${{ runner.temp }}/mytrip-qa/node_modules
+        run: node --test tests/testing-activity.test.js
       - name: Runtime speed regression tests
         env:
           MYTRIP_TEST_DEPENDENCIES: ${{ runner.temp }}/mytrip-qa/node_modules
