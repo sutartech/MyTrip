@@ -1,0 +1,24 @@
+const assert=require('node:assert/strict'),fs=require('fs'),vm=require('vm');
+(async()=>{
+ const {JSDOM}=require(process.env.MYTRIP_TEST_DEPENDENCIES ? require('node:path').join(process.env.MYTRIP_TEST_DEPENDENCIES,'jsdom') : 'jsdom');
+ const dom=new JSDOM('<body></body>',{url:'https://sutartech.github.io/MyTrip/#st-test='+'a'.repeat(64),runScripts:'outside-only'}),w=dom.window;
+ const original=w.Element.prototype.attachShadow;w.Element.prototype.attachShadow=function(o){return original.call(this,{...o,mode:'open'})};
+ const script=w.document.createElement('script');script.dataset.app='mytrip';script.dataset.endpoint='https://usage.example.test/exec';Object.defineProperty(w.document,'currentScript',{value:script});
+ w.HTMLDialogElement.prototype.showModal=function(){this.open=true};w.HTMLDialogElement.prototype.close=function(){this.open=false};
+ let time=0,hidden=false;const timers=[],calls=[];Object.defineProperty(w.performance,'now',{value:()=>time});Object.defineProperty(w.document,'hidden',{get:()=>hidden});w.document.hasFocus=()=>true;
+ w.setInterval=(fn,delay)=>{timers.push({fn,delay});return timers.length};w.setTimeout=()=>1;w.clearTimeout=()=>{};
+ w.crypto.randomUUID=require('node:crypto').randomUUID;
+ w.fetch=async(u,options)=>{const p=JSON.parse(options.body);calls.push(p);return {ok:true,json:async()=>p.action==='usageStatus'?{ok:true,service:'usage',open:true,name:'Tester',campaign:'Internal',track:'internal'}:{ok:true,service:'usage'}}};
+ vm.runInContext(fs.readFileSync(require('node:path').join(__dirname,'../SutarTech-Usage.js'),'utf8'),dom.getInternalVMContext());
+ const flush=async()=>{for(let i=0;i<100;i++)await Promise.resolve()};await flush();const root=w.document.querySelector('div').shadowRoot;
+ assert(root.querySelector('dialog').open);assert(!calls.some(p=>p.action==='usagePulse'));
+ root.querySelector('#start').click();await flush();assert(calls.some(p=>p.action==='usagePulse'));assert(!root.querySelector('dialog').open);
+ const tick=timers.find(t=>t.delay===1000).fn,pulse=timers.find(t=>t.delay===30000).fn;
+ for(let i=0;i<31;i++){time+=1000;tick()}pulse();await flush();assert.equal(calls.at(-1).entries[0].seconds,31);
+ hidden=true;for(let i=0;i<10;i++){time+=1000;tick()}pulse();await flush();assert.equal(calls.at(-1).entries[0].seconds,31);
+ hidden=false;for(let i=0;i<60;i++){time+=1000;tick()}pulse();await flush();assert(calls.at(-1).entries[0].seconds<=60);
+ assert(JSON.parse(w.localStorage.getItem('st.usage.mytrip')).consent);
+ root.querySelector('#open').click();root.querySelector('#stop').click();assert.equal(w.localStorage.getItem('st.usage.mytrip'),null);
+ const count=calls.length;time+=1000;tick();pulse();await flush();assert.equal(calls.length,count);
+ dom.window.close();console.log('PASS client DOM: explicit consent, duration, hidden/idle pause, persistent settings and stop/forget.');
+})().catch(e=>{console.error(e);process.exitCode=1});
