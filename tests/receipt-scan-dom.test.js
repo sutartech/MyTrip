@@ -501,21 +501,23 @@ test("Final Testing Edition protects unsaved modal entries and keeps successful 
  } finally {app.dispose();}
 });
 
-test("daily tester link survives navigation and records only intentional feedback",async()=>{
+test("legacy daily tester link records only intentional feedback",async()=>{
  const dom=new JSDOM('<body></body>',{url:'https://example.test/MyTrip/#st-test='+'a'.repeat(64),runScripts:'outside-only'});
  const w=dom.window;
  try{
- w.eval(fs.readFileSync(path.join(root,'config.js'),'utf8'));
- await tick();
- const script=w.document.querySelector('script[data-app="mytrip"]');
- assert.ok(script);assert.equal(w.location.hash,'');
+ // Legacy check-in client remains supported independently of the new usage bootstrap.
+ const script=w.document.createElement('script');script.dataset.app='mytrip';
+ script.dataset.endpoint='https://script.google.com/macros/s/TEST/exec';
+ w.document.head.append(script);
  Object.defineProperty(w.document,'currentScript',{value:script});
  let shadow;const attach=w.Element.prototype.attachShadow;
  w.Element.prototype.attachShadow=function(opts){return shadow=attach.call(this,opts)};
  w.HTMLDialogElement.prototype.showModal=function(){this.open=true};
+ w.HTMLDialogElement.prototype.close=function(){this.open=false};
  const requests=[];
  w.fetch=async(url,opts)=>{requests.push(JSON.parse(opts.body));return {ok:true,json:async()=>({ok:true,service:'daily',open:true,date:'2026-12-13',features:['Navigation'],campaign:'MyTrip',name:'Test',assignment:'Day 1'})}};
  w.eval(fs.readFileSync(path.join(root,'SutarTech-Daily.js'),'utf8'));
+ assert.equal(w.location.hash,'');
  const q=s=>shadow.querySelector(s);
  await q('#open').onclick();assert.equal(requests.length,1);assert.equal(requests[0].action,'dailyStatus');
  assert.equal(q('form').hidden,false,q('#status').textContent);
