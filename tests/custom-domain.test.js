@@ -195,7 +195,7 @@ test("invitation registration uses a distinct form and explicit approval",()=>{
 test("tester shortcuts appear before sign-in; existing buttons occur only once",()=>{
   for(const path of ["index.html","quick-expense/index.html"]){
     const h=read(path);
-    for(const id of ["joinTesterButton","previewDemoButton","testerFeedbackButton"]){
+    for(const id of ["joinTesterButton","previewDemoButton"]){
       assert.equal(h.split('id="'+id+'"').length,2);
       assert.ok(h.indexOf('id="'+id+'"')<h.indexOf('id="accountLoginForm"'));
     }
@@ -211,9 +211,9 @@ test("tester actions open only the MyTrip Google Play listing",()=>{
   assert.doesNotMatch(source,/mytripPublicFeedback|testerFeedbackMailto|testerFeedbackDirect|testerFeedbackForm/);
   assert.match(source,/data-play-feedback/);
   assert.match(source,/Private feedback to developer/);
-  for(const path of ["index.html","quick-expense/index.html"])assert.match(read(path),/Google Play feedback/);
+  for(const path of ["index.html","quick-expense/index.html"])assert.doesNotMatch(read(path),/id="testerFeedbackButton"|data-demo-feedback/);
 });
-test("demo feedback is available in hub and trip screens without real account writes",()=>{
+test("demo markers remain without dashboard feedback buttons",()=>{
   for(const p of ["index.html","quick-expense/index.html"]){
     const h=read(p);
     assert.match(h,/id="demoHubFeedback" class="demo-feedback-bar" hidden/);
@@ -221,7 +221,7 @@ test("demo feedback is available in hub and trip screens without real account wr
   }
   assert.match(source,/bar.hidden = !state.demoMode/);
   assert.match(source,/if \(!state.demoMode\) return;\s*openTesterFeedback/);
-  assert.match(source,/demo-feedback-end/);
+  assert.doesNotMatch(source,/demo-feedback-end/);
   assert.match(source,/updateDemoFeedbackBars\(\);\s*loadStickyNotes/);
   assert.match(source,/updateDemoFeedbackBars\(\);\s*closeModal\(\); updateVersionLabels/);
 });

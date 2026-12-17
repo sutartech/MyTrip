@@ -8,7 +8,7 @@
   const legacySavedLoginStorageKey = "mytrip_saved_account_login_v1";
   const obsoleteTabPasswordStorageKey = "mytrip_tab_password_v1";
   const quickExpenseShortcutStorageKey = quickExpenseStandalone ? "mytrip_separate_quick_expense_v1" : "mytrip_quick_expense_shortcut_v1";
-  const frontendVersion = "4.100.59";
+  const frontendVersion = "4.100.60";
   // Android wrappers may retain an older HTML shell even after app.js updates.
   // Install the matching responsive rules with the script itself.
   (function ensureMobileOverviewStyles() {
@@ -5211,7 +5211,7 @@ html body #dashboard #view .plan-card-actions>button:active{filter:brightness(.9
     updateTripHeaderCollage();
     const renderers = { overview: renderOverview, itinerary: renderItinerary, documents: renderDocuments, experiences: renderExperiences, photos: renderPhotos, places: renderPlaces, expenses: renderExpenses, people: renderPeople, checklist: renderChecklist, print: renderPrint, help: renderHelp };
     updateTripNotice();
-    $("#view").innerHTML = (state.tab === "overview" ? greetingStrip() : "") + accessNotice() + renderers[state.tab]() + (state.tab === "overview" ? weatherSlot() + rateReminder() : "") + (state.demoMode ? '<div class="demo-feedback-bar demo-feedback-end"><button type="button" data-demo-feedback><span aria-hidden="true">★</span> Google Play feedback</button></div>' : "");
+    $("#view").innerHTML = (state.tab === "overview" ? greetingStrip() : "") + accessNotice() + renderers[state.tab]() + (state.tab === "overview" ? weatherSlot() + rateReminder() : "");
     maybeWelcome(); if (state.tab === "overview") loadWeather();
     if (state.tab === "itinerary" && planMapOpen()) { try { initPlanMap(); } catch (error) {} }
     if (state.tab === "places") { try { initPlacesMap(); } catch (error) {} }

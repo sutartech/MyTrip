@@ -21,4 +21,13 @@ const assert=require('node:assert/strict'),fs=require('fs'),vm=require('vm');
  root.querySelector('#open').click();root.querySelector('#stop').click();assert.equal(w.localStorage.getItem('st.usage.mytrip'),null);
  const count=calls.length;time+=1000;tick();pulse();await flush();assert.equal(calls.length,count);
  dom.window.close();console.log('PASS client DOM: explicit consent, duration, hidden/idle pause, persistent settings and stop/forget.');
+ const second=new JSDOM('<body><button id="previewDemoButton">Start testing</button></body>',{url:'https://sutartech.github.io/MyTrip/',runScripts:'outside-only'}),v=second.window;
+ const source=v.document.createElement('script');source.dataset.app='mytrip';source.dataset.endpoint='https://usage.example.test/exec';Object.defineProperty(v.document,'currentScript',{value:source});
+ const attach=v.Element.prototype.attachShadow;v.Element.prototype.attachShadow=function(o){return attach.call(this,{...o,mode:'open'})};v.HTMLDialogElement.prototype.showModal=function(){this.open=true};v.HTMLDialogElement.prototype.close=function(){this.open=false};v.crypto.randomUUID=require('node:crypto').randomUUID;v.setInterval=()=>1;
+ const sent=[];v.fetch=async(u,o)=>{const p=JSON.parse(o.body);sent.push(p);return {ok:true,json:async()=>p.action==='usageEnrollRequest'?{ok:true,service:'usage',challenge:'c'.repeat(64),message:'Code sent if current.'}:p.action==='usageEnrollVerify'?{ok:true,service:'usage',token:'d'.repeat(64)}:p.action==='usageStatus'?{ok:true,service:'usage',open:true,name:'Current tester',campaign:'Current test',track:'closed'}:{ok:true,service:'usage'}}};
+ vm.runInContext(fs.readFileSync(require('node:path').join(__dirname,'../SutarTech-Usage.js'),'utf8'),second.getInternalVMContext());
+ const ui=v.document.querySelector('div').shadowRoot;v.document.getElementById('previewDemoButton').click();assert(ui.querySelector('dialog').open);assert.equal(sent.length,0);
+ ui.querySelector('#testerEmail').value='current@example.test';ui.querySelector('#testerConsent').checked=true;await ui.querySelector('#enroll').onsubmit({preventDefault(){}});assert.equal(sent[0].action,'usageEnrollRequest');assert.equal(sent[0].consent,true);
+ ui.querySelector('#testerCode').value='123456';await ui.querySelector('#verify').onsubmit({preventDefault(){}});await flush();assert(sent.some(p=>p.action==='usagePulse'));assert.equal(JSON.parse(v.localStorage.getItem('st.usage.mytrip')).token,'d'.repeat(64));assert(!ui.querySelector('dialog').open);assert.equal(ui.querySelector('#feedback'),null);second.window.close();console.log('PASS tester setup: prompt on demo, no automatic email, explicit verification and remembered automatic sharing.');
+
 })().catch(e=>{console.error(e);process.exitCode=1});

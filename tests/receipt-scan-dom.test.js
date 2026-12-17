@@ -683,7 +683,7 @@ test("Travel entry keeps the payer and split, and releases amount focus after a 
   } finally {a.dispose();}
 });
 
-test("Completed demo has chronological plans and one Google Play prompt at the bottom",async()=>{
+test("Completed demo has chronological plans without dashboard feedback prompts",async()=>{
   const a=setup(),q=s=>a.document.querySelector(s);
   try {
     a.win.Date=class extends Date {constructor(...args){super(...(args.length?args:[2026,11,14,12]));}};
@@ -691,8 +691,8 @@ test("Completed demo has chronological plans and one Google Play prompt at the b
     q('[data-open-admin-trip="GOA26"]').click(); await tick();
     assert.deepEqual(Array.from(a.document.querySelectorAll(".sp-itinerary .timeline-row h3"),h=>h.textContent),
       ["Old Goa churches","Divar Island ferry","South Goa beach day"]);
-    assert.equal(a.document.querySelectorAll("#view [data-play-feedback], #view [data-demo-feedback]").length,1);
-    assert.ok(q(".demo-feedback-end [data-demo-feedback]"));
+    assert.equal(a.document.querySelectorAll("#view [data-play-feedback], #view [data-demo-feedback]").length,0);
+    assert.equal(q(".demo-feedback-end [data-demo-feedback]"),null);
     assert.equal(q(".rate-reminder"),null);
     for (const selector of [".trip-spending",".trip-memories"]) {
       const details=q(selector);
