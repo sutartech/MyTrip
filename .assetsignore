@@ -1,0 +1,2 @@
+# Server-only source must never be uploaded as a static website asset.
+/server/

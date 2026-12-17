@@ -1,15 +1,16 @@
 "use strict";
 
-const STATIC_CACHE = "mytrip-static-v4.100.58";
+const STATIC_CACHE = "mytrip-static-v4.100.59";
 const VERSIONED_ASSETS = [
   "./index.html",
   "./welcome-v1.webp", "./fonts/plus-jakarta-sans-latin-v5.woff2",
-  "./app.runtime.css?v=4.100.58",
-  "./app.runtime.js?v=4.100.58",
-  "./journey.runtime.css?v=4.100.58",
+  "./app.runtime.css?v=4.100.59",
+  "./app.runtime.js?v=4.100.59",
+  "./journey.runtime.css?v=4.100.59",
   "./mobile-accessibility.css?v=5",
   "./favicon.svg", "./manifest.webmanifest", "./apple-touch-icon.png",
   "./icon-192.png", "./icon-512.png", "./icon-maskable-512.png", "./quick-expense-icon.svg", "./quick-expense-icon-192.png", "./quick-expense-icon-512.png", "./quick-expense-install.html", "./quick-expense.webmanifest",
+  "./testing-activity.js?v=4.100.59", "./testing-activity.css?v=4.100.59",
   "./repair.html", "./privacy.html", "./account-deletion.html", "./community-guidelines.html", "./quick-expense/index.html", "./quick-expense/install.html", "./quick-expense/manifest.webmanifest"
 ];
 

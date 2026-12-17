@@ -1,10 +1,10 @@
 "use strict";
 // This app owns only its sibling /QuickExpense/ scope and its own cache.
-const CACHE = "mytrip-quick-separate-v4.100.58-route-isolation-mobile2";
+const CACHE = "mytrip-quick-separate-v4.100.59-route-isolation-mobile2";
 const ROOT = new URL("./", self.location.href);
 const MAIN = "https://sutartech.github.io/MyTrip/";
-const LOCAL = ["index.html", "install.html", "standalone.js?v=4.100.58", "standalone.css?v=4.100.58", "manifest.webmanifest", "quick-expense-icon.svg", "quick-expense-icon-192.png", "quick-expense-icon-512.png", "quick-expense-maskable-512.png"];
-const SHARED = ["fonts/plus-jakarta-sans-latin-v5.woff2", "app.runtime.js?v=4.100.58", "app.js?v=4.100.58", "app.runtime.css?v=4.100.58", "journey.runtime.css?v=4.100.58", "mobile-accessibility.css?v=5"].map(path => new URL(path, MAIN).href);
+const LOCAL = ["index.html", "install.html", "standalone.js?v=4.100.59", "standalone.css?v=4.100.59", "manifest.webmanifest", "quick-expense-icon.svg", "quick-expense-icon-192.png", "quick-expense-icon-512.png", "quick-expense-maskable-512.png"];
+const SHARED = ["fonts/plus-jakarta-sans-latin-v5.woff2", "app.runtime.js?v=4.100.59", "app.js?v=4.100.59", "app.runtime.css?v=4.100.59", "journey.runtime.css?v=4.100.59", "mobile-accessibility.css?v=5"].map(path => new URL(path, MAIN).href);
 self.addEventListener("install", event => {
   event.waitUntil(caches.open(CACHE).then(cache => Promise.all([...LOCAL.map(path => new URL(path, ROOT).href), ...SHARED].map(url => cache.add(url).catch(() => {})))).then(() => self.skipWaiting()));
 });
