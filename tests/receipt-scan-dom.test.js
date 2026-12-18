@@ -5,7 +5,7 @@ const fs = require("node:fs"), path = require("node:path");
 const { JSDOM, VirtualConsole } = process.env.MYTRIP_TEST_DEPENDENCIES ? require(path.join(process.env.MYTRIP_TEST_DEPENDENCIES, "jsdom")) : require("jsdom");
 const root = path.resolve(__dirname, "..");
 const tick = () => new Promise(resolve => setTimeout(resolve, 15));
-function setup(url = "https://example.test/MyTrip/", viewport = null) {
+function setup(url = "https://example.test/MyTrip/", viewport = null, emptyExpenseHistory = false) {
   const errors = [], requests = [];
   const vc = new VirtualConsole(); vc.on("jsdomError", error => { if (!/navigation|scrollTo/.test(error.message)) errors.push(error); });
   const html = fs.readFileSync(path.join(root, "index.html"), "utf8");
@@ -18,7 +18,9 @@ function setup(url = "https://example.test/MyTrip/", viewport = null) {
   win.scrollTo = () => {}; win.confirm = () => true; win.MYTRIP_CONFIG = { API_URL: "" };
   win.fetch = async url => { requests.push(String(url)); return { ok: false, json: async () => ({}) }; };
   win.URL.createObjectURL = () => "blob:receipt-test"; win.URL.revokeObjectURL = () => {};
-  win.eval(fs.readFileSync(path.join(root, "app.js"), "utf8"));
+  let appSource = fs.readFileSync(path.join(root, "app.js"), "utf8");
+  if (emptyExpenseHistory) appSource = appSource.replace('  function openSplitMembers() {', '  window.__clearFixtureExpenses = () => { state.data.expenses = []; };\n  function openSplitMembers() {');
+  win.eval(appSource);
   return { dom, win, document: win.document, errors, requests, dispose() { win.MyTripReceiptScanner?.cancel(); observers.forEach(observer => observer.disconnect()); win.close(); } };
 }
 function loadScanner(win) {
@@ -888,7 +890,8 @@ test("Family division previews three couples, separates the taxi payer and recon
     assert.equal(rows("#view").length, 6);
     q(".family-setup").click(); await tick();
     choose("Anita","with:Sarada"); choose("Meera","with:Rohan"); choose("Neha","with:Vikram");
-    const preview = [["Sarada family","₹29,340","₹10,816.68"],["Rohan family","₹3,110","₹10,816.67"],["Vikram family","₹0","₹10,816.65"]];
+    // Earlier per-person paise allocations stay fixed when couples are grouped.
+    const preview = [["Sarada family","₹29,340","₹10,816.7"],["Rohan family","₹3,110","₹10,816.66"],["Vikram family","₹0","₹10,816.64"]];
     assert.deepEqual(rows("#splitPreview"), preview);
     assert.equal(rows("#view").length,6);
     q("#splitForm [data-cancel]").click(); await tick();
@@ -910,7 +913,7 @@ test("Family division previews three couples, separates the taxi payer and recon
     assert.match(edit.querySelector(".quick-expense-share-preview").textContent,/Neha pays this bill.*no share/);
     assert.equal(edit.querySelector(".quick-exact-shares"),null);
     await save(edit);
-    assert.deepEqual(rows("#view"), [["Sarada family","₹28,140","₹11,016.68"],["Rohan family","₹3,110","₹11,016.67"],["Vikram family","₹1,200","₹10,416.65"]]);
+    assert.deepEqual(rows("#view"), [["Sarada family","₹28,140","₹11,016.7"],["Rohan family","₹3,110","₹11,016.66"],["Vikram family","₹1,200","₹10,416.64"]]);
     const again = await openTaxi();
     assert.equal(again.elements.paidBy.value,"Neha");
     assert.deepEqual([...again.querySelectorAll('[name="sharedUnit"]')].map(el => el.checked),[true,true,false]);
@@ -921,12 +924,12 @@ test("Family division previews three couples, separates the taxi payer and recon
     assert.equal(balanceRows.length,3);
     assert.deepEqual(balanceRows.map(card=>[card.querySelector(".money-balance-name").textContent,
       ...[...card.querySelectorAll(".money-balance-values dd")].map(el=>el.textContent)]),
-      [["Sarada family","₹28,140","₹11,016.68"],["Rohan family","₹3,110","₹11,016.67"],["Vikram family","₹1,200","₹10,416.65"]]);
+      [["Sarada family","₹28,140","₹11,016.7"],["Rohan family","₹3,110","₹11,016.66"],["Vikram family","₹1,200","₹10,416.64"]]);
     assert.match(balanceRows[2].querySelector(".money-contributions").textContent,/Neha₹1,200/);
-    assert.equal(balanceRows[2].querySelector(".money-net strong").textContent,"₹9,216.65");
+    assert.equal(balanceRows[2].querySelector(".money-net strong").textContent,"₹9,216.64");
     q('[data-expense-jump="settle"]').click(); await tick();
     assert.deepEqual([...app.document.querySelectorAll("[data-settle-amount]")].map(n => [n.dataset.settleFrom,n.dataset.settleTo,n.dataset.settleAmount]),
-      [["Vikram family","Sarada family","9216.65"],["Rohan family","Sarada family","7906.67"]]);
+      [["Vikram family","Sarada family","9216.64"],["Rohan family","Sarada family","7906.66"]]);
     assert.equal(app.errors.length,0,app.errors.map(e=>e.message).join("\n"));
   } finally { app.dispose(); }
 });
@@ -957,18 +960,20 @@ test("Family setup blocks circular choices, absent leads, empty and orphaned bil
     for(const name of ["Rohan","Meera","Vikram","Neha"]) choose(name,"none");
     blocked(/At least one/);
     choose("Sarada","own");
+    blocked(/responsible for an existing expense/);
+    for(const name of ["Anita","Rohan","Meera","Vikram","Neha"]) choose(name,"own");
     assert.ok(!q('#splitForm [type="submit"]').disabled);
-    assert.match(q("#splitPreview").textContent,/AnitaNot sharing₹9,640₹0/);
     assert.equal(app.errors.length,0,app.errors.map(e=>e.message).join("\n"));
   } finally { app.dispose(); }
 });
 
 test("Phone Add expense keeps an excluded payer separate from a family and a solo traveller", async () => {
-  const app=setup("https://example.test/MyTrip/?source=android",{width:320,height:640}),q=s=>app.document.querySelector(s);
+  const app=setup("https://example.test/MyTrip/?source=android",{width:320,height:640},true),q=s=>app.document.querySelector(s);
   try {
     app.win.matchMedia=query=>({matches:query==="(max-width: 760px)",addEventListener(){},removeEventListener(){},addListener(){}});
     q("#previewDemoButton").click(); await tick();
     q('[data-open-admin-trip="GOA26"]').click(); await tick();
+    app.win.__clearFixtureExpenses();
     q('#mainNav [data-tab="expenses"]').click(); await tick();
     q('[data-expense-jump="division"]').click(); await tick();
     q(".family-setup").click(); await tick();
@@ -987,7 +992,7 @@ test("Phone Add expense keeps an excluded payer separate from a family and a sol
     assert.equal(q('[data-expense-view]').dataset.expenseView,"expenses");
     q('[data-expense-jump="division"]').click(); await tick();
     assert.match(q(".family-totals").textContent,/NehaNot sharing₹100.01₹0/);
-    assert.deepEqual([...q(".family-totals tfoot").querySelectorAll("td")].map(n=>n.textContent),["₹32,550.01","₹32,550.01"]);
+    assert.deepEqual([...q(".family-totals tfoot").querySelectorAll("td")].map(n=>n.textContent),["₹100.01","₹100.01"]);
     assert.equal(app.errors.length,0,app.errors.map(e=>e.message).join("\n"));
   } finally { app.dispose(); }
 });
