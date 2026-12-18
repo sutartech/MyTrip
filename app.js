@@ -124,7 +124,7 @@ if (typeof module === 'object' && module.exports) module.exports = MyTripFamilyS
   const legacySavedLoginStorageKey = "mytrip_saved_account_login_v1";
   const obsoleteTabPasswordStorageKey = "mytrip_tab_password_v1";
   const quickExpenseShortcutStorageKey = quickExpenseStandalone ? "mytrip_separate_quick_expense_v1" : "mytrip_quick_expense_shortcut_v1";
-  const frontendVersion = "4.102.5";
+  const frontendVersion = "4.102.6";
   // Android wrappers may retain an older HTML shell even after app.js updates.
   // Install the matching responsive rules with the script itself.
   (function ensureMobileOverviewStyles() {
@@ -1033,6 +1033,7 @@ html body #dashboard #view .plan-card-actions>button:active{filter:brightness(.9
     closeStickyPanel(); closeQuickFind(); setStickyControlsVisible(false); closeModal();
     $("#floatingStickyLayer").innerHTML = ""; $("#floatingStickyLayer").classList.add("hidden");
     $("#dashboard").classList.add("hidden"); $("#accountHub").classList.add("hidden"); $("#accessScreen").classList.remove("hidden");
+    cancelSharedTripOpen();
     $("#joinForm").reset(); $("#accountLoginForm").reset();
     resetOtpLogin();
     setLoginPasswordVisible(false); restoreSavedAccountLogin();
@@ -1319,9 +1320,11 @@ html body #dashboard #view .plan-card-actions>button:active{filter:brightness(.9
     } catch { return null; }
   }
 
-  async function openTrip(data, pin, demoMode, name, roleOverride, travellerId = "", loginMode = "trip") {
+  async function openTrip(data, pin, demoMode, name, roleOverride, travellerId = "", loginMode = "trip", stillCurrent = null) {
     await window.ensureMyTripStyles?.();
+    if (stillCurrent && !stillCurrent()) return false;
     if (!data || !data.trip) throw new Error("This trip could not be opened. Please pick it again from the list.");
+    if (loginMode === "shared") state.accountUsername = "";
     state.cashLedgerAvailable = data.cashBorrowing === true;
     state.settlementDataFresh = data._settlementSnapshotCached !== true;
     state.data = normalize(clone(data)); state.pin = pin; state.demoMode = demoMode;
@@ -1941,7 +1944,7 @@ html body #dashboard #view .plan-card-actions>button:active{filter:brightness(.9
 
   function addModalTextSizeControl() {
     const header = $("#modal > section > header");
-    if ($("#testerLinkForm") || $("#modalBody .mt-more, #modalBody .trip-summary-preview, #modalBody .plan-entry-form, #modalBody .mobile-expense-entry, #splitForm, #editRecordForm.expense-entry-form")) { header?.querySelector(".modal-text-size")?.remove(); return; }
+    if ($("#testerLinkForm") || $("#modalBody .mt-more, #modalBody .trip-summary-preview, #modalBody .plan-entry-form, #modalBody .mobile-expense-entry, #splitForm, #passwordRecoveryForm, #editRecordForm.expense-entry-form")) { header?.querySelector(".modal-text-size")?.remove(); return; }
     if (!header || header.querySelector(".modal-text-size")) { applyTextScale(); return; }
     const control = document.createElement("span");
     control.className = "text-size-control modal-text-size";
@@ -5764,6 +5767,7 @@ html body #dashboard #view .plan-card-actions>button:active{filter:brightness(.9
   }
   // Guard intentional user dismissal, not successful programmatic save/close.
   function requestModalClose() {
+    if ($("#passwordRecoveryForm")?.dataset.saving === "1") { toast("Resetting your password. Please wait for confirmation."); return false; }
     const form = document.querySelector('#modalBody form[data-form], #modalBody #editRecordForm');
     if (form?.dataset.saving === "1") { toast("Saving in progress. Please wait for confirmation."); return false; }
     if (form && (form.dataset.userEdited === "1" || expenseDraftActive(form))) {
@@ -8552,6 +8556,7 @@ html body #dashboard #view .plan-card-actions>button:active{filter:brightness(.9
   async function loginAccount(event) {
     event.preventDefault();
     if (loginOtpRequestPending || loginOtpVerifyPending) return;
+    cancelSharedTripOpen();
     const form = event.currentTarget;
     const values = Object.fromEntries(new FormData(form).entries());
     const identifier = String(values.username || "").trim();
@@ -8581,6 +8586,7 @@ html body #dashboard #view .plan-card-actions>button:active{filter:brightness(.9
     if (resend === true && Date.now() < loginOtpResendAt) return;
     const identifier = resend === true ? loginOtpIdentifier : String($("#loginUsername").value || "").trim();
     if (!identifier) { $("#loginUsername").focus(); return toast("Enter your username, mobile number or email first", true); }
+    cancelSharedTripOpen();
     const revision = ++loginOtpRevision;
     loginOtpRequestPending = true; passwordSubmit.disabled = true; updateLoginOtpResend();
     const button = $("#sendLoginOtp"); button.disabled = true; button.textContent = "Sending OTP…";
@@ -8621,34 +8627,97 @@ html body #dashboard #view .plan-card-actions>button:active{filter:brightness(.9
     finally { if (revision === loginOtpRevision) { loginOtpVerifyPending = false; submit.disabled = false; submit.textContent = "Verify & sign in"; updateLoginOtpResend(); } }
   }
 
+  let passwordRecoveryRequestPending = false;
   async function startPasswordRecovery() {
+    if (passwordRecoveryRequestPending || loginOtpRequestPending || loginOtpVerifyPending || $("#accountLoginForm [type=submit]").disabled) return;
     const identifier = String($("#loginUsername").value || "").trim();
     if (!identifier) { $("#loginUsername").focus(); return toast("Enter your username, mobile number or email first", true); }
-    const button = $("#forgotPassword"); button.disabled = true; button.textContent = "Sending recovery OTP…";
+    cancelSharedTripOpen();
+    const revision = loginOtpRevision;
+    const button = $("#forgotPassword"); passwordRecoveryRequestPending = true; button.disabled = true; button.textContent = "Sending recovery OTP…";
     try {
       const result = await api("requestPasswordResetOtp", { identifier, channel: "auto" });
-      showModal("Reset your password", `<form class="modal-form password-recovery-form" id="passwordRecoveryForm"><div class="otp-delivery-status"><i>✓</i><p>A password-reset OTP was sent by email to <b>${esc(result.maskedDestination || "your verified email")}</b>. It expires in ${Number(result.expiresMinutes || 10)} minutes.</p></div><label>6-digit OTP<input name="otp" type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" minlength="6" maxlength="6" placeholder="Enter OTP" required autofocus></label><label>New password<span class="password-input-wrap"><input name="newPassword" type="password" minlength="6" maxlength="64" autocomplete="new-password" placeholder="Create a strong new password" required><button type="button" data-show-reset-password>Show</button></span></label><label>Confirm new password<input name="confirmPassword" type="password" minlength="6" maxlength="64" autocomplete="new-password" placeholder="Type the new password again" required></label><p class="form-help">A previously verified email address is required. You may start recovery with your username, mobile number or email; the OTP is always delivered to the verified email. The old password and older sessions stop working immediately.</p><div class="form-actions"><button type="button" data-cancel>Cancel</button><button class="primary" type="submit">Reset password &amp; sign in</button></div></form>`);
-      const form = $("#passwordRecoveryForm");
-      form.querySelector("[data-show-reset-password]").addEventListener("click", (event) => {
-        const input = form.elements.newPassword; const show = input.type === "password"; input.type = show ? "text" : "password"; event.currentTarget.textContent = show ? "Hide" : "Show";
+      if (revision !== loginOtpRevision || state.authenticated || $("#accessScreen").classList.contains("hidden") || !$("#otpLoginForm").classList.contains("hidden") || !$("#modal").classList.contains("hidden") || $("#accountLoginForm [type=submit]").disabled || sharedTripOpenForm || $("#loginUsername").value.trim() !== identifier) return;
+      if (!String(result.challengeId || "").trim()) throw new Error("The recovery request was incomplete. Please request a new code.");
+      showModal("Reset password", `<form class="modal-form password-recovery-form" id="passwordRecoveryForm"><div class="otp-delivery-status" role="status"><i>✓</i><p>Code sent to <b>${esc(result.maskedDestination || "your verified email")}</b> · expires in ${Number(result.expiresMinutes || 10)} minutes.</p></div><label for="recoveryOtp">6-digit email code<input id="recoveryOtp" name="otp" type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" minlength="6" maxlength="6" placeholder="Enter 6-digit code" aria-describedby="passwordRecoveryError" required></label><label for="recoveryNewPassword">New password<span class="password-input-wrap"><input id="recoveryNewPassword" name="newPassword" type="password" minlength="6" maxlength="64" autocomplete="new-password" placeholder="6–64 characters" aria-describedby="passwordRecoveryHelp passwordRecoveryError" required><button type="button" data-show-reset-password aria-pressed="false" aria-label="Show both new password fields">Show</button></span></label><label for="recoveryConfirmPassword">Confirm new password<input id="recoveryConfirmPassword" name="confirmPassword" type="password" minlength="6" maxlength="64" autocomplete="new-password" placeholder="Enter the same password again" aria-describedby="passwordRecoveryError" required></label><p class="access-form-error" id="passwordRecoveryError" role="alert" tabindex="-1" hidden></p><p class="form-help" id="passwordRecoveryHelp">Choose a different password. Resetting signs out older sessions.</p><div class="form-actions"><button type="button" data-cancel>Cancel</button><button class="primary" type="submit">Reset &amp; sign in</button></div></form>`);
+      const form = $("#passwordRecoveryForm"), errorBox = form.querySelector("#passwordRecoveryError");
+      const showError = (message = "", field = null) => {
+        errorBox.textContent = String(message); errorBox.hidden = !message;
+        form.querySelectorAll("[aria-invalid]").forEach(input => input.removeAttribute("aria-invalid"));
+        if (field) { field.setAttribute("aria-invalid", "true"); field.focus(); }
+        else if (message) errorBox.focus();
+      };
+      form.addEventListener("input", () => showError());
+      form.querySelector("[data-show-reset-password]").addEventListener("click", event => {
+        const show = form.elements.newPassword.type === "password";
+        for (const name of ["newPassword", "confirmPassword"]) form.elements[name].type = show ? "text" : "password";
+        event.currentTarget.textContent = show ? "Hide" : "Show"; event.currentTarget.setAttribute("aria-pressed", String(show));
+        event.currentTarget.setAttribute("aria-label", `${show ? "Hide" : "Show"} both new password fields`);
       });
-      form.addEventListener("submit", async (event) => {
+      form.addEventListener("submit", async event => {
         event.preventDefault();
-        const values = Object.fromEntries(new FormData(form).entries());
-        if (values.newPassword !== values.confirmPassword) return toast("The two new passwords do not match", true);
-        const submit = form.querySelector('button[type="submit"]'); submit.disabled = true; submit.textContent = "Resetting securely…";
+        if (form.dataset.saving === "1") return;
+        const values = Object.fromEntries(new FormData(form).entries()), otp = String(values.otp || "").trim(), nextPassword = String(values.newPassword || "");
+        if (!/^\d{6}$/.test(otp)) return showError("Enter the 6-digit code from your email.", form.elements.otp);
+        if (nextPassword.length < 6 || nextPassword.length > 64) return showError("Use 6–64 characters for your new password.", form.elements.newPassword);
+        if (nextPassword !== String(values.confirmPassword || "")) return showError("Passwords do not match. Enter the same password again.", form.elements.confirmPassword);
+        showError(); form.dataset.saving = "1"; form.setAttribute("aria-busy", "true");
+        const controls = [...form.querySelectorAll("input,button")], submit = form.querySelector('[type="submit"]');
+        controls.forEach(control => { control.disabled = true; }); submit.textContent = "Resetting securely…";
+        const current = () => form.isConnected && !state.authenticated && !$("#accessScreen").classList.contains("hidden");
         try {
-          const account = await api("resetPasswordWithOtp", { identifier, challengeId: result.challengeId, otp: String(values.otp || "").trim(), newPassword: String(values.newPassword || "") });
-          closeModal(); $("#loginPassword").value = ""; await completeAccountLogin(account, identifier); toast("Password reset. You are signed in securely.");
-        } catch (error) { submit.disabled = false; submit.textContent = "Reset password & sign in"; toast(error.message, true); }
+          const account = await api("resetPasswordWithOtp", { identifier, challengeId: result.challengeId, otp, newPassword: nextPassword });
+          if (!current()) return;
+          $("#loginPassword").value = "";
+          await completeAccountLogin(account, identifier, current);
+          if (state.authenticated) { form.reset(); toast("Password reset. You are signed in securely."); }
+        } catch (error) {
+          if (form.isConnected) { controls.forEach(control => { control.disabled = false; }); showError(error.message, /OTP|code/i.test(error.message) ? form.elements.otp : /password/i.test(error.message) ? form.elements.newPassword : null); }
+        } finally {
+          if (form.isConnected) { form.dataset.saving = "0"; form.setAttribute("aria-busy", "false"); controls.forEach(control => { control.disabled = false; }); submit.textContent = "Reset & sign in"; }
+        }
       });
-      form.querySelector("[data-cancel]").addEventListener("click", closeModal);
-    } catch (error) { toast(error.message, true); }
-    finally { button.disabled = false; button.textContent = "Forgot password?"; }
+      form.querySelector("[data-cancel]").addEventListener("click", requestModalClose);
+      form.elements.otp.focus();
+    } catch (error) { if (revision === loginOtpRevision && !state.authenticated) toast(error.message, true); }
+    finally { passwordRecoveryRequestPending = false; button.disabled = false; button.textContent = "Forgot password?"; }
   }
 
+  let sharedTripOpenRevision = 0, sharedTripOpenForm = null;
+  function cancelSharedTripOpen() {
+    sharedTripOpenRevision++;
+    const form = sharedTripOpenForm; sharedTripOpenForm = null;
+    if (!form) return;
+    form.dataset.opening = "0"; form.setAttribute("aria-busy", "false");
+    form.querySelectorAll("input").forEach(input => { input.readOnly = false; });
+    const button = form.querySelector('[type="submit"]'); button.disabled = false; button.textContent = "Open this trip →";
+  }
+  async function joinSharedTrip(event) {
+    event.preventDefault();
+    const form = event.currentTarget;
+    if (form.dataset.opening === "1") return;
+    const tripId = String(form.elements.tripId.value || "").trim().toUpperCase(), pin = String(form.elements.pin.value || ""), errorBox = $("#sharedAccessError");
+    if (!tripId || !pin) { (tripId ? form.elements.pin : form.elements.tripId).focus(); return; }
+    const revision = ++sharedTripOpenRevision;
+    sharedTripOpenForm = form; form.elements.tripId.value = tripId; errorBox.hidden = true; errorBox.textContent = "";
+    form.dataset.opening = "1"; form.setAttribute("aria-busy", "true");
+    form.querySelectorAll("input").forEach(input => { input.readOnly = true; });
+    const button = form.querySelector('[type="submit"]'); button.disabled = true; button.textContent = "Opening trip…";
+    const current = () => revision === sharedTripOpenRevision && !state.authenticated && !$("#accessScreen").classList.contains("hidden");
+    try {
+      const trip = await api("getTrip", { tripId, pin });
+      if (!current()) return;
+      await openTrip(trip, pin, false, "Shared traveller", "traveller", "", "shared", current);
+      if (state.authenticated && state.loginMode === "shared" && !state.demoMode) form.elements.pin.value = "";
+    } catch (error) { if (current()) { errorBox.textContent = error.message; errorBox.hidden = false; } }
+    finally { if (revision === sharedTripOpenRevision) cancelSharedTripOpen(); }
+  }
+
+
   $("#joinForm").addEventListener("submit", (event) => { if (!apiUrlReady()) { event.preventDefault(); event.stopImmediatePropagation(); showBackendSetup(() => $("#joinForm").requestSubmit()); } }, true);
-  $("#joinForm").addEventListener("submit", async (event) => { event.preventDefault(); const data = new FormData(event.currentTarget); try { state.accountUsername = ""; const trip = await api("getTrip", { tripId: String(data.get("tripId")).trim().toUpperCase(), pin: String(data.get("pin")) }); await openTrip(trip, String(data.get("pin")), false, "Shared traveller", "traveller", "", "shared"); } catch (error) { toast(error.message, true); } });
+  $("#joinForm").addEventListener("submit", joinSharedTrip);
+  $("#joinForm").addEventListener("input", () => { $("#sharedAccessError").hidden = true; $("#sharedAccessError").textContent = ""; });
+  $("#sharedTripAccess").addEventListener("toggle", event => { if (!event.currentTarget.open) cancelSharedTripOpen(); });
   $("#accountLoginForm").addEventListener("submit", loginAccount);
   $("#sendLoginOtp").addEventListener("click", requestAccountOtp);
   $("#forgotPassword").addEventListener("click", startPasswordRecovery);
@@ -8668,7 +8737,7 @@ html body #dashboard #view .plan-card-actions>button:active{filter:brightness(.9
     openTesterFeedback();
   });
 
-  $("#previewDemoButton").addEventListener("click", async () => { await window.ensureMyTripStyles?.(); state.accountUsername = "administrator"; state.pin = "654321"; state.demoMode = true; state.authenticated = true; state.accessRole = "administrator"; renderAllTrips(demoTrips, state.pin, true); });
+  $("#previewDemoButton").addEventListener("click", async () => { cancelSharedTripOpen(); await window.ensureMyTripStyles?.(); state.accountUsername = "administrator"; state.pin = "654321"; state.demoMode = true; state.authenticated = true; state.accessRole = "administrator"; renderAllTrips(demoTrips, state.pin, true); });
   $("#showCreateButton").addEventListener("click", async () => {
     if (!apiUrlReady()) return showBackendSetup(() => $("#showCreateButton").click());
     try { await ensureCurrentBackend(); showCreateTrip(); }

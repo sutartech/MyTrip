@@ -270,3 +270,66 @@ test('Cancelling OTP verification while dashboard styles load prevents a late si
  }finally{f.close();}
 });
 
+test('Password recovery keeps errors beside fields, shows both passwords and sends one reset for the requested account',async()=>{
+ const f=otpLoginFixture(),{w,d,calls}=f;let reply;
+ f.handle(body=>body.action==='requestPasswordResetOtp'?{ok:true,data:{challengeId:'recovery-one',maskedDestination:'r***@example.test',expiresMinutes:10}}:body.action==='resetPasswordWithOtp'?new Promise(resolve=>{reply=resolve;}):{ok:true,data:{}});
+ try{
+  d.querySelector('#loginUsername').value='recovery-owner';d.querySelector('#forgotPassword').click();await tick();
+  const form=d.querySelector('#passwordRecoveryForm');assert.ok(form);assert.equal(d.activeElement,form.elements.otp);
+  const toggle=form.querySelector('[data-show-reset-password]');toggle.click();assert.equal(form.elements.newPassword.type,'text');assert.equal(form.elements.confirmPassword.type,'text');assert.equal(toggle.getAttribute('aria-pressed'),'true');toggle.click();assert.equal(form.elements.confirmPassword.type,'password');
+  form.elements.otp.value='123456';form.elements.newPassword.value='not-a-real-password';form.elements.confirmPassword.value='different';
+  const submit=()=>form.dispatchEvent(new w.Event('submit',{bubbles:true,cancelable:true}));submit();await tick();
+  assert.equal(calls.filter(x=>x.action==='resetPasswordWithOtp').length,0);assert.match(d.querySelector('#passwordRecoveryError').textContent,/do not match/);assert.equal(d.activeElement,form.elements.confirmPassword);assert.equal(form.elements.confirmPassword.getAttribute('aria-invalid'),'true');
+  form.elements.confirmPassword.value='not-a-real-password';form.elements.confirmPassword.dispatchEvent(new w.Event('input',{bubbles:true}));assert.equal(d.querySelector('#passwordRecoveryError').hidden,true);
+  form.elements.otp.value='123';submit();await tick();assert.match(d.querySelector('#passwordRecoveryError').textContent,/6-digit/);assert.equal(calls.filter(x=>x.action==='resetPasswordWithOtp').length,0);
+  form.elements.otp.value='123456';d.querySelector('#loginUsername').value='another-account';submit();submit();await tick();
+  const reset=calls.filter(x=>x.action==='resetPasswordWithOtp');assert.equal(reset.length,1);assert.equal(reset[0].identifier,'recovery-owner');assert.equal(reset[0].challengeId,'recovery-one');assert.equal(form.getAttribute('aria-busy'),'true');assert.equal(form.elements.newPassword.disabled,true);
+  d.querySelector('#closeModal').click();assert.equal(form.isConnected,true,'Reset in progress cannot be accidentally dismissed');
+  reply({ok:false,error:'Incorrect OTP. 4 attempts remain.'});await tick();assert.equal(form.elements.newPassword.disabled,false);assert.equal(form.elements.newPassword.value,'not-a-real-password');assert.match(d.querySelector('#passwordRecoveryError').textContent,/Incorrect OTP/);assert.equal(d.activeElement,form.elements.otp);
+  submit();await tick();reply({ok:true,data:{sessionSecret:'test-reset-session',account:{username:'recovery-owner'},accessRole:'administrator',trips:[]}});await tick();await tick();
+  assert.equal(d.querySelector('#accountHub').classList.contains('hidden'),false);assert.equal(form.isConnected,false);assert.equal(form.elements.newPassword.value,'');assert.equal(d.querySelector('#loginPassword').value,'');
+ }finally{f.close();}
+});
+for(const change of ['account','demo'])test(`A pending recovery request is sent once and cannot reopen a modal after changing ${change}`,async()=>{
+ const f=otpLoginFixture(),{w,d,calls}=f;let reply;
+ f.handle(body=>body.action==='requestPasswordResetOtp'?new Promise(resolve=>{reply=resolve;}):{ok:true,data:{}});
+ try{
+  d.querySelector('#loginUsername').value='recovery-owner';d.querySelector('#forgotPassword').click();d.querySelector('#forgotPassword').dispatchEvent(new w.Event('click',{bubbles:true}));await tick();assert.equal(calls.filter(x=>x.action==='requestPasswordResetOtp').length,1);
+  if(change==='account')d.querySelector('#loginUsername').value='another-account';else{d.querySelector('#previewDemoButton').click();await tick();}
+  reply({ok:true,data:{challengeId:'late-recovery',maskedDestination:'r***@example.test',expiresMinutes:10}});await tick();assert.equal(d.querySelector('#passwordRecoveryForm'),null);assert.equal(d.querySelector('#forgotPassword').disabled,false);
+  if(change==='demo')assert.equal(d.querySelector('#accountHub').classList.contains('hidden'),false);
+ }finally{f.close();}
+});
+
+function sharedTripTestReply(){return {ok:true,data:{trip:{tripId:'GOA26',name:'Shared test trip',createdBy:'Test organiser',destination:'Goa',startDate:'2026-12-18',endDate:'2026-12-20',budget:1000},accessRole:'traveller',permissions:{},members:[],expenses:[],settlements:[],itinerary:[],checklist:[]}};}
+test('Shared trip access shows opening feedback, prevents duplicates and keeps an error for correction before a successful retry',async()=>{
+ const f=otpLoginFixture(),{w,d,calls}=f;let reply;
+ f.handle(body=>body.action==='getTrip'?new Promise(resolve=>{reply=resolve;}):{ok:true,data:{}});
+ try{
+  d.querySelector('#sharedTripAccess').open=true;const form=d.querySelector('#joinForm'),submit=()=>form.dispatchEvent(new w.Event('submit',{bubbles:true,cancelable:true}));form.elements.tripId.value='  goa26  ';form.elements.pin.value=' shared-secret ';
+  submit();submit();await tick();const requests=calls.filter(x=>x.action==='getTrip');assert.equal(requests.length,1);assert.equal(requests[0].tripId,'GOA26');assert.equal(requests[0].pin,' shared-secret ');assert.equal(form.getAttribute('aria-busy'),'true');assert.equal(form.elements.pin.readOnly,true);assert.match(form.querySelector('[type=submit]').textContent,/Opening/);
+  reply({ok:false,error:'The shared trip password is incorrect.'});await tick();assert.equal(form.getAttribute('aria-busy'),'false');assert.equal(form.elements.pin.readOnly,false);assert.equal(form.elements.pin.value,' shared-secret ');assert.equal(d.querySelector('#sharedAccessError').hidden,false);assert.match(d.querySelector('#sharedAccessError').textContent,/incorrect/);
+  form.elements.pin.value='correct-shared-secret';form.elements.pin.dispatchEvent(new w.Event('input',{bubbles:true}));assert.equal(d.querySelector('#sharedAccessError').hidden,true);submit();await tick();reply(sharedTripTestReply());await tick();await tick();
+  assert.equal(d.querySelector('#dashboard').classList.contains('hidden'),false);assert.equal(d.querySelector('#accountHub').classList.contains('hidden'),true);assert.equal(form.elements.pin.value,'');assert.equal(calls.filter(x=>x.action==='getTrip').length,2);
+ }finally{f.close();}
+});
+test('Closing shared access cancels a late trip response, including while dashboard styles load',async()=>{
+ const f=otpLoginFixture(),{w,d}=f;let reply;
+ f.handle(body=>body.action==='getTrip'?new Promise(resolve=>{reply=resolve;}):{ok:true,data:{}});
+ try{
+  const disclosure=d.querySelector('#sharedTripAccess'),form=d.querySelector('#joinForm'),submit=()=>form.dispatchEvent(new w.Event('submit',{bubbles:true,cancelable:true}));disclosure.open=true;form.elements.tripId.value='GOA26';form.elements.pin.value='shared-secret';submit();await tick();disclosure.open=false;await tick();
+  assert.equal(form.querySelector('[type=submit]').disabled,false);reply(sharedTripTestReply());await tick();assert.equal(d.querySelector('#dashboard').classList.contains('hidden'),true);
+  disclosure.open=true;let ready;w.ensureMyTripStyles=()=>new Promise(resolve=>{ready=resolve;});submit();await tick();reply(sharedTripTestReply());await tick();assert.equal(typeof ready,'function');disclosure.open=false;await tick();ready();await tick();
+  assert.equal(d.querySelector('#dashboard').classList.contains('hidden'),true);assert.equal(d.querySelector('#accessScreen').classList.contains('hidden'),false);assert.equal(form.elements.pin.readOnly,false);
+ }finally{f.close();}
+});
+test('Choosing email OTP stops a still-opening shared trip from taking over the login screen',async()=>{
+ const f=otpLoginFixture(),{w,d}=f;let reply;
+ f.handle(body=>body.action==='getTrip'?new Promise(resolve=>{reply=resolve;}):body.action==='requestLoginOtp'?{ok:true,data:{challengeId:'otp-one',maskedDestination:'o***@example.test',expiresMinutes:10}}:{ok:true,data:{}});
+ try{
+  d.querySelector('#sharedTripAccess').open=true;const form=d.querySelector('#joinForm');form.elements.tripId.value='GOA26';form.elements.pin.value='shared-secret';form.dispatchEvent(new w.Event('submit',{bubbles:true,cancelable:true}));await tick();
+  d.querySelector('#loginUsername').value='otp-owner';d.querySelector('#sendLoginOtp').click();await tick();reply(sharedTripTestReply());await tick();
+  assert.equal(d.querySelector('#otpLoginForm').classList.contains('hidden'),false);assert.equal(d.querySelector('#dashboard').classList.contains('hidden'),true);assert.equal(form.elements.pin.readOnly,false);
+ }finally{f.close();}
+});
+
