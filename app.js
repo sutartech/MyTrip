@@ -124,7 +124,7 @@ if (typeof module === 'object' && module.exports) module.exports = MyTripFamilyS
   const legacySavedLoginStorageKey = "mytrip_saved_account_login_v1";
   const obsoleteTabPasswordStorageKey = "mytrip_tab_password_v1";
   const quickExpenseShortcutStorageKey = quickExpenseStandalone ? "mytrip_separate_quick_expense_v1" : "mytrip_quick_expense_shortcut_v1";
-  const frontendVersion = "4.102.0";
+  const frontendVersion = "4.102.1";
   // Android wrappers may retain an older HTML shell even after app.js updates.
   // Install the matching responsive rules with the script itself.
   (function ensureMobileOverviewStyles() {
@@ -9143,7 +9143,7 @@ html body #dashboard #view .plan-card-actions>button:active{filter:brightness(.9
       setInterval(() => registration.update().catch(() => {}), 15 * 60 * 1000);
     } catch {}
   });
-  const invitedTrip = inviteQuery.get("trip"); if (invitedTrip) $("#joinTripId").value = invitedTrip.toUpperCase();
+  const invitedTrip = inviteQuery.get("trip"); if (invitedTrip) { $("#joinTripId").value = invitedTrip.toUpperCase(); const sharedAccess = $("#sharedTripAccess"); if (sharedAccess) sharedAccess.open = true; }
   /** Print size, wrap, page layout and alignment — shared by every printable view. */
   function printOptionsMenu(extra = "", summary = "▤ Print options", primary = "") {
     return `<details class="plan-print-menu"${state.printMenuOpen ? " open" : ""}><summary class="plan-tool">${summary}</summary><div class="plan-print-panel">${primary}<label class="plan-print-line"><span>Text size</span><span class="plan-width-control"><button type="button" data-print-width="-1" aria-label="Smaller">−</button><b>${printPlanScale()}pt</b><button type="button" data-print-width="1" aria-label="Larger">＋</button></span></label><label class="plan-print-line"><span>Wrap long text</span><button type="button" class="plan-switch${printPlanWrap() ? " on" : ""}" data-print-wrap aria-pressed="${printPlanWrap()}">${printPlanWrap() ? "On" : "Off"}</button></label><label class="plan-print-line"><span>Page layout</span><span class="plan-seg">${[["portrait", "▯ Portrait"], ["landscape", "▭ Landscape"]].map(([value, label]) => `<button type="button" data-print-layout="${value}" class="${printPlanLayout() === value ? "on" : ""}">${label}</button>`).join("")}</span></label><label class="plan-print-line"><span>Alignment</span><span class="plan-seg">${[["left", "⇤ Left"], ["center", "⇔ Centre"], ["right", "⇥ Right"]].map(([value, label]) => `<button type="button" data-print-align="${value}" class="${printPlanAlign() === value ? "on" : ""}" title="Align ${value}">${label}</button>`).join("")}</span></label>${extra}<button type="button" class="plan-tool" data-close-print-menu>Done</button></div></details>`;

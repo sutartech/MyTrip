@@ -6718,3 +6718,97 @@ html body #modal #modalBody .mobile-expense-entry .quick-expense-amount>input{
 .food-recalculate-list input,.food-review-check input{width:19px!important;height:19px!important;min-height:19px!important;flex:0 0 auto}
 .food-recalculate-list label>span{display:grid;gap:3px;min-width:0;overflow-wrap:anywhere}
 [data-food-bill-preview]{display:grid;gap:6px;font-size:12px;overflow-wrap:anywhere}
+
+/* Login uses normal page flow: no fixed-height, vertically centred scroll trap. */
+#accessScreen{display:flex;flex-direction:column;align-items:center;justify-content:flex-start;min-height:100svh;height:auto;padding:16px clamp(12px,2vw,32px);overflow:visible}
+#accessScreen .access-shell{grid-template-columns:minmax(0,.92fr) minmax(0,1.08fr);width:min(1240px,100%);height:auto;min-height:0;max-height:none;align-items:stretch;align-self:center;margin:0;overflow:visible}
+#accessScreen .access-shell>.access-art{min-height:0;padding:32px clamp(28px,4vw,56px);border-radius:25px 0 0 25px}
+#accessScreen .access-art>.brand{flex:0 0 auto;font-size:25px}
+#accessScreen .access-copy{margin:auto 0;padding:32px 0;min-width:0}
+#accessScreen .access-copy h1{font-size:clamp(38px,4.2vw,60px);line-height:1.08;margin:14px 0 18px}
+#accessScreen .access-copy p{font-size:15px;line-height:1.6}
+#accessScreen .feature-chips{gap:7px;margin-top:22px}
+#accessScreen .feature-chips b{font-size:11px;padding:8px 10px}
+#accessScreen .access-shell>.access-panel{display:block;align-content:normal;justify-content:normal;min-height:0;max-height:none;height:auto;overflow:visible;padding:24px clamp(20px,2.4vw,36px);border-radius:0 25px 25px 0}
+#accessScreen .access-card{width:min(550px,100%);height:auto;min-height:0;max-height:none;margin:0 auto;padding:0}
+#accessScreen .login-kicker{font-size:10px;line-height:1.3;letter-spacing:1.4px;margin:0 0 4px}
+#accessScreen .access-card h2{font-size:34px;line-height:1.15;margin:0 0 6px;letter-spacing:-.7px}
+#accessScreen .access-card>p{max-width:none;font-size:13px;line-height:1.45;margin:0}
+#accessScreen .mytrip-welcome-graphic:not([hidden]){max-height:120px;aspect-ratio:auto;object-fit:contain;margin-bottom:10px}
+#accessScreen .access-card .tester-start{grid-template-columns:minmax(0,1.2fr) minmax(0,1fr) minmax(0,1.2fr);gap:6px;margin:12px 0;padding:10px}
+#accessScreen .tester-start h3,#accessScreen .tester-start-guide,#accessScreen .tester-start small{grid-column:1/-1}
+#accessScreen .tester-start h3{font-size:14px!important}
+#accessScreen .tester-start-guide{font-size:12px!important;line-height:1.4!important;margin:0!important}
+#accessScreen .tester-start .tester-start-options{display:contents}
+#accessScreen .tester-start button{min-height:44px!important;font-size:12px!important;padding:7px!important}
+#accessScreen .tester-start small{font-size:11px!important;line-height:1.35!important}
+#accessScreen .account-login-form{gap:10px;margin-top:12px;padding:12px;border-radius:14px}
+#accessScreen .access-card label{font-size:12px;line-height:1.35;gap:5px}
+#accessScreen .access-card input:not([type=checkbox]):not([type=radio]){min-height:46px;height:auto;padding:10px 12px;font-size:16px;border-radius:10px}
+#accessScreen .password-input-wrap input{padding-right:72px!important}
+#accessScreen .password-input-wrap>button{min-height:36px!important;height:36px;right:5px;padding:5px 10px;font-size:11px}
+#accessScreen .login-save-option{gap:0;padding:0}
+#accessScreen .login-save-option>label{display:flex!important;align-items:center;gap:9px;min-height:32px;cursor:pointer}
+#accessScreen #rememberLogin{width:18px!important;height:18px!important;min-height:18px!important;max-height:18px!important;flex:0 0 18px;padding:0!important;margin:0!important;align-self:center}
+#accessScreen .login-save-option span{font-size:12px;line-height:1.4}
+#accessScreen .login-save-option small{display:block;padding-left:27px;font-size:10px;line-height:1.4}
+#accessScreen .account-login-actions{gap:8px;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr)}
+#accessScreen .account-login-actions>button{min-height:46px!important;margin:0;font-size:14px;border-radius:10px}
+#accessScreen .forgot-password-button{min-height:30px!important;margin:0;font-size:11px!important;line-height:1.4;white-space:normal}
+#accessScreen .visible-shared-access{margin-top:12px;border:1px solid #d5e3e1;border-radius:11px;background:#f9fcfb}
+#accessScreen .visible-shared-access>summary{display:grid;grid-template-columns:28px minmax(0,1fr) 18px;gap:8px;align-items:center;min-height:52px;padding:8px 10px;list-style:none;cursor:pointer}
+#accessScreen .visible-shared-access>summary::-webkit-details-marker{display:none}
+#accessScreen .visible-shared-access>summary:after{content:'⌄';font-size:18px;color:#236f68;text-align:center}
+#accessScreen .visible-shared-access[open]>summary:after{content:'⌃'}
+#accessScreen .visible-shared-access>summary>i{display:grid;place-items:center;width:28px;height:28px;border-radius:8px;background:#e9f5f2;color:#146e65;font-style:normal}
+#accessScreen .visible-shared-access h3{font-size:12px;line-height:1.3;margin:0}
+#accessScreen .visible-shared-access summary p{margin:2px 0 0!important;font-size:11px!important;line-height:1.35!important;color:#627b79!important}
+#accessScreen .visible-shared-form{margin:0;padding:10px;gap:8px;border:0;border-top:1px solid #d5e3e1;background:transparent}
+#accessScreen .visible-shared-form>button{min-height:44px;font-size:13px}
+#accessScreen .shared-field-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+#accessScreen .access-footer-tools{display:flex;align-items:center;justify-content:center;gap:5px 10px;flex-wrap:wrap;margin-top:10px}
+#accessScreen .version-strip{margin:0;gap:5px;flex-wrap:wrap}
+#accessScreen .version-strip span{font-size:9px;min-height:24px;padding:4px 6px}
+#accessScreen .cache-clear-button{width:auto;min-height:34px;margin:0;padding:5px 9px;font-size:10px;display:inline-flex;align-items:center;text-decoration:none}
+#accessScreen .login-more-options{margin:0;border:0;min-width:0}
+#accessScreen .login-more-options>summary{padding:8px 3px;min-height:34px;display:list-item;font-size:10px;line-height:1.4}
+#accessScreen .login-more-options[open]{flex-basis:100%;border-top:1px solid #e4ece9;padding-top:6px}
+#accessScreen .access-note{margin:8px 0 0!important;font-size:10px!important;line-height:1.45!important}
+@media(min-width:1041px) and (max-height:820px){
+ #accessScreen{padding-block:10px}
+ #accessScreen .access-shell>.access-panel{padding-block:16px}
+ #accessScreen .access-card h2{font-size:29px}
+ #accessScreen .access-card>p{font-size:12px}
+ #accessScreen .access-card .tester-start{margin:9px 0;padding:8px;gap:5px}
+ #accessScreen .account-login-form{gap:8px;padding:10px;margin-top:9px}
+ #accessScreen .access-card input:not([type=checkbox]):not([type=radio]),#accessScreen .account-login-actions>button{min-height:44px!important}
+ #accessScreen .access-copy{padding-block:20px}
+ #accessScreen .access-copy h1{font-size:44px}
+}
+@media(max-width:1040px){
+ #accessScreen{padding:12px}
+ #accessScreen .access-shell{grid-template-columns:minmax(0,1fr);width:min(680px,100%);height:auto;min-height:0}
+ #accessScreen .access-shell>.access-art{padding:20px 24px;border-radius:24px 24px 0 0}
+ #accessScreen .access-copy{margin:14px 0 0;padding:0}
+ #accessScreen .access-copy h1{font-size:30px;margin:8px 0}
+ #accessScreen .access-copy h1 br{display:none}
+ #accessScreen .access-copy p{font-size:12px;line-height:1.4}
+ #accessScreen .feature-chips{display:none}
+ #accessScreen .access-shell>.access-panel{padding:22px 24px;border-radius:0 0 24px 24px}
+}
+@media(max-width:760px){
+ #accessScreen .access-shell>.access-art{display:none!important}
+ #accessScreen .access-card .mobile-logo{margin:0 0 12px!important;font-size:21px}
+ #accessScreen .access-card{padding-top:0!important}
+ #accessScreen .access-card .login-save-option>label{min-height:44px}
+ #accessScreen .cache-clear-button,#accessScreen .login-more-options>summary{min-height:44px}
+}
+@media(max-width:520px){
+ #accessScreen{padding:0}
+ #accessScreen .access-shell{border:0;border-radius:0}
+ #accessScreen .access-shell>.access-panel{padding:18px 16px 24px;border-radius:0}
+ #accessScreen .access-card .tester-start{grid-template-columns:repeat(2,minmax(0,1fr));padding:9px}
+ #accessScreen .tester-start>.primary{grid-column:1/-1}
+ #accessScreen .account-login-form{padding:10px}
+ #accessScreen .shared-field-grid{grid-template-columns:minmax(0,1fr)}
+}

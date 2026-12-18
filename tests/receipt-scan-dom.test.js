@@ -28,6 +28,18 @@ function loadScanner(win) {
   Object.defineProperty(win.document, "currentScript", { configurable: true, value: { src: "https://example.test/MyTrip/receipt-scan.js?v=4.67.14" } });
   win.eval(fs.readFileSync(path.join(root, "receipt-scan.js"), "utf8"));
 }
+test('Shared trip access stays discoverable, opens for invitation links and keeps account credentials independent',async()=>{
+ const app=setup('https://example.test/MyTrip/?trip=goa26');
+ try {
+  await tick();const d=app.document,shared=d.querySelector('#sharedTripAccess');
+  assert.equal(shared.tagName,'DETAILS');assert.equal(shared.open,true);assert.equal(d.querySelector('#joinTripId').value,'GOA26');
+  assert.ok(shared.querySelector('summary').textContent.includes('Open one trip with shared access'));
+  assert.equal(shared.querySelector('#joinForm input[name=pin]').type,'password');assert.equal(d.querySelector('#loginPassword').type,'password');
+  d.querySelector('#loginUsername').value='account-only';shared.open=false;shared.open=true;
+  assert.equal(d.querySelector('#loginUsername').value,'account-only');assert.equal(d.querySelector('#joinTripId').value,'GOA26');assert.equal(app.errors.length,0);
+ }finally{app.dispose();}
+ const normal=setup();try{await tick();assert.equal(normal.document.querySelector('#sharedTripAccess').open,false);assert.ok(normal.document.querySelector('#accountLoginForm'));assert.ok(normal.document.querySelector('#previewDemoButton'));}finally{normal.dispose();}
+});
 const billText = "SEA VIEW CAFE\nInvoice No: A-129\nDate 25/10/2026\nSubtotal 1000\nGST 50\nGrand Total INR 1050.00";
 test("Administrator selects up to five available shared header photos and optionally prints the same header in expenses and Trip Book", async () => {
   const app = setup(), printed = []; let photoNumber = 0;
