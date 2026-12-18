@@ -30,6 +30,10 @@ jobs:
         env:
           MYTRIP_TEST_DEPENDENCIES: ${{ runner.temp }}/mytrip-qa/node_modules
         run: node --test tests/runtime-speed.test.js
+      - name: Family sharing calculations and phone/desktop form tests
+        env:
+          MYTRIP_TEST_DEPENDENCIES: ${{ runner.temp }}/mytrip-qa/node_modules
+        run: node --test tests/family-sharing.test.js tests/family-sharing-dom.test.js
       - name: Tester usage tracking DOM tests
         env:
           MYTRIP_TEST_DEPENDENCIES: ${{ runner.temp }}/mytrip-qa/node_modules
@@ -95,4 +99,5 @@ jobs:
           name: MyTrip-tested-packages
           path: ${{ runner.temp }}/mytrip-packages/*.zip
           retention-days: 14
+
 

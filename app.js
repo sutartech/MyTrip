@@ -1,3 +1,79 @@
+/* MYTRIP FAMILY SHARING CORE START — shared unchanged by browser and Apps Script. */
+var MyTripFamilySharing = (function () {
+  'use strict';
+  function key(value) { return String(value || '').trim().toLowerCase(); }
+  function parse(value) { if (!value) return null; if (typeof value === 'object') return value; try { return JSON.parse(value); } catch (_) { throw new Error('Saved sharing data is invalid. Review this expense.'); } }
+  function cents(value) { var n = Number(value); if (!Number.isFinite(n) || n < 0 || !Number.isSafeInteger(Math.round(n * 100))) throw new Error('Enter a valid amount.'); return Math.round(n * 100); }
+  function rules(value) {
+    var r = parse(value) || {}, profiles = {};
+    Object.keys(r.profiles || {}).forEach(function (name) {
+      var p = r.profiles[name] || {}, age = p.age === '' || p.age == null ? null : Number(p.age);
+      if (p.kind === 'child' && age !== null && (!Number.isInteger(age) || age < 0 || age > 17)) throw new Error('Child age must be a whole number from 0 to 17 at trip start.');
+      profiles[key(name)] = { kind: p.kind === 'child' ? 'child' : 'adult', age: p.kind === 'child' ? age : null };
+    });
+    if (r.mode && ['equal-family', 'category'].indexOf(r.mode) < 0) throw new Error('Choose a supported trip sharing option.');
+    return { version: 1, mode: r.mode || 'equal-family', profiles: profiles };
+  }
+  function suggested(category, settings) {
+    if (rules(settings).mode === 'equal-family') return 'equal';
+    if (/food|meal|breakfast|lunch|dinner/i.test(category || '')) return 'food';
+    if (/train|flight|airfare|rail|^travel$/i.test(category || '')) return 'exact';
+    return 'equal';
+  }
+  function distribute(total, weights) {
+    var sum = weights.reduce(function (s, w) { return s + w; }, 0);
+    if (!(sum > 0)) throw new Error('Everyone selected has a 0% food share. Choose actual amounts or another split.');
+    var raw = weights.map(function (w) { return total * w / sum; }), out = raw.map(Math.floor);
+    var left = total - out.reduce(function (s, n) { return s + n; }, 0);
+    raw.map(function (n, i) { return { i: i, remainder: n - out[i] }; }).sort(function (a, b) { return b.remainder - a.remainder || a.i - b.i; }).slice(0, left).forEach(function (x) { out[x.i]++; });
+    return out;
+  }
+  function build(input) {
+    var total = cents(input.amount), groups = input.groups || [], rule = input.rule || 'equal', profiles = rules({ profiles: input.profiles || {} }).profiles;
+    if (['equal', 'food', 'exact'].indexOf(rule) < 0) throw new Error('Choose a sharing method.');
+    if (!total) throw new Error('Enter an amount greater than zero.');
+    var chosen = input.selected == null ? groups.map(function (_, i) { return i; }) : input.selected;
+    if (!Array.isArray(chosen) || !chosen.length || new Set(chosen).size !== chosen.length || chosen.some(function (i) { return !Number.isInteger(i) || !groups[i]; })) throw new Error('Choose at least one family or traveller.');
+    var excluded = (input.excluded || []).map(key), extras = input.extras || {}, exact = input.exact || {};
+    var rows = chosen.map(function (i) {
+      var members = groups[i].slice(), lead = members[0], weight = 1;
+      if (!lead) throw new Error('Set up families before adding this expense.');
+      if (rule === 'food') weight = members.reduce(function (sum, name) {
+        if (excluded.indexOf(key(name)) >= 0) return sum;
+        var p = profiles[key(name)] || { kind: 'adult' };
+        if (p.kind !== 'child') return sum + 10;
+        if (p.age == null) throw new Error('Enter the age at trip start for ' + name + '.');
+        return sum + (p.age <= 6 ? 0 : p.age <= 11 ? 4 : 10);
+      }, 0);
+      return { lead: lead, name: members.length > 1 ? lead + ' family' : lead, members: members, weight: weight, extraCents: rule === 'exact' ? 0 : cents(extras[key(lead)] || 0), cents: rule === 'exact' ? cents(exact[key(lead)] || 0) : 0 };
+    });
+    if (rule === 'exact') {
+      if (rows.reduce(function (s, r) { return s + r.cents; }, 0) !== total) throw new Error('Actual family amounts must add up to the bill total.');
+    } else {
+      var extraTotal = rows.reduce(function (s, r) { return s + r.extraCents; }, 0);
+      if (extraTotal > total) throw new Error('Family-specific charges exceed the bill total.');
+      var parts = distribute(total - extraTotal, rows.map(function (r) { return r.weight; }));
+      rows.forEach(function (r, i) { r.cents = parts[i] + r.extraCents; });
+    }
+    return { version: 1, rule: rule, amountCents: total, profiles: profiles, excluded: excluded, allocations: rows };
+  }
+  function validate(value, amount) {
+    var s = parse(value);
+    if (!s || s.version !== 1 || ['equal', 'food', 'exact'].indexOf(s.rule) < 0 || !Array.isArray(s.allocations) || !s.allocations.length || s.allocations.length > 200) throw new Error('Review the saved expense split.');
+    if (s.amountCents !== cents(amount)) throw new Error('The amount changed. Open the expense and review its split before saving.');
+    var seen = new Set();
+    s.allocations.forEach(function (r) {
+      if (!r.lead || seen.has(key(r.lead)) || !Array.isArray(r.members) || !r.members.length || r.members.length > 200 || key(r.members[0]) !== key(r.lead) || r.members.some(function (n) { return typeof n !== 'string' || !n.trim() || n.length > 100; }) || !Number.isSafeInteger(r.cents) || r.cents < 0 || !Number.isFinite(r.weight) || r.weight < 0) throw new Error('The expense contains invalid family amounts.');
+      seen.add(key(r.lead));
+    });
+    if (s.allocations.reduce(function (sum, r) { return sum + r.cents; }, 0) !== s.amountCents) throw new Error('Family amounts must match the bill total.');
+    return s;
+  }
+  return { key: key, parse: parse, cents: cents, rules: rules, suggested: suggested, distribute: distribute, build: build, validate: validate };
+})();
+if (typeof module === 'object' && module.exports) module.exports = MyTripFamilySharing;
+/* MYTRIP FAMILY SHARING CORE END */
+
 (() => {
   "use strict";
 
@@ -8,7 +84,7 @@
   const legacySavedLoginStorageKey = "mytrip_saved_account_login_v1";
   const obsoleteTabPasswordStorageKey = "mytrip_tab_password_v1";
   const quickExpenseShortcutStorageKey = quickExpenseStandalone ? "mytrip_separate_quick_expense_v1" : "mytrip_quick_expense_shortcut_v1";
-  const frontendVersion = "4.100.61";
+  const frontendVersion = "4.101.0";
   // Android wrappers may retain an older HTML shell even after app.js updates.
   // Install the matching responsive rules with the script itself.
   (function ensureMobileOverviewStyles() {
@@ -2045,6 +2121,7 @@ html body #dashboard #view .plan-card-actions>button:active{filter:brightness(.9
   function unitLabel(g) { return g.length > 1 ? g.join(" + ") : g[0]; }
   function openResplit() {
     if (!isAdmin()) return toast("Administrator access required", true);
+    if (state.data.expenses.some(row => row.sharingSnapshot)) return toast("Saved family splits are edited bill by bill. Open Family division and choose Edit beside the bill.", true);
     const units = shareUnits(); const exps = [...state.data.expenses].sort((a, b) => String(a.date).localeCompare(String(b.date)));
     if (!exps.length) return toast("No expenses yet", true);
     const days = [...new Set(exps.map((e) => String(e.date || "").slice(0, 10)).filter(Boolean))];
@@ -2652,13 +2729,15 @@ html body #dashboard #view .plan-card-actions>button:active{filter:brightness(.9
     const payers = [...new Set([...visibleTripMembers().map((member) => member.name), state.currentUser].filter(Boolean))];
     const categoryMap = { Travel: "Travel", Stay: "Stay", Food: "Food", Sightseeing: "Activities", Activity: "Activities", Other: "Other" };
     const category = categoryMap[item.category] || "Other";
-    const categories = ["Food", "Stay", "Travel", "Local travel", "Activities", "Shopping", "Other"];
+    const categories = ["Food", "Stay", "Cab / fuel / toll", "Train / flight", "Travel", "Local travel", "Activities", "Shopping", "Other"];
     showModal(existing ? "Update payment" : "Record payment", `<form class="modal-form" id="planPaymentForm"><div class="security-note traveller-note"><i>₹</i><p>This payment is saved in the <b>Expenses</b> tab, so the budget and the traveller-wise totals stay correct. The itinerary row only shows who paid.</p></div><label>Expense description<input name="label" maxlength="180" value="${esc((existing && existing.label) || item.title)}" required></label><div class="form-row"><label>Amount (₹)<input name="amount" type="number" min="1" step="0.01" value="${esc((existing && existing.amount) || item.cost || "")}" required></label><label>Date<input name="date" type="date" value="${esc((existing && existing.date) || item.date)}" required></label></div><div class="form-row"><label>Paid by<select name="paidBy" required>${payers.map((payer) => `<option${((existing && existing.paidBy) || state.currentUser) === payer ? " selected" : ""}>${esc(payer)}</option>`).join("")}</select></label><label>Category<select name="category">${categories.map((value) => `<option${((existing && existing.category) || category) === value ? " selected" : ""}>${value}</option>`).join("")}</select></label></div><div class="form-actions">${existing && isAdmin() ? `<button type="button" id="removePlanPayment" class="danger-action">Remove payment</button>` : ""}<button type="button" data-cancel>Cancel</button><button type="submit">${existing ? "Save payment" : "Record payment"}</button></div></form>`);
     const form = $("#planPaymentForm");
+    prepareExpenseSharing(form, existing || {});
     form.addEventListener("submit", async (event) => {
       event.preventDefault();
       const values = Object.fromEntries(new FormData(form).entries());
       const record = { id: planExpensePrefix + item.id, ...values, amount: Number(values.amount), createdBy: state.currentUser, ...(existing ? {} : {createdAt:new Date().toISOString()}) };
+      try { const sharedBy = expenseSharedByFromForm(form); if (sharedBy !== null) record.sharedBy = sharedBy; applyFamilyExpense(form, record); Object.assign(values, record); } catch (error) { return toast(error.message, true); }
       const submit = form.querySelector("button[type=submit]");
       submit.disabled = true; submit.textContent = "Saving…";
       try {
@@ -2845,6 +2924,122 @@ html body #dashboard #view .plan-card-actions>button:active{filter:brightness(.9
     return `${heading("DISCOVER & SAVE", "Places and map", "Explore saved places and itinerary stops together. Select a marker for details and directions.", "place")}<div class="map-search"><input id="mapQuery" value="${esc(state.mapQuery)}" aria-label="Search Google Maps"><button id="mapSearchButton">⌖ Search Google Maps</button></div><section class="places-map-panel"><div class="places-map-head"><div><b>Trip destination map</b><small>Saved places and itinerary stops</small></div><span id="placesMapStatus">Preparing map…</span></div><div id="placesMap" class="places-map"></div><div class="places-map-legend"><span><i class="saved"></i> Saved places</span><span><i class="plan"></i> Itinerary stops</span><a href="https://www.openstreetmap.org/" target="_blank" rel="noopener noreferrer">OpenStreetMap ↗</a></div></section><div class="places-layout"><div class="places-list">${state.data.places.map((place) => `<article class="place" data-find-record="${esc(place.id)}"><i class="place-icon">⌖</i><div><h3>${esc(place.name)}</h3><p>${esc(place.area)} · ${esc(place.category)}</p><small>${esc(place.plannedDay || "Unplanned")}</small></div><span class="row-actions"><button data-map="${esc(`${place.name}, ${place.area}`)}">Map ↗</button>${canEditRecords("Places", place) ? `<button class="edit-control mini" data-edit data-sheet="Places" data-id="${esc(place.id)}">Edit</button>` : ""}${isAdmin() ? `<button class="delete-control mini" data-delete data-sheet="Places" data-id="${esc(place.id)}">×</button>` : ""}</span></article>`).join("")}</div></div>`;
   }
 
+  function familyRules(trip = state.data?.trip) { return MyTripFamilySharing.rules(trip?.sharingRules); }
+  function familyRuleLabel(rule) { return ({ equal: 'Equal per family', food: 'Food by age', exact: 'Actual family amounts' })[rule] || 'Saved split'; }
+  function familySnapshot(expense) { return expense.sharingSnapshot ? MyTripFamilySharing.validate(expense.sharingSnapshot, expense.amount) : null; }
+  function familyFormContext(form) {
+    const quick = form.id === 'quickExpenseForm';
+    const trip = quick ? quickExpenseInfo?.trip : state.data?.trip;
+    const groups = quick ? quickExpenseShareGroups() : shareUnits();
+    return { trip, groups, settings: familyRules(trip) };
+  }
+  function prepareFamilyExpense(form, record = {}, context) {
+    if (!form || form.dataset.familyPrepared) return;
+    const { trip, groups, settings } = context || familyFormContext(form);
+    if (!trip?.sharingRules && !record.sharingSnapshot) return;
+    const disclosure = form.querySelector('.quick-expense-share-disclosure');
+    if (!disclosure) return;
+    const saved = familySnapshot(record), rule = saved?.rule || MyTripFamilySharing.suggested(form.elements.category?.value, settings);
+    form.dataset.familyPrepared = '1';
+    form.dataset.familyTripRules = String(trip.sharingRules || '');
+    form.dataset.familyProfiles = JSON.stringify((saved?.rule === 'food' ? saved.profiles : null) || settings.profiles);
+    form.dataset.shareGroups = JSON.stringify(groups);
+    const picked = new Set(saved ? saved.allocations.map(row => MyTripFamilySharing.key(row.lead)) : []);
+    if (saved) form.querySelectorAll('[name=sharedUnit]').forEach(input => { input.checked = groups[Number(input.value)].some(name => picked.has(MyTripFamilySharing.key(name))); });
+    const excluded = saved?.excluded || [];
+    const controls = `<label class="family-method">How should this bill be divided?<select name="familySplitRule">${['equal','food','exact'].map(value => `<option value="${value}"${value === rule ? ' selected' : ''}>${familyRuleLabel(value)}</option>`).join('')}</select></label>
+      <p class="family-food-rule">Shared food: up to 6 years = 0%; ages 7–11 = 40%; ages 12+ = 100% of an adult share. Actual charges can be entered instead.</p>
+      <div class="family-actual-fields">${groups.map((g,i) => {
+        const old = saved?.allocations.find(row => MyTripFamilySharing.key(row.lead) === MyTripFamilySharing.key(g[0]));
+        return `<label data-family-exact-row="${i}">${esc(unitLabel(g))} · actual amount<input type="number" inputmode="decimal" min="0" step="0.01" name="familyExact_${i}" value="${old && saved.rule === 'exact' ? old.cents / 100 : ''}" placeholder="0.00"></label>`;
+      }).join('')}</div>
+      <details class="family-food-people"><summary>Someone skipped this meal?</summary><p>Tick only people who ate. A child with 0% can remain ticked.</p>${groups.flat().map((name,i) => `<label><input type="checkbox" name="familyIncludedPerson" value="${esc(name)}"${excluded.includes(MyTripFamilySharing.key(name)) ? '' : ' checked'}> ${esc(name)}</label>`).join('')}</details>
+      <details class="family-extra-fields"><summary>Add family-specific charges</summary><p>These amounts are included in the bill total. The remaining amount is shared using the selected rule.</p>${groups.map((g,i) => { const old = saved?.allocations.find(row => MyTripFamilySharing.key(row.lead) === MyTripFamilySharing.key(g[0])); return `<label data-family-extra-row="${i}">${esc(unitLabel(g))} · extra charge<input type="number" inputmode="decimal" min="0" step="0.01" name="familyExtra_${i}" value="${old?.extraCents ? old.extraCents / 100 : ''}" placeholder="0.00"></label>`; }).join('')}</details>`;
+    disclosure.querySelector('fieldset').insertAdjacentHTML('beforeend', controls);
+    disclosure.querySelector('.quick-expense-share-help').textContent = 'Choose the families sharing this cost. Who paid is recorded separately.';
+    disclosure.insertAdjacentHTML('afterend', '<section class="family-split-live" aria-label="Expense split preview" aria-live="polite"></section>');
+    form.dataset.familyManualRule = saved ? '1' : '';
+    form.addEventListener('change', event => { if (event.target.name === 'familySplitRule') form.dataset.familyManualRule = '1'; }, true);
+    if (saved) {
+      form.dataset.familyOriginalSnapshot = JSON.stringify(saved);
+      form.dataset.familyOriginalFields = familyFinancialFingerprint(form);
+    }
+    form.addEventListener('change', event => {
+      if (event.target.name === 'familySplitRule') form.dataset.familyManualRule = '1';
+      if (event.target.name === 'category' && !form.dataset.familyManualRule) form.elements.familySplitRule.value = MyTripFamilySharing.suggested(event.target.value, settings);
+      updateFamilyExpensePreview(form, groups);
+    });
+    form.addEventListener('input', () => updateFamilyExpensePreview(form, groups));
+    updateFamilyExpensePreview(form, groups);
+  }
+  function familyFinancialFingerprint(form) {
+    return JSON.stringify(Array.from(new FormData(form).entries()).filter(([name]) => name === 'amount' || name === 'sharedUnit' || name.startsWith('family')));
+  }
+  function familyExpenseFromForm(form, groups) {
+    if (!form.dataset.familyPrepared) return null;
+    const context = familyFormContext(form);
+    groups = groups || context.groups;
+    if (form.dataset.shareGroups !== JSON.stringify(groups) || form.dataset.familyTripRules !== String(context.trip?.sharingRules || '')) throw new Error('Sharing settings changed. Reopen this expense before saving.');
+    if (form.dataset.familyOriginalSnapshot && form.dataset.familyOriginalFields === familyFinancialFingerprint(form)) return MyTripFamilySharing.validate(form.dataset.familyOriginalSnapshot, form.elements.amount.value);
+    const selected = Array.from(form.querySelectorAll('[name=sharedUnit]:checked'), field => Number(field.value));
+    const profiles = JSON.parse(form.dataset.familyProfiles || '{}'), exact = {}, extras = {};
+    groups.forEach((g,i) => { exact[MyTripFamilySharing.key(g[0])] = form.elements['familyExact_' + i]?.value || 0; extras[MyTripFamilySharing.key(g[0])] = form.elements['familyExtra_' + i]?.value || 0; });
+    const included = new Set(Array.from(form.querySelectorAll('[name=familyIncludedPerson]:checked'), field => MyTripFamilySharing.key(field.value)));
+    return MyTripFamilySharing.build({ amount: form.elements.amount.value, rule: form.elements.familySplitRule.value, groups, selected, profiles, exact, extras, excluded: groups.flat().filter(name => !included.has(MyTripFamilySharing.key(name))) });
+  }
+  function updateFamilyExpensePreview(form, groups) {
+    if (!form.dataset.familyPrepared) return;
+    if (!form.dataset.familyManualRule) form.elements.familySplitRule.value = MyTripFamilySharing.suggested(form.elements.category?.value, familyFormContext(form).settings);
+    const rule = form.elements.familySplitRule.value, selected = new Set(Array.from(form.querySelectorAll('[name=sharedUnit]:checked'), field => Number(field.value)));
+    form.querySelector('.family-actual-fields').hidden = rule !== 'exact';
+    form.querySelector('.family-food-people').hidden = rule !== 'food';
+    form.querySelector('.family-food-rule').hidden = rule !== 'food';
+    form.querySelector('.family-extra-fields').hidden = rule === 'exact';
+    groups.forEach((_, i) => {
+      for (const kind of ['exact','extra']) { const row = form.querySelector(`[data-family-${kind}-row="${i}"]`); row.hidden = !selected.has(i); row.querySelector('input').disabled = !selected.has(i) || (kind === 'exact' ? rule !== 'exact' : rule === 'exact'); }
+    });
+    const live = form.querySelector('.family-split-live'), summary = form.querySelector('.quick-expense-share-disclosure>summary small');
+    if (summary) summary.textContent = familyRuleLabel(rule) + ' · Change split';
+    try {
+      const snapshot = familyExpenseFromForm(form, groups);
+      live.innerHTML = `<b>${familyRuleLabel(rule)}</b><div class="family-preview-amounts">${snapshot.allocations.map(row => `<span>${esc(row.name)}<strong>${money.format(row.cents / 100)}</strong></span>`).join('')}</div><details><summary>See calculation</summary><p>${rule === 'food' ? '40% means 0.4 of one adult share, not 40% of the bill. ' : ''}${rule === 'exact' ? 'Each family bears its entered actual charges.' : 'The shared amount is divided in proportion to the shares below.'}</p>${snapshot.allocations.map(row => `<p>${esc(row.name)}: ${rule === 'exact' ? 'actual charges' : `${rule === 'food' ? row.weight / 10 : row.weight} ${rule === 'food' ? 'food' : 'family'} share(s)`}${row.extraCents ? ' + ' + money.format(row.extraCents / 100) + ' family-specific charge' : ''} = <b>${money.format(row.cents / 100)}</b></p>`).join('')}<p>Paid by ${esc(form.elements.paidBy?.value || 'the selected payer')}. This credits their family’s payment total.</p></details>`;
+      live.classList.remove('family-split-error');
+    } catch (error) {
+      let message = error.message;
+      if (rule === 'exact' && /add up/.test(message)) {
+        const entered = groups.reduce((sum, _, i) => sum + (selected.has(i) ? Math.round(Number(form.elements['familyExact_' + i]?.value || 0) * 100) : 0),0);
+        const remaining = Math.round(Number(form.elements.amount.value || 0) * 100) - entered;
+        message = remaining >= 0 ? `${money.format(remaining / 100)} remaining to allocate.` : `${money.format(-remaining / 100)} over the bill total.`;
+      }
+      live.textContent = message; live.classList.add('family-split-error');
+    }
+  }
+  function applyFamilyExpense(form, record, groups) {
+    if (!form.dataset.familyPrepared) return;
+    if (!state.demoMode && !backendInfo?.familySharing) throw new Error('Family sharing needs MyTrip Code.gs v4.35.0. Update the Google backend before saving this bill.');
+    const snapshot = familyExpenseFromForm(form, groups);
+    record.sharingSnapshot = JSON.stringify(snapshot);
+    record.sharedBy = snapshot.allocations.flatMap(row => row.members).join('|');
+    Object.keys(record).forEach(key => { if (/^family(?:SplitRule|Exact_|Extra_|IncludedPerson)/.test(key)) delete record[key]; });
+  }
+  function prepareImportedFamilyExpense(record) {
+    if (!state.data.trip.sharingRules) return;
+    const settings = familyRules(), rule = MyTripFamilySharing.suggested(record.category, settings), groups = shareUnits();
+    if (rule === 'exact') throw new Error('Add train/flight tickets using Add expense so you can enter the actual amount for each family.');
+    const names = sharingNames(record), selected = groups.map((g,i) => !names.length || g.some(n => names.includes(n.toLowerCase())) ? i : -1).filter(i => i >= 0);
+    record.sharingSnapshot = JSON.stringify(MyTripFamilySharing.build({amount:record.amount,rule,groups,selected,profiles:settings.profiles}));
+  }
+  function freezeLegacyFamilyExpenses(data = state.data) {
+    const groups = String(data.trip.splitMembers || '').split('|').map(g => g.split('+').map(n => n.trim()).filter(Boolean)).filter(g => g.length);
+    const original = groups.length ? groups : visibleTripMembers().map(m => [m.name]);
+    return data.expenses.map(expense => {
+      if (expense.sharingSnapshot) return expense;
+      const selected = sharingNames(expense), chosen = original.map((g,i) => !selected.length || g.some(n => selected.includes(n.toLowerCase())) ? i : -1).filter(i => i >= 0);
+      const snapshot = MyTripFamilySharing.build({ amount: expense.amount, groups: original, selected: chosen.length ? chosen : undefined, rule: 'equal' });
+      return { ...expense, sharingSnapshot: JSON.stringify(snapshot) };
+    });
+  }
+
   function splitMemberNames() {
     return splitGroups().flat();
   }
@@ -2855,12 +3050,25 @@ html body #dashboard #view .plan-card-actions>button:active{filter:brightness(.9
   }
 
   function expenseShareUnits(expense, sharing) {
+    if (expense.sharingSnapshot) {
+      const snapshot = MyTripFamilySharing.validate(expense.sharingSnapshot, expense.amount);
+      return sharing.filter(unit => snapshot.allocations.some(row => unit.members.some(name => name.toLowerCase() === row.lead.toLowerCase())));
+    }
     const selected = sharingNames(expense);
     const matches = selected.length ? sharing.filter((unit) => unit.members.some((name) => selected.includes(name.toLowerCase()))) : sharing;
     return matches.length ? matches : sharing;
   }
 
   function expenseShareAllocations(expense, sharing) {
+    if (expense.sharingSnapshot) {
+      const snapshot = MyTripFamilySharing.validate(expense.sharingSnapshot, expense.amount), totals = new Map();
+      snapshot.allocations.forEach(row => {
+        const unit = sharing.find(u => u.members.some(name => name.toLowerCase() === row.lead.toLowerCase()));
+        if (!unit) throw new Error('A saved expense family is missing. Restore ' + row.lead + ' in family setup.');
+        totals.set(unit, (totals.get(unit) || 0) + row.cents);
+      });
+      return Array.from(totals, ([unit, cents]) => ({ unit, amount: cents / 100 }));
+    }
     const chosen = expenseShareUnits(expense, sharing);
     if (!chosen.length) return [];
     const cents = Math.round(Number(expense.amount || 0) * 100);
@@ -2995,7 +3203,7 @@ html body #dashboard #view .plan-card-actions>button:active{filter:brightness(.9
   function renderSharingGuide(groups = shareUnits()) {
     if (!groups.length) return "";
     const family = groups.some(group => group.length > 1);
-    return `<details class="expense-sharing-guide"><summary>How sharing works</summary><p>Each selected ${family ? "family" : "traveller"} receives one equal share of this bill. The person who pays can be different from those sharing it.</p><ul>${groups.map(group => `<li><b>${esc(group[0])}${group.length > 1 ? " family" : ""}</b>${group.length > 1 ? `: ${group.map(esc).join(" + ")}` : ""}</li>`).join("")}</ul><p>All shares is the default. Choose two for a shared bill between them, or one for that family's own expense. A one-paise remainder goes to the first selected share in the configured order. Repayments reduce the balance due and are kept separate from trip spending.</p></details>`;
+    return `<details class="expense-sharing-guide"><summary>How sharing works</summary><p>The bill’s sharing method sets each selected ${family ? "family’s" : "traveller’s"} cost. Equal family sharing gives each family one equal share regardless of family size; food sharing uses the agreed age shares; actual amounts follow the charges entered. The person who pays can be different from those sharing it.</p><ul>${groups.map(group => `<li><b>${esc(group[0])}${group.length > 1 ? " family" : ""}</b>${group.length > 1 ? `: ${group.map(esc).join(" + ")}` : ""}</li>`).join("")}</ul><p>All shares is the default. Choose two for a shared bill between them, or one for that family's own expense. A one-paise remainder goes to the first selected share in the configured order. Repayments reduce the balance due and are kept separate from trip spending.</p></details>`;
   }
 
   function renderQuickExpensePaidView(info) {
@@ -3075,7 +3283,7 @@ html body #dashboard #view .plan-card-actions>button:active{filter:brightness(.9
     }).join("");
     return `<section class="family-overview" aria-label="Trip families and bill sharing">
       <div class="family-title"><h2>Family division</h2><span>${names.length} ${names.length === 1 ? "traveller" : "travellers"} · ${groups.length} ${groups.length === 1 ? "share" : "shares"}</span></div>
-      <p>${configured ? "Each family or individual counts as one share." : "Each traveller currently has a separate share."} ${isAdmin() ? "" : "The trip administrator sets up families."}</p>
+      <p>${configured ? (familyRules().mode === "category" ? "New food bills use age shares; ticket bills use actual amounts. Each saved bill keeps its own calculation." : "Each family counts as one share, regardless of adults or children. Saved bills keep their own calculation.") : "Each traveller currently has a separate share."} ${isAdmin() ? "" : "The trip administrator sets up families."}</p>
       ${isAdmin() ? `<button type="button" class="family-setup" data-split-members>${configured ? "Edit families" : "Set up families"}</button>` : ""}
       ${unmatched ? `<p class="family-warning" role="alert">A bill has no matching shares. It is currently split across all shares. Review the marked bill before settling.</p>` : ""}
       ${bills ? `<details class="family-bills"${unmatched ? " open" : ""}><summary>${canEdit ? "Choose who shares each bill" : "Who shares each bill?"} (${expenses.length})</summary><ul>${bills}</ul></details>` : ""}
@@ -3120,6 +3328,7 @@ html body #dashboard #view .plan-card-actions>button:active{filter:brightness(.9
   function openSplitMembers() {
     if (!isAdmin()) return toast("Only the trip administrator can change families.", true);
     const { tripId, splitMembers } = state.data.trip;
+    const currentRules = familyRules(), oldRules = String(state.data.trip.sharingRules || "");
     const names = visibleTripMembers().map(m => String(m.name || "").trim()).filter(Boolean);
     if (!names.length) return toast("Add travellers before setting up families.", true);
     const groups = splitGroups();
@@ -3130,9 +3339,11 @@ html body #dashboard #view .plan-card-actions>button:active{filter:brightness(.9
       return `<div class="split-row"><label class="split-who" for="familyMember${index}">${avatarSlot({ name })}<b>${esc(name)}</b></label>
         <select name="split" id="familyMember${index}" data-name="${esc(name)}" aria-label="Share for ${esc(name)}" aria-describedby="splitError">
           <option value="own">Own share</option>${others}<option value="none"${groups.length && !group ? " selected" : ""}>Not sharing</option>
-        </select></div>`;
+        </select><div class="family-age-fields"><label>Traveller type<select data-family-kind="${index}"><option value="adult">Adult</option><option value="child"${currentRules.profiles[name.toLowerCase()]?.kind === 'child' ? ' selected' : ''}>Child</option></select></label><label>Age at trip start<input type="number" inputmode="numeric" min="0" max="17" step="1" data-family-age="${index}" value="${currentRules.profiles[name.toLowerCase()]?.age ?? ''}" placeholder="Years"></label></div></div>`;
     }).join("");
     showModal(groups.length ? "Edit families" : "Set up families", `<form id="splitForm" class="modal-form split-form">
+      <label>Default sharing for new expenses<select name="familyMode"><option value="equal-family">Equal per family — ignore family size</option><option value="category"${currentRules.mode === 'category' ? ' selected' : ''}>By expense type — food by age, tickets at actual cost</option></select></label>
+      <p class="family-mode-help" role="status"></p>
       <p class="split-hint">Keep one person on <b>Own share</b>. Choose <b>Same family as</b> that person for each relative. Together they count as one share.</p>
       <p class="split-hint"><b>Not sharing</b> gives a person no share. They still get credit for bills they paid.</p>
       <div class="split-list">${rows}</div>
@@ -3142,48 +3353,96 @@ html body #dashboard #view .plan-card-actions>button:active{filter:brightness(.9
     </form>`);
     const form = $("#splitForm"), preview = $("#splitPreview"), error = $("#splitError"), save = form.querySelector('[type="submit"]');
     const selects = [...form.querySelectorAll("select[name=split]")];
+    const addGuest = document.createElement('details');
+    addGuest.className = 'family-add-guest';
+    addGuest.innerHTML = `<summary>Add a child / traveller without a login</summary><label>Name<input data-family-new-name maxlength="80" placeholder="Child or traveller’s name"></label><label>Same family as<select data-family-new-parent>${names.map(name => `<option>${esc(name)}</option>`).join('')}</select></label><div class="family-age-fields"><label>Traveller type<select data-family-new-kind><option value="child">Child</option><option value="adult">Adult</option></select></label><label>Age at trip start<input data-family-new-age type="number" min="0" max="17" step="1" inputmode="numeric" placeholder="Optional for equal family sharing"></label></div><p>Added to this trip only. No email, password or separate account is needed.</p><button type="button" data-family-add-guest>Add to family</button>`;
+    form.querySelector('.split-list').after(addGuest);
+    addGuest.querySelector('[data-family-add-guest]').addEventListener('click', async event => {
+      const name = addGuest.querySelector('[data-family-new-name]').value.trim(), kind = addGuest.querySelector('[data-family-new-kind]').value;
+      const rawAge = addGuest.querySelector('[data-family-new-age]').value, age = rawAge === '' ? null : Number(rawAge);
+      if (!name || /[+|]/.test(name) || names.some(n => n.toLowerCase() === name.toLowerCase())) return toast('Enter a distinct name without + or |.',true);
+      if (kind === 'child' && age !== null && (!Number.isInteger(age) || age < 0 || age > 17)) return toast('Enter a whole-number child age from 0 to 17.',true);
+      const draft = {mode:form.elements.familyMode.value,choices:selects.map(s => ({name:s.dataset.name,value:s.value})),profiles:{}};
+      names.forEach((n,i) => {draft.profiles[n.toLowerCase()]={kind:form.querySelector(`[data-family-kind="${i}"]`).value,age:form.querySelector(`[data-family-age="${i}"]`).value};});
+      draft.choices.push({name,value:'with:'+addGuest.querySelector('[data-family-new-parent]').value});draft.profiles[name.toLowerCase()]={kind,age};
+      const button=event.currentTarget;button.disabled=true;
+      try {
+        const record={id:uid(),name,role:'Viewer',createdAt:new Date().toISOString()};
+        if (!state.demoMode) await api('addMember',authPayload({record}));
+        state.data.members.push(record);
+        openSplitMembers();
+        const next=$('#splitForm');next.elements.familyMode.value=draft.mode;
+        next.querySelectorAll('select[name=split]').forEach((select,index) => {
+          const choice=draft.choices.find(c=>c.name===select.dataset.name),profile=draft.profiles[select.dataset.name.toLowerCase()];
+          if(choice)select.value=choice.value;
+          if(profile){next.querySelector(`[data-family-kind="${index}"]`).value=profile.kind;next.querySelector(`[data-family-age="${index}"]`).value=profile.age??'';}
+        });
+        next.dispatchEvent(new Event('change',{bubbles:true}));
+        toast('Traveller added. Save families to apply the grouping and sharing rules.');
+      } catch(error) {button.disabled=false;toast(error.message,true);}
+    });
+
     const refresh = () => {
       const result = resolveTripShares(selects.map(s => ({ name: s.dataset.name, value: s.value })), state.data.expenses, groups, state.data.settlements || []);
+      const profiles = {};
+      names.forEach((name,index) => {
+        const kind = form.querySelector(`[data-family-kind="${index}"]`).value;
+        const ageInput = form.querySelector(`[data-family-age="${index}"]`);
+        ageInput.closest('label').hidden = kind !== 'child';
+        const age = ageInput.value === '' ? null : Number(ageInput.value);
+        profiles[name.toLowerCase()] = {kind, age};
+        if (kind === 'child' && form.elements.familyMode.value === 'category' && age === null) result.error = `Enter the age at trip start for ${name}.`;
+      });
+      try { result.rules = JSON.stringify(MyTripFamilySharing.rules({mode:form.elements.familyMode.value,profiles})); } catch (e) { result.error = e.message; }
+      if (!result.error && state.data.expenses.some(bill => bill.sharingSnapshot && familySnapshot(bill).allocations.some(row => !result.groups.flat().some(n => n.toLowerCase() === row.lead.toLowerCase())))) result.error = 'Keep the recorded family leads in a sharing group while their saved expenses exist.';
+      form.querySelector('.family-mode-help').textContent = form.elements.familyMode.value === 'category' ? 'Food: up to 6 = 0%; ages 7–11 = 40%; ages 12+ = 100%. Stay and cab: equal families. Train/flight: actual amounts. Food ages are fixed at trip start.' : 'Every family pays one equal share of all shared expenses. The number and ages of children do not affect the split. Child ages are optional.';
       error.textContent = result.error || "";
       error.hidden = !result.error;
       save.disabled = !!result.error;
       preview.replaceChildren();
       if (result.error) return result;
-      const model = expenseSharingModel(state.data.expenses, expenseSharingUnits(result.groups));
+      const frozen = freezeLegacyFamilyExpenses();
+      if (frozen.some(bill => familySnapshot(bill).allocations.some(row => !result.groups.flat().some(n => n.toLowerCase() === row.lead.toLowerCase())))) { result.error = "Keep everyone responsible for an existing expense in a sharing group."; error.textContent = result.error; error.hidden = false; save.disabled = true; return result; }
+      const model = expenseSharingModel(frozen, expenseSharingUnits(result.groups));
       const count = result.groups.length, bills = state.data.expenses.length;
       preview.innerHTML = `<b>Preview · ${count} ${count === 1 ? "share" : "shares"}</b>
-        <p>${bills ? `Saving recalculates ${bills === 1 ? "the existing bill" : `all ${bills} existing bills`} for everyone. Payments stay recorded.` : "This sets the default split for new bills."}</p>
+        <p>${bills ? `The amounts on ${bills} existing bill(s) stay saved. Earlier family costs follow their recorded lead if families are regrouped. Payments stay recorded.` : "This sets the default split for new bills."}</p>
         ${familyTable(model, names, state.data.expenses)}`;
       return result;
     };
     form.addEventListener("change", refresh);
+    form.addEventListener("input", refresh);
     refresh();
     form.querySelector("[data-cancel]").addEventListener("click", closeModal);
     form.addEventListener("submit", async event => {
       event.preventDefault();
       if (form.dataset.saving) return;
       const currentNames = visibleTripMembers().map(m => String(m.name || "").trim()).filter(Boolean);
-      if (!isAdmin() || state.data?.trip?.tripId !== tripId || String(state.data.trip.splitMembers || "") !== String(splitMembers || "") || JSON.stringify(names) !== JSON.stringify(currentNames)) {
+      if (!isAdmin() || state.data?.trip?.tripId !== tripId || String(state.data.trip.splitMembers || "") !== String(splitMembers || "") || String(state.data.trip.sharingRules || "") !== oldRules || JSON.stringify(names) !== JSON.stringify(currentNames)) {
         return toast("Trip settings changed. Reopen family setup.", true);
       }
-      const { value, error: issue } = refresh();
+      const { value, rules, error: issue } = refresh();
       if (issue) { error.focus(); return; }
       form.dataset.saving = "1";
       save.disabled = true;
       selects.forEach(s => { s.disabled = true; });
       try {
         if (!state.demoMode) {
-          const saved = await api("updateTrip", authPayload({ trip: { splitMembers: value } }));
+          if (!backendInfo?.familySharing) throw new Error('To enable family sharing, install the supplied MyTrip Code.gs v4.35.0, run runAll and deploy a new version.');
+          const saved = await api("updateTrip", authPayload({ trip: { splitMembers: value, sharingRules: rules, expectedSharingRules: oldRules, expectedSplitMembers: splitMembers || '' } }));
           const check = await api("getTrip", authPayload());
           const stored = (check?.trip || saved?.trip)?.splitMembers;
-          if (String(stored ?? "") !== value || (!check?.trip && !saved?.trip)) throw new Error("Could not verify the saved families. Refresh the trip and check the sharing settings.");
+          if (String(stored ?? "") !== value || String((check?.trip || saved?.trip)?.sharingRules || "") !== rules || (!check?.trip && !saved?.trip)) throw new Error("Could not verify the saved families. Refresh the trip and check the sharing settings.");
         }
         if (state.data?.trip?.tripId !== tripId) return;
+        state.data.expenses = freezeLegacyFamilyExpenses();
         state.data.trip.splitMembers = value;
+        state.data.trip.sharingRules = rules;
+        if (!state.demoMode) cacheTripBundle(state.data, {name:state.currentUser,role:state.accessRole,travellerId:state.travellerId,loginMode:state.loginMode});
         state.expenseSharingFilter = "any";
         financialMutationRevision++;
         if (form.isConnected) closeModal();
-        render(); updatePrintArea(); toast("Families saved. Expense shares updated.");
+        render(); updatePrintArea(); toast("Family sharing saved. Earlier bill amounts and repayments kept.");
       } catch (e) { toast(e.message, true); }
       finally {
         delete form.dataset.saving;
@@ -3438,7 +3697,7 @@ html body #dashboard #view .plan-card-actions>button:active{filter:brightness(.9
         ${person.members.length > 1 ? `<p class="money-family-members">${person.members.map(esc).join(" · ")}</p>` : ""}
         <dl class="money-balance-values"><div><dt>Paid for bills</dt><dd>${money.format(person.paid)}</dd></div>${settleShown() ? `<div><dt>Expense share</dt><dd>${money.format(person.owed)}</dd></div>` : ""}</dl>
         ${balancesVisible ? `<div class="money-net"><span>${clear ? "Balance clear" : person.net > 0 ? "To receive" : "To pay"}</span><strong class="${clear ? "settle-clear" : person.net > 0 ? "settle-get" : "settle-owe"}">${clear ? "✓ Settled" : money.format(Math.abs(person.net))}</strong></div>` : '<p class="money-balance-note">Final shares and balances appear in Settle Up after the trip.</p>'}
-        ${person.members.length > 1 ? `<details class="money-contributions"><summary>Who paid in this family</summary><ul>${person.members.map(name => `<li><span>${esc(name)}</span><b>${money.format((paid.get(name.toLowerCase())?.cents || 0) / 100)}</b></li>`).join("")}</ul><p>The family has one expense share. Each payment is credited to the member who made it.</p></details>` : ""}
+        ${person.members.length > 1 ? `<details class="money-contributions"><summary>Who paid in this family</summary><ul>${person.members.map(name => `<li><span>${esc(name)}</span><b>${money.format((paid.get(name.toLowerCase())?.cents || 0) / 100)}</b></li>`).join("")}</ul><p>The family’s expense share combines its saved bill allocations. Each payment is credited to the member who made it.</p></details>` : ""}
       </article>`;
     }).join("")}</div>`;
   }
@@ -3481,7 +3740,7 @@ html body #dashboard #view .plan-card-actions>button:active{filter:brightness(.9
     const settledTotal = settlements.reduce((sum, x) => sum + Number(x.amount || 0), 0);
     const history = settlements.length ? `<p class="settle-history-foot settle-summary">✓ ${settlements.length} settlement${settlements.length === 1 ? "" : "s"} saved · ${money.format(settledTotal)} paid back${isAdmin() ? " · stored in your Google Sheet, tab “Settlements”" : ""}</p>` : `<p class="settle-history-foot">No recorded repayments loaded for this trip. If you already confirmed a payment, refresh the saved records before entering it again.</p>`;
     const banner = !plan.transfers.length && settlements.length ? `<div class="settle-allclear"><i>✓</i><div><b>ALL SETTLED</b><small>Current balances are clear. You can still add or correct an expense; any new balance will reopen automatically.</small></div></div>` : settlements.length ? `<div class="settle-recalculated"><b>Remaining balance after recorded payments</b><small>Earlier repayments are retained. New or corrected expenses can change who owes whom, including refunds after an overpayment.</small></div>` : "";
-    return `<section class="settle-panel"><div class="settle-head"><div><span class="kicker">SETTLE UP</span><h2>Who owes whom</h2><button type="button" class="ghost-button trip-summary-button" data-share-trip-summary>↗ Share trip summary</button><p>${state.data.expenses.some((e) => String(e.sharedBy || "").trim()) ? `Sharing is calculated for each expense separately · ${plan.shareCount} ${plan.families ? "family shares" : "travellers"} configured` : `Split equally across ${plan.shareCount} ${plan.families ? "family shares" : "travellers"} · about ${money.format(plan.share)} each; exact shares below`}</p></div>${isAdmin() ? `<div class="settle-admin">${canPrintReports() ? `<button type="button" class="ghost-button" data-print="settlements">▤ Print settlement</button>` : ""}<button type="button" class="ghost-button" data-settlement-refresh>↻ Refresh repayments</button></div>` : canPrintReports() ? `<button type="button" class="ghost-button" data-print="settlements">▤ Print settlement</button>` : ""}</div><details class="split-options"><summary>${isAdmin() ? "Split settings & calculation" : "How balances are calculated"}</summary>${isAdmin() ? `<div class="settle-admin"><button type="button" class="ghost-button" data-split-members>Choose who shares</button><button type="button" class="ghost-button" data-resplit>Re-split</button><button type="button" class="ghost-button" data-currency-setup>Currency</button>${forced ? `<button type="button" class="ghost-button" data-settle-toggle="hide">Hide</button>` : ""}</div>` : ""}<p class="settle-explainer">Trip spending totals ${money.format(plan.total)}. Each balance reflects what the traveller paid, their share and recorded repayments. Record repayments here to avoid counting them twice.</p></details>${banner}<div class="settle-grid"><section class="journey-outstanding"><h3>Outstanding now <strong>${money.format(plan.transfers.reduce((sum,t)=>sum+Number(t.amount),0))}</strong></h3><ol class="settle-moves">${moves}</ol></section><div class="settle-people money-balances"><h3>${plan.families ? "Family" : "Traveller"} balances</h3><p class="money-balance-note">Paid for bills − expense share + repayments sent − repayments received = current balance.</p>${rows}</div></div><details class="journey-repayment-history"${settlements.length ? " open" : ""}><summary>Repayment history · ${settlements.length} saved</summary><ol class="settle-moves">${settledRows}</ol>${history}</details></section>`;
+    return `<section class="settle-panel"><div class="settle-head"><div><span class="kicker">SETTLE UP</span><h2>Who owes whom</h2><button type="button" class="ghost-button trip-summary-button" data-share-trip-summary>↗ Share trip summary</button><p>${state.data.expenses.some((e) => (String(e.sharedBy || "").trim() || e.sharingSnapshot)) ? `Sharing is calculated for each expense separately · ${plan.shareCount} ${plan.families ? "family shares" : "travellers"} configured` : `Split equally across ${plan.shareCount} ${plan.families ? "family shares" : "travellers"} · about ${money.format(plan.share)} each; exact shares below`}</p></div>${isAdmin() ? `<div class="settle-admin">${canPrintReports() ? `<button type="button" class="ghost-button" data-print="settlements">▤ Print settlement</button>` : ""}<button type="button" class="ghost-button" data-settlement-refresh>↻ Refresh repayments</button></div>` : canPrintReports() ? `<button type="button" class="ghost-button" data-print="settlements">▤ Print settlement</button>` : ""}</div><details class="split-options"><summary>${isAdmin() ? "Split settings & calculation" : "How balances are calculated"}</summary>${isAdmin() ? `<div class="settle-admin"><button type="button" class="ghost-button" data-split-members>Choose who shares</button><button type="button" class="ghost-button" data-resplit>Re-split</button><button type="button" class="ghost-button" data-currency-setup>Currency</button>${forced ? `<button type="button" class="ghost-button" data-settle-toggle="hide">Hide</button>` : ""}</div>` : ""}<p class="settle-explainer">Trip spending totals ${money.format(plan.total)}. Each balance reflects what the traveller paid, their share and recorded repayments. Record repayments here to avoid counting them twice.</p></details>${banner}<div class="settle-grid"><section class="journey-outstanding"><h3>Outstanding now <strong>${money.format(plan.transfers.reduce((sum,t)=>sum+Number(t.amount),0))}</strong></h3><ol class="settle-moves">${moves}</ol></section><div class="settle-people money-balances"><h3>${plan.families ? "Family" : "Traveller"} balances</h3><p class="money-balance-note">Paid for bills − expense share + repayments sent − repayments received = current balance.</p>${rows}</div></div><details class="journey-repayment-history"${settlements.length ? " open" : ""}><summary>Repayment history · ${settlements.length} saved</summary><ol class="settle-moves">${settledRows}</ol>${history}</details></section>`;
   }
   const SETTLE_METHODS = ["Cash", "UPI (GPay / PhonePe / Paytm)", "Bank transfer", "Cheque", "Other"];
   function openSettlementConfirm(from, to, amount) {
@@ -3667,7 +3926,7 @@ html body #dashboard #view .plan-card-actions>button:active{filter:brightness(.9
   }
   function mtExpenseSheet() {
     const last = readExpensePreferences();
-    const categories = ["Food", "Stay", "Travel", "Local travel", "Activities", "Shopping", "Other"];
+    const categories = ["Food", "Stay", "Cab / fuel / toll", "Train / flight", "Travel", "Local travel", "Activities", "Shopping", "Other"];
     const members = visibleTripMembers(), payers = members.length ? members : [{ name: state.currentUser }];
     const payer = payers.some(member => member.name === last.paidBy) ? last.paidBy : payers.some(member => member.name === state.currentUser) ? state.currentUser : payers[0].name;
     const presets = currentExpensePresets();
@@ -4212,7 +4471,7 @@ html body #dashboard #view .plan-card-actions>button:active{filter:brightness(.9
 
 
   function renderExpenseRowEditor(expense) {
-    const categories = ["Food", "Stay", "Travel", "Local travel", "Activities", "Shopping", "Other"];
+    const categories = ["Food", "Stay", "Cab / fuel / toll", "Train / flight", "Travel", "Local travel", "Activities", "Shopping", "Other"];
     if (expense.category && !categories.includes(expense.category)) categories.push(expense.category);
     const payers = [...new Set([...visibleTripMembers().map((member) => member.name), expense.paidBy, state.currentUser || "Traveller"].filter(Boolean))];
     return `<form class="expense-row expense-row-editing" data-expense-row-form="${esc(expense.id)}"><label><small>DESCRIPTION</small><input name="label" maxlength="180" value="${esc(expense.label)}" required></label><label><small>DATE</small><input name="date" type="date" value="${esc(expense.date)}" required></label><label><small>CATEGORY</small><select name="category">${categories.map((category) => `<option ${category === expense.category ? "selected" : ""}>${esc(category)}</option>`).join("")}</select></label><label><small>PAID BY</small><select name="paidBy" required>${payers.map((payer) => `<option ${payer === expense.paidBy ? "selected" : ""}>${esc(payer)}</option>`).join("")}</select></label><label><small>AMOUNT</small><input name="amount" type="number" min="0.01" step="0.01" value="${esc(expense.amount)}" required></label><span class="expense-row-actions editing"><button class="save" type="submit">Save row</button><button type="button" data-cancel-expense-row>Cancel</button></span></form>`;
@@ -4224,7 +4483,7 @@ html body #dashboard #view .plan-card-actions>button:active{filter:brightness(.9
     if (!expense) return toast("Expense not found", true);
     const units = shareUnits().map((members) => ({ name: members.length > 1 ? `${members[0]} family` : members[0], members }));
     const allocations = expenseShareAllocations(expense, units), chosen = allocations.map(item => item.unit);
-    const sharing = `<details class="expense-view-disclosure"><summary>Who shares this expense <small>${chosen.length} ${chosen.length === 1 ? "share" : "shares"}</small></summary><section class="expense-split-detail"><p>${chosen.length} ${chosen.length === 1 ? "share" : "shares"} · ${money.format(Number(expense.amount || 0))} counted once in the trip total</p><div>${allocations.map(({ unit, amount }) => `<span><b>${esc(unit.name)}</b><strong>${money.format(amount)}</strong></span>`).join("")}</div><small>Paid by ${esc(expense.paidBy || "Not specified")}. Settle Up combines all expenses and repayments.</small></section></details>`;
+    const sharing = `${expense.sharingSnapshot ? `<p class="family-saved-rule">${esc(familyRuleLabel(familySnapshot(expense).rule))} · saved with this bill</p>${familySnapshot(expense).rule === "food" ? "<p>Up to 6: 0% · Ages 7–11: 40% · Ages 12+: 100% of an adult food share.</p>" : ""}` : ""}<details class="expense-view-disclosure"><summary>Who shares this expense <small>${chosen.length} ${chosen.length === 1 ? "share" : "shares"}</small></summary><section class="expense-split-detail"><p>${chosen.length} ${chosen.length === 1 ? "share" : "shares"} · ${money.format(Number(expense.amount || 0))} counted once in the trip total</p><div>${allocations.map(({ unit, amount }) => `<span><b>${esc(unit.name)}</b><strong>${money.format(amount)}</strong></span>`).join("")}</div><small>Paid by ${esc(expense.paidBy || "Not specified")}. Settle Up combines all expenses and repayments.</small></section></details>`;
     showModal("Expense details", `<div class="expense-view-card" data-expense-view-id="${esc(id)}"><div class="expense-view-scroll"><span class="expense-view-icon">₹</span><div><small>EXPENSE</small><h3>${esc(expense.label)}</h3><p>${esc(expense.notes || "No additional note")}</p></div><dl><div><dt>DATE</dt><dd>${displayDate(expense.date)}</dd></div><div><dt>CATEGORY</dt><dd>${esc(expense.category || "Other")}</dd></div><div><dt>PAID BY</dt><dd>${esc(expense.paidBy || "Not specified")}</dd></div><div><dt>AMOUNT</dt><dd>${money.format(expense.amount)}</dd></div></dl>${sharing}<details class="expense-view-disclosure expense-view-receipt"><summary>Receipt <small>${expense.receiptUrl ? "Photo attached" : "No photo"}</small></summary></details></div><div class="form-actions"><button id="closeExpenseView" type="button">Close</button>${canEditRecords("Expenses", expense) ? `<button id="editExpenseFromView" type="button">Edit expense</button>` : ""}</div></div>`);
     $("#closeExpenseView").addEventListener("click", closeModal);
     if ($("#editExpenseFromView")) $("#editExpenseFromView").addEventListener("click", () => showEditRecord("Expenses", expense.id));
@@ -4235,6 +4494,7 @@ html body #dashboard #view .plan-card-actions>button:active{filter:brightness(.9
     const form = event.target.closest("[data-expense-row-form]");
     if (!form || form.dataset.saving === "1") return;
     const id = form.dataset.expenseRowForm;
+    if (state.data.expenses.find(row => String(row.id) === String(id))?.sharingSnapshot) { showEditRecord("Expenses", id); return toast("Review the saved sharing calculation before changing this bill."); }
     const expense = state.data.expenses.find((item) => String(item.id) === String(id));
     if (!expense || !canEditRecords("Expenses", expense)) return toast("Expense editing is not allowed for this account or this entry", true);
     const update = Object.fromEntries(new FormData(form).entries());
@@ -4960,7 +5220,7 @@ html body #dashboard #view .plan-card-actions>button:active{filter:brightness(.9
     const amountInfo = importAmountInfo(line);
     let label = "", category = "", paidBy = "", date = "";
     if (parts.length > 1) {
-      const categories = ["Food", "Stay", "Travel", "Local travel", "Activities", "Shopping", "Other"];
+      const categories = ["Food", "Stay", "Cab / fuel / toll", "Train / flight", "Travel", "Local travel", "Activities", "Shopping", "Other"];
       const people = visibleTripMembers().map((member) => String(member.name || "").trim()).filter(Boolean);
       const leftovers = [];
       parts.forEach((part) => {
@@ -5059,7 +5319,7 @@ html body #dashboard #view .plan-card-actions>button:active{filter:brightness(.9
     const status = !item.allowed ? "Not allowed for this account" : !item.valid ? (item.kind === "expenses" ? "Amount not recognised" : "Plan title or date not recognised") : item.duplicate ? "Possible duplicate — left unticked" : "Ready to import";
     const common = `<label class="import-pick"><input type="checkbox" data-import-pick ${checked} ${disabled ? "disabled" : ""}><span>${item.kind === "expenses" ? "₹ EXPENSE" : "▦ ITINERARY"}</span></label><em class="import-status ${disabled ? "error" : item.duplicate ? "warn" : "ok"}">${esc(status)}</em><small class="import-source">${esc(item.raw)}</small>`;
     if (item.kind === "expenses") {
-      const categories = ["Food", "Stay", "Travel", "Local travel", "Activities", "Shopping", "Other"];
+      const categories = ["Food", "Stay", "Cab / fuel / toll", "Train / flight", "Travel", "Local travel", "Activities", "Shopping", "Other"];
       const payers = [...new Set([...visibleTripMembers().map((member) => member.name), item.record.paidBy, importDefaultPayer()].filter(Boolean))];
       return `<article class="text-import-row expense" data-import-row data-import-kind="expenses" data-import-index="${previewIndex}"><header>${common}</header><div class="text-import-fields"><label>Date<input data-import-field="date" type="date" value="${esc(item.record.date)}" required></label><label class="wide">Description<input data-import-field="label" value="${esc(item.record.label)}" maxlength="180" required></label><label>Category<select data-import-field="category">${categories.map((value) => `<option ${value === item.record.category ? "selected" : ""}>${value}</option>`).join("")}</select></label><label>Paid by<select data-import-field="paidBy">${payers.map((value) => `<option ${value === item.record.paidBy ? "selected" : ""}>${esc(value)}</option>`).join("")}</select></label><label>Amount (₹)<input data-import-field="amount" type="number" min="0.01" step="0.01" value="${esc(item.record.amount || "")}" required></label></div></article>`;
     }
@@ -5105,6 +5365,7 @@ html body #dashboard #view .plan-card-actions>button:active{filter:brightness(.9
       while (cursor < records.length) {
         const item = records[cursor++];
         try {
+          if (item.kind === "expenses") prepareImportedFamilyExpense(item.record);
           const result = state.demoMode ? {} : await api(item.kind === "expenses" ? "addExpense" : "addPlan", authPayload({ record: item.record }));
           if (result?.queued) waiting.push(item); else succeeded.push(item);
         } catch (error) { failed.push({ ...item, error: error && error.message ? error.message : "Could not save" }); }
@@ -7579,7 +7840,7 @@ html body #dashboard #view .plan-card-actions>button:active{filter:brightness(.9
     return JSON.stringify(Array.from(new FormData(form).entries()).filter(([,value]) => typeof value === "string"));
   }
   // Local-only, account/trip-scoped add-expense recovery. No credentials or files are stored.
-  const expenseDraftFields = new Set(["amount","label","paidBy","category","date","notes","sharedUnit"]);
+  const expenseDraftFields = new Set(["amount","label","paidBy","category","date","notes","sharedUnit","familySplitRule","familyIncludedPerson", ...Array.from({length:200},(_,i)=>"familyExact_"+i), ...Array.from({length:200},(_,i)=>"familyExtra_"+i)]);
   function expenseDraftKey() {
     if (state.demoMode || !state.authenticated || state.loginMode === "shared" || !state.accountUsername || !state.data?.trip?.tripId) return "";
     return "mytrip_expense_draft_v1:" + expensePreferenceKey(state);
@@ -7624,7 +7885,7 @@ html body #dashboard #view .plan-card-actions>button:active{filter:brightness(.9
             const saved = values.get(control.name);
             if (!saved) {
               // An unticked group has no FormData entry. Do not turn an empty selection into everyone.
-              if (control.name === "sharedUnit") control.checked = false;
+              if (["sharedUnit","familyIncludedPerson"].includes(control.name)) control.checked = false;
               continue;
             }
             if (control.type==="checkbox" || control.type==="radio") control.checked=saved.includes(control.value);
@@ -7714,7 +7975,7 @@ html body #dashboard #view .plan-card-actions>button:active{filter:brightness(.9
   async function saveFormInner(event, form) {
     const type = form.dataset.form, values = Object.fromEntries(new FormData(form).entries());
     if (!canAdd(type)) return toast("Global Administrator access required for this action", true);
-    const record = { id: uid(), ...values }; if (type === "expense") { record.amount = Number(record.amount); if (!String(record.label || "").trim()) record.label = record.category || "Expense"; try { const sharedBy = expenseSharedByFromForm(form); if (sharedBy !== null) record.sharedBy = sharedBy; delete record.sharedUnit; } catch (error) { return toast(error.message, true); } }
+    const record = { id: uid(), ...values }; if (type === "expense") { record.amount = Number(record.amount); if (!String(record.label || "").trim()) record.label = record.category || "Expense"; try { const sharedBy = expenseSharedByFromForm(form); if (sharedBy !== null) record.sharedBy = sharedBy; delete record.sharedUnit; applyFamilyExpense(form, record); } catch (error) { return toast(error.message, true); } }
     const again = type === "expense" && event.submitter && event.submitter.hasAttribute("data-again");
     if (type === "plan") { record.cost = Number(record.cost) > 0 ? Number(record.cost) : ""; record.sortOrder = nextPlanSortOrder(record.date); }
     if (type === "settlement") { record.amount = Number(record.amount); record.settledBy = state.currentUser; record.createdAt = new Date().toISOString(); state.mtSettleOpen = true; }
@@ -7891,7 +8152,7 @@ html body #dashboard #view .plan-card-actions>button:active{filter:brightness(.9
     $("#editRecordForm").addEventListener("submit", async (event) => {
       event.preventDefault(); const update = Object.fromEntries(new FormData(event.currentTarget).entries()); if (sheet === "Expenses") update.amount = Number(update.amount);
       const editForm = event.currentTarget;
-      if (sheet === "Expenses") { try { const sharedBy = expenseSharedByFromForm(editForm); if (sharedBy !== null) update.sharedBy = sharedBy; delete update.sharedUnit; } catch (error) { return toast(error.message, true); } }
+      if (sheet === "Expenses") { try { const sharedBy = expenseSharedByFromForm(editForm); if (sharedBy !== null) update.sharedBy = sharedBy; delete update.sharedUnit; applyFamilyExpense(editForm, update); } catch (error) { return toast(error.message, true); } }
       if (editForm.dataset.saving === "1") return;
       editForm.dataset.saving = "1"; const submit = editForm.querySelector('button[type="submit"]'); if (submit) { submit.disabled = true; submit.textContent = "Saving…"; }
       try {
@@ -8436,10 +8697,12 @@ html body #dashboard #view .plan-card-actions>button:active{filter:brightness(.9
   }
 
   function updateQuickExpenseSharePreview(form) {
+    prepareFamilyExpense(form, quickExpenseEditId ? quickExpenseInfo.recent?.find(row => String(row.id) === String(quickExpenseEditId)) || {} : {}, {trip:quickExpenseInfo?.trip,groups:quickExpenseShareGroups(),settings:familyRules(quickExpenseInfo?.trip)});
     return updateExpenseSharePreview(form, quickExpenseShareGroups(), Object.prototype.hasOwnProperty.call(quickExpenseInfo?.trip || {}, "splitMembers"));
   }
 
   function updateExpenseSharePreview(form, groups = shareUnits(), familyKnown = true) {
+    if (form.dataset.familyPrepared) updateFamilyExpensePreview(form, groups);
     const field = form.elements.amount;
     const amount = Number(field?.value || 0);
     const valid = amount > 0 && Number.isFinite(amount) && field.validity.valid;
@@ -8448,7 +8711,7 @@ html body #dashboard #view .plan-card-actions>button:active{filter:brightness(.9
     const preview = form.querySelector(".quick-expense-share-preview"); if (!preview) return;
     const picked = new Set(new FormData(form).getAll("sharedUnit").map(Number));
     const shareLabel = form.querySelector(".quick-expense-share-disclosure>summary small");
-    if (shareLabel) shareLabel.textContent = picked.size ? quickExpenseShareLabel({ sharedBy: groups.filter((_, index) => picked.has(index)).flat().join("|") }, groups) : "No shares selected";
+    if (shareLabel && !form.dataset.familyPrepared) shareLabel.textContent = picked.size ? quickExpenseShareLabel({ sharedBy: groups.filter((_, index) => picked.has(index)).flat().join("|") }, groups) : "No shares selected";
     const chosen = groups.filter((_, index) => picked.has(index));
     const disclosure = form.querySelector(".quick-expense-share-disclosure");
     if (disclosure) {
@@ -8488,6 +8751,7 @@ html body #dashboard #view .plan-card-actions>button:active{filter:brightness(.9
     form.addEventListener("input", event => {
       if (["amount","foreignAmount","fxRate"].includes(event.target.name)) updateExpenseSharePreview(form, groups);
     });
+    prepareFamilyExpense(form, record);
     updateExpenseSharePreview(form, groups);
   }
 
@@ -8568,7 +8832,7 @@ html body #dashboard #view .plan-card-actions>button:active{filter:brightness(.9
   function renderQuickExpensePublic() {
     const slot = $("#quickExpenseContent"); if (!slot || !quickExpenseInfo) return;
     const info = quickExpenseInfo, tripWide = Boolean(info.pass?.tripWide), current = quickExpenseEditId ? (info.recent || []).find((item) => String(item.id) === String(quickExpenseEditId)) : null;
-    const categories = info.categories || ["Food", "Stay", "Travel", "Local travel", "Activities", "Shopping", "Other"];
+    const categories = info.categories || ["Food", "Stay", "Cab / fuel / toll", "Train / flight", "Travel", "Local travel", "Activities", "Shopping", "Other"];
     const historyLabel = Number(info.pass?.recentLimit) === 0 ? "All entries from this link" : `Latest ${Number(info.pass?.recentLimit || 5)} entries from this link`;
     const editPolicy = info.pass?.allowEdit ? `Correction allowed for ${Number(info.pass.editMinutes || 0)} minutes after saving` : "Past entries are view only";
     const recent = (info.recent || []).map((item) => {
@@ -8656,6 +8920,7 @@ html body #dashboard #view .plan-card-actions>button:active{filter:brightness(.9
     const selected = groups.filter((_, index) => picked.has(index)).flat();
     if (groups.length && !picked.size) { buttons.forEach((button) => button.disabled = false); return toast("Choose at least one family or traveller to share this expense", true); }
     const record = { id: quickExpenseEditId || uid(), amount: Number(values.get("amount")), label: String(values.get("label") || "").trim(), category: String(values.get("category") || "Other"), date: String(values.get("date") || ""), notes: String(values.get("notes") || "").trim(), paidBy: String(values.get("paidBy") || (quickExpenseInfo.pass?.tripWide ? "" : quickExpenseInfo.traveller.name) || "").trim(), enteredBy: String(values.get("enteredBy") || "").trim(), sharedBy: picked.size === groups.length ? "" : selected.join("|") };
+    try { applyFamilyExpense(form, record, groups); } catch (error) { return toast(error.message, true); }
     if (!quickExpenseEditId) record.id = expenseAttemptId(form, record);
     const receipt = receiptFileByForm.get(form) || null;
     form.dataset.saving = "1"; buttons.forEach(button => button.disabled = true);
@@ -8930,4 +9195,5 @@ document.addEventListener("error",(e)=>{const img=e.target;if(!img||img.tagName!
 if(id&&step<3){if(!img.dataset.mtOrig)img.dataset.mtOrig=img.src;img.dataset.mtTry=String(step+1);img.src=chain(id)[step];return;}
 const box=img.closest(".library-cover");if(box&&!box.querySelector(".library-cover-letter")){const s=document.createElement("span");s.className="library-cover-letter";s.textContent=img.dataset.letter||"";box.classList.remove("has-photo");box.prepend(s);}
 img.style.display="none";},true);})();
+
 

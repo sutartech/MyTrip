@@ -158,7 +158,7 @@ test('Long browser caching is limited to public versioned static assets',()=>{
  const headers=fs.readFileSync(path.join(root,'_headers'),'utf8'),paths=headers.split('\n').filter(line=>line.startsWith('/'));
  assert.deepEqual(paths,['/app.runtime.js','/app.runtime.css','/journey.runtime.css','/fonts/plus-jakarta-sans-latin-v5.woff2','/welcome-v1.webp','/mobile-accessibility.css']);
  assert.equal((headers.match(/immutable/g)||[]).length,6);
- for(const file of ['app.runtime.js','app.runtime.css','journey.runtime.css'])assert.match(fs.readFileSync(path.join(root,'index.html'),'utf8'),new RegExp(file.replaceAll('.','\\.')+'\\?v=4\\.100\\.'));
+ for(const file of ['app.runtime.js','app.runtime.css','journey.runtime.css'])assert.match(fs.readFileSync(path.join(root,'index.html'),'utf8'),new RegExp(file.replaceAll('.','\\.')+'\\?v='+fs.readFileSync(path.join(root,'app.js'),'utf8').match(/const frontendVersion = "([^"]+)"/)[1].replaceAll('.','\\.')));
 });
 
 test('The cached opening page contains its public config and needs no config.js network gate',()=>{
@@ -210,3 +210,4 @@ test('A completed login keeps the welcome screen until styles are ready and clea
   assert.equal(d.querySelector('#accountHub').classList.contains('hidden'),false);assert.equal(form.elements.password.value,'');assert.equal(logins,1);
  }finally{observers.forEach(observer=>observer.disconnect());w.close();}
 });
+

@@ -6683,3 +6683,20 @@ html body #modal #modalBody .mobile-expense-entry .quick-expense-amount>input{
  #modalBody .quick-plan-chips{grid-template-columns:repeat(3,minmax(0,1fr))}
  #modalBody .plan-entry-form .plan-input-pair{grid-template-columns:minmax(0,1fr)}
 }
+
+/* Family sharing: the result stays visible while exceptions remain optional. */
+.family-split-live{background:var(--panel,#fff);border:1px solid #73a995;border-radius:12px;padding:12px;margin:8px 0;color:var(--text,#183c33);font-size:13px;line-height:1.5}
+.family-preview-amounts{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;margin-top:7px}
+.family-preview-amounts>span{display:flex;flex-direction:column;gap:2px;overflow-wrap:anywhere}
+.family-preview-amounts strong{font-size:18px;font-variant-numeric:tabular-nums;color:var(--text,#17483b)}
+.family-split-live details{margin-top:8px}.family-split-live summary,.family-food-people summary,.family-extra-fields summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:700}
+.family-split-error{border-color:#ba6b26;color:var(--text,#81430d)}
+.family-age-fields{grid-column:1/-1;display:grid;grid-template-columns:1fr 1fr;gap:8px;width:100%}
+.family-age-fields>label,.family-method,.family-actual-fields>label,.family-extra-fields>label{display:grid;gap:5px;font-size:13px;min-width:0}
+.family-age-fields input,.family-age-fields select,.family-method select{width:100%;min-width:0;min-height:44px}
+.family-mode-help,.family-food-rule{padding:10px;border-radius:8px;background:var(--panel,#edf5f1);font-size:13px;line-height:1.5}
+.family-actual-fields,.family-extra-fields{margin:8px 0}.family-actual-fields>label,.family-extra-fields>label{margin:8px 0}
+.family-food-people>label{display:flex!important;align-items:center;gap:8px;min-height:44px}
+.family-food-people input{width:20px!important;height:20px!important;min-height:20px!important}
+.family-method{margin-top:10px}.family-saved-rule{font-weight:750}
+.family-age-fields [hidden],.family-actual-fields[hidden],.family-food-people[hidden],.family-food-rule[hidden],.family-extra-fields[hidden],[data-family-exact-row][hidden],[data-family-extra-row][hidden]{display:none!important}
