@@ -192,12 +192,18 @@ test("invitation registration uses a distinct form and explicit approval",()=>{
   assert.match(source,/createClosedTestTrip/);
 });
 
-test("tester shortcuts appear before sign-in; existing buttons occur only once",()=>{
+test("tester shortcuts remain on the public welcome screen outside the sign-in form and occur only once",()=>{
   for(const path of ["index.html","quick-expense/index.html"]){
     const h=read(path);
+    const welcomeStart=h.indexOf('<section class="access-screen" id="accessScreen">');
+    const welcomeEnd=h.indexOf('<section class="account-hub hidden"',welcomeStart);
+    const formStart=h.indexOf('id="accountLoginForm"'),formEnd=h.indexOf('</form>',formStart);
+    assert.ok(welcomeStart>=0&&welcomeEnd>welcomeStart&&formEnd>formStart);
     for(const id of ["joinTesterButton","previewDemoButton","testerFeedbackButton"]){
       assert.equal(h.split('id="'+id+'"').length,2);
-      assert.ok(h.indexOf('id="'+id+'"')<h.indexOf('id="accountLoginForm"'));
+      const position=h.indexOf('id="'+id+'"');
+      assert.ok(position>welcomeStart&&position<welcomeEnd,'Public shortcut stays available before authentication');
+      assert.ok(position<formStart||position>formEnd,'Shortcut does not require sign-in form validation');
     }
   }
   assert.match(read("mobile-accessibility.css"),/\.access-shell>\.access-art\{display:none!important\}/);
