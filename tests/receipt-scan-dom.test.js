@@ -1260,3 +1260,20 @@ test("Plan toolbar has four controls and keeps printing inside its menu",async()
   assert.deepEqual(a.errors,[]);
  }finally{a.dispose();}
 });
+
+// The public entry must remain usable even when the optional monitoring script loads.
+test("Welcome keeps Demo and Google Play feedback before login without a monitoring gate",async()=>{
+ const a=setup(),w=a.win,d=a.document;
+ try{
+  const original=w.Element.prototype.attachShadow;w.Element.prototype.attachShadow=function(options){return original.call(this,{...options,mode:'open'})};
+  w.HTMLDialogElement.prototype.showModal=function(){this.open=true};w.HTMLDialogElement.prototype.close=function(){this.open=false};
+  const script=d.createElement('script');script.dataset.app='mytrip';script.dataset.endpoint='https://usage.example.test/exec';Object.defineProperty(d,'currentScript',{value:script,configurable:true});
+  w.eval(fs.readFileSync(path.join(root,'SutarTech-Usage.js'),'utf8'));
+  const settings=[...d.querySelectorAll('body>div')].find(el=>el.shadowRoot)?.shadowRoot;assert.ok(settings);
+  assert.equal(settings.querySelector('#open').hidden,true);assert.ok(d.getElementById('testerFeedbackButton'));assert.match(d.getElementById('previewDemoButton').textContent,/Try Demo.*No Login Required/);
+  d.getElementById('previewDemoButton').click();await tick();
+  assert.equal(d.getElementById('accountHub').classList.contains('hidden'),false);assert.equal(settings.querySelector('dialog').open,false);assert.equal(d.getElementById('demoHubFeedback').hidden,false);assert.ok(d.querySelector('#demoHubFeedback [data-demo-feedback]'));assert.equal(a.requests.filter(url=>url.includes('usage.example.test')).length,0);
+  d.getElementById('hubSignOut').click();await tick();assert.equal(d.getElementById('accessScreen').classList.contains('hidden'),false);assert.equal(settings.querySelector('#open').hidden,true);assert.equal(settings.querySelector('dialog').open,false);assert.ok(!d.body.textContent.includes('Signed out. Login is required again.'));
+  assert.equal(a.errors.length,0,a.errors.map(e=>e.message).join('\n'));
+ }finally{a.dispose()}
+});

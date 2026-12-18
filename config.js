@@ -13,7 +13,7 @@ if (typeof document !== 'undefined' && !/quick-expense/i.test(location.pathname)
     const script = document.createElement('script');
     script.dataset.app = 'mytrip';
     script.dataset.endpoint = window.MYTRIP_CONFIG.TESTING_FEEDBACK_URL;
-    script.src = './SutarTech-Usage.js?v=3';
+    script.src = './SutarTech-Usage.js?v=4';
     document.head.append(script);
   };
   if (document.readyState === 'complete') startTesting();
