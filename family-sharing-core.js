@@ -4,6 +4,31 @@ var MyTripFamilySharing = (function () {
   function key(value) { return String(value || '').trim().toLowerCase(); }
   function parse(value) { if (!value) return null; if (typeof value === 'object') return value; try { return JSON.parse(value); } catch (_) { throw new Error('Saved sharing data is invalid. Review this expense.'); } }
   function cents(value) { var n = Number(value); if (!Number.isFinite(n) || n < 0 || !Number.isSafeInteger(Math.round(n * 100))) throw new Error('Enter a valid amount.'); return Math.round(n * 100); }
+  function foodBands(value) {
+    var bands = value == null ? [{maxAge:6,percent:0},{maxAge:11,percent:40},{maxAge:null,percent:100}] : value;
+    if (!Array.isArray(bands) || bands.length < 1 || bands.length > 6) throw new Error('Use between one and six child food age bands.');
+    var previous = -1;
+    return bands.map(function (band, index) {
+      if (!band || band.percent === '' || band.percent == null) throw new Error('Enter a percentage for every food age band.');
+      var percent = Number(band.percent), last = index === bands.length - 1;
+      if (!Number.isInteger(percent) || percent < 0 || percent > 100) throw new Error('Food percentages must be whole numbers from 0 to 100.');
+      if (last) {
+        if (band.maxAge !== null) throw new Error('The final child food band must cover the remaining ages up to 17.');
+        return {maxAge:null,percent:percent};
+      }
+      if (band.maxAge === '' || band.maxAge == null) throw new Error('Enter an upper age limit for each food band.');
+      var age = Number(band.maxAge);
+      if (!Number.isInteger(age) || age < 0 || age > 16 || age <= previous) throw new Error('Food age limits must increase without overlaps, using whole ages from 0 to 16.');
+      previous = age; return {maxAge:age,percent:percent};
+    });
+  }
+  function foodSummary(value) {
+    var start = 0;
+    return foodBands(value).map(function (band) {
+      var end = band.maxAge === null ? 17 : band.maxAge, text = (start === end ? String(start) : start + '–' + end) + ' years: ' + band.percent + '%';
+      start = end + 1; return text;
+    }).concat(['Adults: 100%']).join(' · ');
+  }
   function rules(value) {
     var r = parse(value) || {}, profiles = {};
     Object.keys(r.profiles || {}).forEach(function (name) {
@@ -12,7 +37,7 @@ var MyTripFamilySharing = (function () {
       profiles[key(name)] = { kind: p.kind === 'child' ? 'child' : 'adult', age: p.kind === 'child' ? age : null };
     });
     if (r.mode && ['equal-family', 'category'].indexOf(r.mode) < 0) throw new Error('Choose a supported trip sharing option.');
-    return { version: 1, mode: r.mode || 'equal-family', profiles: profiles };
+    return { version: 1, mode: r.mode || 'equal-family', profiles: profiles, foodBands:foodBands(r.foodBands) };
   }
   function suggested(category, settings) {
     if (rules(settings).mode === 'equal-family') return 'equal';
@@ -29,7 +54,7 @@ var MyTripFamilySharing = (function () {
     return out;
   }
   function build(input) {
-    var total = cents(input.amount), groups = input.groups || [], rule = input.rule || 'equal', profiles = rules({ profiles: input.profiles || {} }).profiles;
+    var total = cents(input.amount), groups = input.groups || [], rule = input.rule || 'equal', profiles = rules({ profiles: input.profiles || {} }).profiles, bands = foodBands(input.foodBands);
     if (['equal', 'food', 'exact'].indexOf(rule) < 0) throw new Error('Choose a sharing method.');
     if (!total) throw new Error('Enter an amount greater than zero.');
     var chosen = input.selected == null ? groups.map(function (_, i) { return i; }) : input.selected;
@@ -43,7 +68,8 @@ var MyTripFamilySharing = (function () {
         var p = profiles[key(name)] || { kind: 'adult' };
         if (p.kind !== 'child') return sum + 10;
         if (p.age == null) throw new Error('Enter the age at trip start for ' + name + '.');
-        return sum + (p.age <= 6 ? 0 : p.age <= 11 ? 4 : 10);
+        var band = bands.filter(function (b) { return b.maxAge === null || p.age <= b.maxAge; })[0];
+        return sum + band.percent / 10;
       }, 0);
       return { lead: lead, name: members.length > 1 ? lead + ' family' : lead, members: members, weight: weight, extraCents: rule === 'exact' ? 0 : cents(extras[key(lead)] || 0), cents: rule === 'exact' ? cents(exact[key(lead)] || 0) : 0 };
     });
@@ -55,7 +81,7 @@ var MyTripFamilySharing = (function () {
       var parts = distribute(total - extraTotal, rows.map(function (r) { return r.weight; }));
       rows.forEach(function (r, i) { r.cents = parts[i] + r.extraCents; });
     }
-    return { version: 1, rule: rule, amountCents: total, profiles: profiles, excluded: excluded, allocations: rows };
+    return { version: 1, rule: rule, amountCents: total, profiles: profiles, foodBands:rule === 'food' ? bands : undefined, excluded: excluded, allocations: rows };
   }
   function validate(value, amount) {
     var s = parse(value);
@@ -67,9 +93,23 @@ var MyTripFamilySharing = (function () {
       seen.add(key(r.lead));
     });
     if (s.allocations.reduce(function (sum, r) { return sum + r.cents; }, 0) !== s.amountCents) throw new Error('Family amounts must match the bill total.');
+    if (s.foodBands !== undefined) foodBands(s.foodBands);
     return s;
   }
-  return { key: key, parse: parse, cents: cents, rules: rules, suggested: suggested, distribute: distribute, build: build, validate: validate };
+  function recalculate(expense, settings, groups) {
+    var current = rules(settings), old = expense.sharingSnapshot ? validate(expense.sharingSnapshot, expense.amount) : null;
+    if (old && old.rule === 'exact') throw new Error('Actual family amounts are kept. Edit that bill individually to change its sharing method.');
+    if ((!old || old.rule !== 'food') && !/food|meal|breakfast|lunch|dinner/i.test(expense.category || '')) throw new Error('Choose only shared food expenses.');
+    var selected, extras = {};
+    if (old) {
+      groups = old.allocations.map(function (row) { extras[key(row.lead)] = (row.extraCents || 0) / 100; return row.members.slice(); });
+    } else {
+      var names = String(expense.sharedBy || '').split('|').filter(Boolean).map(key);
+      selected = groups.map(function (g,i) { return !names.length || g.some(function (name) { return names.indexOf(key(name)) >= 0; }) ? i : -1; }).filter(function (i) { return i >= 0; });
+    }
+    return build({amount:expense.amount,rule:'food',groups:groups,selected:selected,profiles:Object.assign({},old ? old.profiles : {},current.profiles),foodBands:current.foodBands,excluded:old ? old.excluded : [],extras:extras});
+  }
+  return { key: key, parse: parse, cents: cents, rules: rules, foodBands:foodBands, foodSummary:foodSummary, suggested: suggested, distribute: distribute, build: build, validate: validate, recalculate:recalculate };
 })();
 if (typeof module === 'object' && module.exports) module.exports = MyTripFamilySharing;
 /* MYTRIP FAMILY SHARING CORE END */

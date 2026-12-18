@@ -11,7 +11,7 @@ async function fixture(phone=false){
  w.matchMedia=q=>({matches:phone&&/max-width:\s*760px/.test(q),addEventListener(){},addListener(){}});w.scrollTo=()=>{};w.HTMLElement.prototype.scrollIntoView=function(){};
  w.MYTRIP_CONFIG={API_URL:''};w.fetch=async()=>({ok:false,json:async()=>({})});
  let code=fs.readFileSync(path.join(root,'app.js'),'utf8'),i=code.indexOf('\n})();',code.indexOf('/* MYTRIP FAMILY SHARING CORE END */'));
- code=code.slice(0,i)+'\nwindow.__sharing={state,openSplitMembers,showAddModal,showEditRecord,settleUpPlan,render,prepareExpenseSharing,showExpenseDetails,renderQuickExpensePublic,quick(info,id=""){quickExpenseInfo=info;quickExpenseEditId=id;}};'+code.slice(i);
+ code=code.slice(0,i)+'\nwindow.__sharing={state,openSplitMembers,showAddModal,showEditRecord,settleUpPlan,render,prepareExpenseSharing,showExpenseDetails,renderQuickExpensePublic,openFoodRecalculate,quick(info,id=""){quickExpenseInfo=info;quickExpenseEditId=id;}};'+code.slice(i);
  w.eval(code);const d=w.document;d.querySelector('#previewDemoButton').click();await tick();d.querySelector('[data-open-admin-trip="GOA26"]').click();await tick();
  const h=w.__sharing;h.state.data.members=groups.flat().map((name,i)=>({name,id:String(i),role:'Viewer'}));h.state.data.expenses=[];h.state.data.settlements=[];
  h.state.data.trip.splitMembers=groups.map(g=>g.join('+')).join('|');h.state.data.trip.sharingRules=JSON.stringify({version:1,mode:'category',profiles});
@@ -60,5 +60,47 @@ test('Public quick-expense links use the same family rules and preserve snapshot
   const trip=h.state.data.trip;h.quick({trip,members:groups.flat(),pass:{tripWide:true,allowAnyPayer:true,recentLimit:10,editMinutes:30},traveller:{name:'Shared link'},categories:['Food','Train / flight'],recent:[]});h.renderQuickExpensePublic();
   const form=d.querySelector('#quickExpenseForm');form.elements.amount.value='2000';form.elements.category.value='Food';change(form.elements.category);input(form.elements.amount);
   assert.equal(form.elements.familySplitRule.value,'food');assert.match(form.querySelector('.family-split-live').textContent,/800/);assert.deepEqual(f.errors,[]);
+ }finally{f.close();}
+});
+
+for(const phone of [false,true])test(`Administrator edits food age bands without changing older bills (${phone?'phone':'desktop'})`,async()=>{
+ const f=await fixture(phone),{h,w,d,change,input,submit}=f;
+ try{
+  const old={id:'before',amount:2000,category:'Food',label:'Earlier dinner',date:'2026-12-18',paidBy:'A wife',sharingSnapshot:JSON.stringify(w.MyTripFamilySharing.build({amount:2000,rule:'food',groups,profiles}))};h.state.data.expenses.push(old);const original=old.sharingSnapshot;
+  h.openSplitMembers();let form=d.querySelector('#splitForm');const age=form.querySelectorAll('[data-food-max]'),percent=form.querySelectorAll('[data-food-percent]');age[0].value='5';percent[1].value='50';input(percent[1]);
+  assert.equal(form.querySelector('[type=submit]').disabled,false);assert.match(form.querySelector('.family-mode-help').textContent,/50%/);submit(form);await tick();await tick();
+  assert.deepEqual(JSON.parse(h.state.data.trip.sharingRules).foodBands,[{maxAge:5,percent:0},{maxAge:11,percent:50},{maxAge:null,percent:100}]);assert.equal(old.sharingSnapshot,original);
+  h.showAddModal('expense');form=d.querySelector('[data-form=expense]');form.elements.amount.value='2000';form.elements.category.value='Food';change(form.elements.category);input(form.elements.amount);assert.match(form.querySelector('.family-split-live').textContent,/727.27/);assert.match(form.querySelector('.family-food-rule').textContent,/50%/);
+  h.showEditRecord('Expenses',old.id);form=d.querySelector('#editRecordForm');form.elements.label.value='Description only';submit(form);await tick();await tick();assert.equal(old.sharingSnapshot,original);
+  h.showEditRecord('Expenses',old.id);form=d.querySelector('#editRecordForm');form.querySelector('[data-current-food-rules]').click();assert.match(form.querySelector('.family-split-live').textContent,/727.27/);assert.equal(old.sharingSnapshot,original);submit(form);await tick();await tick();assert.deepEqual(JSON.parse(old.sharingSnapshot).allocations.map(r=>r.cents),[72727,127273]);assert.deepEqual(f.errors,[]);
+ }finally{f.close();}
+});
+test('Food rule editor validates age order and percentages and supports add/remove/reset',async()=>{
+ const f=await fixture(),{h,d,input}=f;
+ try{
+  h.openSplitMembers();const form=d.querySelector('#splitForm');let age=form.querySelectorAll('[data-food-max]');age[0].value='12';input(age[0]);assert.equal(form.querySelector('[type=submit]').disabled,true);assert.equal(form.querySelector('[data-food-band-error]').hidden,false);
+  age[0].value='6';input(age[0]);const pct=form.querySelector('[data-food-percent]');pct.value='101';input(pct);assert.equal(form.querySelector('[type=submit]').disabled,true);pct.value='0';input(pct);
+  form.querySelector('[data-food-add]').click();assert.equal(form.querySelectorAll('[data-food-band-row]').length,4);form.querySelector('[data-food-remove="2"]').click();assert.equal(form.querySelectorAll('[data-food-band-row]').length,3);
+  form.querySelector('[data-food-percent]').value='20';form.querySelector('[data-food-reset]').click();assert.deepEqual(Array.from(form.querySelectorAll('[data-food-percent]'),x=>x.value),['0','40','100']);assert.equal(form.querySelector('[type=submit]').disabled,false);assert.deepEqual(f.errors,[]);
+ }finally{f.close();}
+});
+test('Selected earlier food bills require review; other bills, actual amounts and repayments are retained',async()=>{
+ const f=await fixture(),{h,w,d,change,submit}=f;
+ try{
+  const original=JSON.stringify(w.MyTripFamilySharing.build({amount:2000,rule:'food',groups,profiles}));
+  h.state.data.expenses=[{id:'one',amount:2000,category:'Food',label:'Dinner one',paidBy:'A wife',date:'2026-12-18',sharingSnapshot:original},{id:'two',amount:2000,category:'Food',label:'Dinner two',paidBy:'A wife',date:'2026-12-18',sharingSnapshot:original},{id:'actual',amount:2000,category:'Food',label:'Buffet',paidBy:'A wife',date:'2026-12-18',sharingSnapshot:JSON.stringify(w.MyTripFamilySharing.build({amount:2000,rule:'exact',groups,exact:{'a husband':500,'b husband':1500}}))}];
+  h.state.data.settlements=[{id:'paid',fromPerson:'B husband family',toPerson:'A husband family',amount:100}];const repayments=JSON.stringify(h.state.data.settlements),actual=h.state.data.expenses[2].sharingSnapshot;
+  h.state.data.trip.sharingRules=JSON.stringify({mode:'category',profiles,foodBands:[{maxAge:5,percent:0},{maxAge:11,percent:50},{maxAge:null,percent:100}]});
+  h.openFoodRecalculate();const form=d.querySelector('#foodRecalculateForm');assert.equal(form.querySelectorAll('[name=foodBillId]').length,2);const pick=form.querySelector('[name=foodBillId][value=one]');pick.checked=true;change(pick);assert.match(form.textContent,/Before:/);assert.match(form.textContent,/After:/);assert.equal(form.querySelector('[type=submit]').disabled,true);
+  submit(form);await tick();assert.equal(h.state.data.expenses[0].sharingSnapshot,original);
+  form.elements.foodReview.checked=true;change(form.elements.foodReview);assert.equal(form.querySelector('[type=submit]').disabled,false);submit(form);await tick();await tick();assert.notEqual(h.state.data.expenses[0].sharingSnapshot,original);assert.equal(h.state.data.expenses[1].sharingSnapshot,original);assert.equal(h.state.data.expenses[2].sharingSnapshot,actual);assert.equal(JSON.stringify(h.state.data.settlements),repayments);assert.equal(h.settleUpPlan().total,6000);assert.deepEqual(f.errors,[]);
+ }finally{f.close();}
+});
+test('Custom food rules are reflected in no-login quick entry and rule changes are administrator-only',async()=>{
+ const f=await fixture(),{h,d,change,input}=f;
+ try{
+  h.state.data.trip.sharingRules=JSON.stringify({mode:'category',profiles,foodBands:[{maxAge:5,percent:0},{maxAge:11,percent:50},{maxAge:null,percent:100}]});
+  h.quick({trip:h.state.data.trip,members:groups.flat(),pass:{tripWide:true,allowAnyPayer:true,recentLimit:10,editMinutes:30},traveller:{name:'Shared link'},categories:['Food'],recent:[]});h.renderQuickExpensePublic();let form=d.querySelector('#quickExpenseForm');form.elements.amount.value='2000';input(form.elements.amount);assert.match(form.querySelector('.family-split-live').textContent,/727.27/);
+  h.state.accessRole='viewer';h.openSplitMembers();assert.equal(d.querySelector('#splitForm'),null);h.openFoodRecalculate();assert.equal(d.querySelector('#foodRecalculateForm'),null);assert.match(d.querySelector('#toast').textContent,/administrator/);assert.deepEqual(f.errors,[]);
  }finally{f.close();}
 });

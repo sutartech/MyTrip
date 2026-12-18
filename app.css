@@ -6700,3 +6700,21 @@ html body #modal #modalBody .mobile-expense-entry .quick-expense-amount>input{
 .family-food-people input{width:20px!important;height:20px!important;min-height:20px!important}
 .family-method{margin-top:10px}.family-saved-rule{font-weight:750}
 .family-age-fields [hidden],.family-actual-fields[hidden],.family-food-people[hidden],.family-food-rule[hidden],.family-extra-fields[hidden],[data-family-exact-row][hidden],[data-family-extra-row][hidden]{display:none!important}
+
+/* Administrator food age-band editor and explicit historical-bill review. */
+.food-band-editor{border:1px solid var(--border,#c9dcd5);border-radius:10px;padding:10px;margin:8px 0}
+.food-band-editor>summary{cursor:pointer;min-height:44px;line-height:1.4;overflow-wrap:anywhere}
+.food-band-editor p{font-size:12px;line-height:1.5;margin:8px 0}
+.food-band-row{display:grid;grid-template-columns:minmax(0,1fr) 76px 62px;align-items:center;gap:8px;padding:8px 0;border-top:1px solid var(--border,#dae5e0)}
+.food-band-row>span{display:flex;align-items:center;gap:5px;min-width:0;flex-wrap:wrap}
+.food-band-row>label{display:flex!important;align-items:center;gap:3px;min-width:0}
+.food-band-row input{width:54px!important;min-width:0!important;min-height:44px!important;padding:6px!important;font-size:14px!important}
+.food-band-row button{padding:5px!important;min-height:44px;font-size:11px!important}
+.food-band-row small{font-size:10px;line-height:1.3;overflow-wrap:anywhere}
+.food-band-actions{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}.food-band-actions button{min-height:44px;font-size:12px}
+[data-food-band-error]{color:var(--danger,#a62d31);font-weight:700}[data-food-band-error][hidden]{display:none!important}
+.food-recalculate-list{max-height:45vh;overflow:auto}.food-recalculate-list article{border:1px solid var(--border,#d5e3dc);border-radius:8px;padding:9px;margin:7px 0}
+.food-recalculate-list article>label,.food-review-check{display:flex!important;align-items:center;gap:9px;min-height:44px}
+.food-recalculate-list input,.food-review-check input{width:19px!important;height:19px!important;min-height:19px!important;flex:0 0 auto}
+.food-recalculate-list label>span{display:grid;gap:3px;min-width:0;overflow-wrap:anywhere}
+[data-food-bill-preview]{display:grid;gap:6px;font-size:12px;overflow-wrap:anywhere}

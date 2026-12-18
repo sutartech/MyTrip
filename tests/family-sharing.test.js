@@ -61,3 +61,40 @@ test('Server preserves old amounts before activating new sharing defaults, and r
  const saved={...record,sharingSnapshot:JSON.stringify(build())};
  assert.throws(()=>c.validateExpenseFamilySnapshot_('T1',{amount:2100},saved),/amount changed/);
 });
+
+test('Administrators can change child age limits and percentages while adults remain full shares',()=>{
+ const bands=[{maxAge:5,percent:0},{maxAge:10,percent:50},{maxAge:null,percent:75}];
+ const s=core.build({amount:3500,rule:'food',groups:[['Adult'],['Five'],['Six'],['Ten'],['Eleven'],['Seventeen']],profiles:{five:{kind:'child',age:5},six:{kind:'child',age:6},ten:{kind:'child',age:10},eleven:{kind:'child',age:11},seventeen:{kind:'child',age:17}},foodBands:bands});
+ assert.deepEqual(s.allocations.map(r=>r.weight),[10,0,5,5,7.5,7.5]);
+ assert.equal(s.allocations.reduce((sum,r)=>sum+r.cents,0),350000);
+ assert.deepEqual(s.foodBands,bands);assert.match(core.foodSummary(bands),/Adults: 100%/);
+ assert.deepEqual(core.rules({}).foodBands,[{maxAge:6,percent:0},{maxAge:11,percent:40},{maxAge:null,percent:100}]);
+});
+test('Food age bands reject overlaps, gaps, out-of-range ages, invalid percentages and missing final coverage',()=>{
+ for(const bands of [[],[{maxAge:5,percent:50}],[{maxAge:6,percent:0},{maxAge:5,percent:40},{maxAge:null,percent:100}],[{maxAge:17,percent:40},{maxAge:null,percent:100}],[{maxAge:null,percent:101}],[{maxAge:null,percent:''}],[{maxAge:null,percent:40.5}]]) assert.throws(()=>core.foodBands(bands));
+});
+test('Changing defaults leaves old snapshots intact; explicit recalculation preserves participants, exclusions and extras',()=>{
+ const old=build({amount:2000,extras:{'b husband':100},excluded:['Child thirteen']}),expense={id:'old',amount:2000,category:'Food',paidBy:'A wife',date:'2026-12-18',sharingSnapshot:JSON.stringify(old)};
+ const before=JSON.stringify(expense),settings={mode:'category',profiles,foodBands:[{maxAge:5,percent:0},{maxAge:11,percent:50},{maxAge:null,percent:100}]};
+ const next=core.recalculate(expense,settings,groups);
+ assert.equal(JSON.stringify(expense),before);assert.deepEqual(next.allocations.map(r=>r.members),groups);assert.deepEqual(next.excluded,['child thirteen']);assert.equal(next.allocations[1].extraCents,10000);
+ assert.equal(next.allocations.reduce((sum,r)=>sum+r.cents,0),200000);assert.notDeepEqual(next.allocations.map(r=>r.cents),old.allocations.map(r=>r.cents));
+ const legacy={...old};delete legacy.foodBands;assert.equal(core.validate(legacy,2000).allocations[0].cents,old.allocations[0].cents);
+ assert.throws(()=>core.recalculate({...expense,sharingSnapshot:JSON.stringify(build({rule:'exact',exact:{'a husband':500,'b husband':1500}}))},settings,groups),/Actual family amounts/);
+});
+test('Backend recalculates only selected food snapshots in one write, protects stale data and validates all rows first',{skip:!fs.existsSync(privateBackend)&&'Private Apps Script source is supplied separately'},()=>{
+ const rows=[{id:'food1',tripId:'T1',amount:2000,category:'Food',sharedBy:'',sharingSnapshot:JSON.stringify(build())},{id:'food2',tripId:'T1',amount:2000,category:'Food',sharedBy:'',sharingSnapshot:JSON.stringify(build())},{id:'exact',tripId:'T1',amount:2000,category:'Food',sharedBy:'',sharingSnapshot:JSON.stringify(build({rule:'exact',exact:{'a husband':500,'b husband':1500}}))}];
+ const trip={splitMembers:groups.map(g=>g.join('+')).join('|'),sharingRules:JSON.stringify({mode:'category',profiles,foodBands:[{maxAge:5,percent:0},{maxAge:11,percent:50},{maxAge:null,percent:100}]})};
+ const headers=['id','tripId','amount','sharingSnapshot'],data=[headers,...rows.map(r=>headers.map(h=>r[h]))];let writes=0;
+ const c=vm.createContext({console});vm.runInContext(fs.readFileSync(privateBackend,'utf8'),c);
+ c.getTripRow=()=>trip;c.recordsForTrip=()=>rows;c.familyGroups_=()=>groups;c.ensureSheet_=()=>({getDataRange:()=>({getValues:()=>data}),getRange:()=>({setValues:values=>{writes++;for(let i=0;i<values.length;i++)data[i+1][3]=values[i][0];}})});c.invalidateObjectRows_=()=>{};c.afterMutation=()=>{};
+ const item=r=>({id:r.id,amount:r.amount,snapshot:r.sharingSnapshot,sharedBy:r.sharedBy});
+ assert.throws(()=>c.recalculateFoodExpenses_('T1',[item(rows[0]),item(rows[2])],trip.sharingRules),/Actual family amounts/);assert.equal(writes,0);
+ assert.throws(()=>c.recalculateFoodExpenses_('T1',[{...item(rows[0]),amount:1}],trip.sharingRules),/changed on another device/);assert.equal(writes,0);
+ assert.throws(()=>c.recalculateFoodExpenses_('T1',[item(rows[0])],'old rules'),/Sharing rules changed/);
+ const result=c.recalculateFoodExpenses_('T1',[item(rows[0])],trip.sharingRules);assert.equal(writes,1);assert.equal(result.expenses.length,1);assert.notEqual(data[1][3],rows[0].sharingSnapshot);assert.equal(data[2][3],rows[1].sharingSnapshot);assert.equal(data[3][3],rows[2].sharingSnapshot);
+ const source=fs.readFileSync(privateBackend,'utf8');assert.match(source,/recalculateFoodExpenses: true/);assert.match(source,/customFoodRules: true/);
+ // Older clients must not silently rebuild a new bill with fixed 0/40/100 weights.
+ const oldSnapshot=build();delete oldSnapshot.foodBands;
+ assert.throws(()=>c.validateExpenseFamilySnapshot_('T1',{amount:2000,sharingSnapshot:JSON.stringify(oldSnapshot)},null),/Refresh MyTrip/);
+});
