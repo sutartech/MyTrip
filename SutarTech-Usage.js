@@ -1,4 +1,4 @@
-/* SutarTech shared app testing client v3. No form values or trip content collected. */
+/* SutarTech shared app testing client v4. No form values or trip content collected. */
 (()=>{
  'use strict';
  const script=document.currentScript,app=script?.dataset.app||'mytrip',endpoint=script?.dataset.endpoint;
@@ -14,13 +14,19 @@
  if(!token)try{const old=sessionStorage.getItem('st.daily.'+app);if(tokenPattern.test(old||''))token=old}catch{}
  const host=document.createElement('div'),root=host.attachShadow({mode:'closed'});
  root.innerHTML=`<style>:host{font:14px/1.5 system-ui;color:#173452}button,input,select{font:inherit;border:1px solid #b6c9dc;border-radius:9px;padding:10px}button{cursor:pointer;background:#155f98;color:white;font-weight:650}button:disabled{opacity:.55}#open{position:fixed;right:10px;bottom:calc(86px + env(safe-area-inset-bottom));z-index:1000;padding:7px 12px;font-size:12px;box-shadow:0 2px 8px #1233}dialog{color:inherit;border:0;border-radius:16px;padding:20px;width:min(390px,84vw)}dialog::backdrop{background:#142c4766}input,select{width:100%;box-sizing:border-box}h2{margin:0;font-size:20px}footer{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}.secondary{color:#174b78;background:white}[hidden]{display:none!important}small{display:block;color:#52667a;margin:10px 0}a{color:#125f99}</style>
- <button id="open" aria-label="App testing settings">Testing</button><dialog aria-label="App testing"><h2>App testing</h2><p id="status" role="status">Verify your current tester email once. Later openings are recorded automatically.</p><form id="enroll"><label>Tester email<input id="testerEmail" type="email" autocomplete="email" required placeholder="Email selected by your coordinator"></label><label><input id="testerConsent" type="checkbox" required style="width:auto"> Share my app openings, active time and sections used with the testing coordinator.</label><p><button>Send verification code</button></p></form><form id="verify" hidden><label>6-digit code<input id="testerCode" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" required maxlength="6"></label><p><button>Verify & start monitoring</button></p></form><form id="pick" hidden><label>Current campaign<select id="testerCampaign"></select></label><p><button>Start monitoring</button></p></form><details id="privateLink"><summary>Use a private tester invitation instead</summary><form id="join"><label>Paste your personal app invitation link<input id="invite" type="text" autocomplete="off" required placeholder="Your coordinator’s private app link"></label><p><button>Connect tester</button></p></form></details><small>Your coordinator receives your tester identity, sections used, estimated active minutes and last activity. Sharing pauses in the background or after 60 seconds without interaction. No trip details or text you enter are collected.</small><button id="start" hidden>Start usage sharing</button><button id="stop" class="secondary" hidden>Stop sharing and forget tester</button><small>Activity is separate from Google Play opt-in and reviews.</small><footer><button class="secondary" id="close">Close</button><a href="https://sutartech.github.io/admin/testing/register.html" target="_blank" rel="noopener noreferrer">Owner testing dashboard ↗</a></footer></dialog>`;
+ <button id="open" aria-label="App testing settings" hidden>Testing</button><dialog aria-label="App testing"><h2>App testing</h2><p id="status" role="status">Verify your current tester email once. Later openings are recorded automatically.</p><form id="enroll"><label>Tester email<input id="testerEmail" type="email" autocomplete="email" required placeholder="Email selected by your coordinator"></label><label><input id="testerConsent" type="checkbox" required style="width:auto"> Share my app openings, active time and sections used with the testing coordinator.</label><p><button>Send verification code</button></p></form><form id="verify" hidden><label>6-digit code<input id="testerCode" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" required maxlength="6"></label><p><button>Verify & start monitoring</button></p></form><form id="pick" hidden><label>Current campaign<select id="testerCampaign"></select></label><p><button>Start monitoring</button></p></form><details id="privateLink"><summary>Use a private tester invitation instead</summary><form id="join"><label>Paste your personal app invitation link<input id="invite" type="text" autocomplete="off" required placeholder="Your coordinator’s private app link"></label><p><button>Connect tester</button></p></form></details><small>Your coordinator receives your tester identity, sections used, estimated active minutes and last activity. Sharing pauses in the background or after 60 seconds without interaction. No trip details or text you enter are collected.</small><button id="start" hidden>Start usage sharing</button><button id="stop" class="secondary" hidden>Stop sharing and forget tester</button><small>Activity is separate from Google Play opt-in and reviews.</small><footer><button class="secondary" id="close">Close</button><a href="https://sutartech.github.io/admin/testing/register.html" target="_blank" rel="noopener noreferrer">Owner testing dashboard ↗</a></footer></dialog>`;
  document.body.append(host);
  const q=s=>root.querySelector(s),modal=q('dialog'),status=q('#status');
- // Keep the public welcome screen unchanged; monitoring settings are optional inside the app.
+ // The administrator opts in on this installation. Connected testers retain
+ // their consent controls even when the enrollment button is disabled.
  const entry=document.getElementById('accessScreen');
- const showSettings=()=>{q('#open').hidden=!!entry&&!entry.hidden&&!entry.classList.contains('hidden')};
+ const showSettings=()=>{
+  const welcome=!!entry&&!entry.hidden&&!entry.classList.contains('hidden');
+  q('#open').hidden=welcome||(!token&&window.MyTripTestingTab?.enabled!==true);
+  if(q('#open').hidden&&!token&&modal.open)modal.close();
+ };
  if(entry)new MutationObserver(showSettings).observe(entry,{attributes:true,attributeFilter:['class','hidden']});
+ window.addEventListener('mytrip:testing-tab-change',showSettings);
  showSettings();
  let connecting=false;
  let sharing=!!(token&&saved.token===token&&saved.consent),ready=false,busy=false,day='',session='',entries={app:0},last=performance.now(),lastInput=last,feature='app',elapsed=0,lastSent=0,nextTry=0;
@@ -31,7 +37,7 @@
   const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),20000);
   try{const response=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'text/plain;charset=UTF-8'},credentials:'omit',referrerPolicy:'no-referrer',body:JSON.stringify({action,app,token,...extra}),signal:controller.signal});const d=await response.json();if(!response.ok||d.ok!==true||d.service!=='usage')throw Error(d.service==='usage'?d.error:'The coordinator needs to update the Testing Manager backend.');return d}finally{clearTimeout(timer)}
  }
- function ui(){q('#join').hidden=!!token;q('#start').hidden=!token||sharing;q('#stop').hidden=!token;q('#open').textContent=sharing?'Testing • sharing':'Testing';q('#enroll').hidden=!!token;q('#privateLink').hidden=!!token;if(token){q('#verify').hidden=true;q('#pick').hidden=true}}
+ function ui(){q('#join').hidden=!!token;q('#start').hidden=!token||sharing;q('#stop').hidden=!token;q('#open').textContent=sharing?'Testing • sharing':'Testing';q('#enroll').hidden=!!token;q('#privateLink').hidden=!!token;if(token){q('#verify').hidden=true;q('#pick').hidden=true}showSettings()}
  function resetSession(){ready=false;day=istDay();session=uuid();entries={app:0};elapsed=0;lastSent=0;last=performance.now();lastInput=last}
  async function connect(){
   if(!token||connecting)return;connecting=true;status.textContent='Checking your campaign…';
@@ -83,3 +89,4 @@
  window.addEventListener('pagehide',()=>{tick();if(sharing&&ready&&elapsed>lastSent)try{fetch(endpoint,{method:'POST',headers:{'Content-Type':'text/plain;charset=UTF-8'},credentials:'omit',referrerPolicy:'no-referrer',keepalive:true,body:JSON.stringify({action:'usagePulse',app,token,consent:true,date:day,session,entries:Object.entries(entries).map(([feature,seconds])=>({feature,seconds:Math.floor(seconds)}))})}).catch(()=>{})}catch{}});
  ui();if(token){connect();if(fragment&&!sharing)modal.showModal()}
 })();
+
