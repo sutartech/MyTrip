@@ -211,3 +211,62 @@ test('A completed login keeps the welcome screen until styles are ready and clea
  }finally{observers.forEach(observer=>observer.disconnect());w.close();}
 });
 
+function otpLoginFixture(){
+ const dom=new JSDOM(fs.readFileSync(path.join(root,'index.html'),'utf8'),{url:'https://example.test/',runScripts:'outside-only',pretendToBeVisual:true,virtualConsole:new VirtualConsole()});
+ const w=dom.window,d=w.document,observers=[],Observer=w.MutationObserver,calls=[];
+ w.MutationObserver=class extends Observer{constructor(fn){super(fn);observers.push(this);}};
+ w.matchMedia=()=>({matches:false,addEventListener(){},addListener(){}});w.scrollTo=()=>{};w.HTMLElement.prototype.scrollIntoView=function(){};
+ w.MYTRIP_CONFIG={API_URL:'https://script.google.com/macros/s/test/exec'};
+ let now=Date.now(),respond=body=>({ok:true,data:body.action==='requestLoginOtp'?{challengeId:'challenge-one',maskedDestination:'o***@example.test',expiresMinutes:10}:{}});
+ w.Date.now=()=>now;
+ w.fetch=async(url,options)=>{const body=JSON.parse(options.body);calls.push(body);return {ok:true,json:async()=>await respond(body)};};
+ w.eval(fs.readFileSync(path.join(root,'app.runtime.js'),'utf8'));
+ return {w,d,calls,handle(fn){respond=fn;},advance(ms){now+=ms;w.dispatchEvent(new w.Event('focus'));},submit(){d.querySelector('#otpLoginForm').dispatchEvent(new w.Event('submit',{bubbles:true,cancelable:true}));},close(){observers.forEach(o=>o.disconnect());w.close();}};
+}
+test('OTP replaces the password form; resend waits one minute, preserves a failed attempt and binds verification to the requested account',async()=>{
+ const f=otpLoginFixture(),{w,d,calls}=f;
+ try{
+  d.querySelector('#loginUsername').value='otp-owner';d.querySelector('#loginPassword').value='not-a-real-password';d.querySelector('#sendLoginOtp').click();await tick();
+  assert.equal(calls.filter(x=>x.action==='requestLoginOtp').length,1);assert.equal(d.querySelector('#accountLoginForm').classList.contains('hidden'),true);assert.equal(d.querySelector('#otpLoginForm').classList.contains('hidden'),false);
+  assert.equal(d.querySelector('#loginPassword').value,'');assert.equal(d.activeElement,d.querySelector('#loginOtp'));assert.equal(d.querySelector('#loginTitle').textContent,'Check your email');assert.equal(d.querySelector('#resendLoginOtp').disabled,true);
+  d.querySelector('#resendLoginOtp').click();await tick();assert.equal(calls.filter(x=>x.action==='requestLoginOtp').length,1);
+  f.advance(61000);assert.equal(d.querySelector('#resendLoginOtp').disabled,false);d.querySelector('#loginOtp').value='111111';
+  f.handle(()=>({ok:false,error:'The new code could not be sent.'}));d.querySelector('#resendLoginOtp').click();await tick();
+  assert.equal(d.querySelector('#loginOtp').value,'111111');assert.match(d.querySelector('#otpLoginError').textContent,/could not be sent/);assert.equal(d.querySelector('#loginOtp').hasAttribute('aria-invalid'),false);
+  f.handle(body=>({ok:true,data:body.action==='requestLoginOtp'?{challengeId:'challenge-two',maskedDestination:'o***@example.test',expiresMinutes:10}:{}}));d.querySelector('#resendLoginOtp').click();await tick();
+  assert.equal(d.querySelector('#loginOtp').value,'');assert.equal(d.querySelector('#otpLoginError').hidden,true);assert.equal(d.querySelector('#resendLoginOtp').disabled,true);
+  d.querySelector('#loginUsername').value='other-account';d.querySelector('#loginOtp').value='123';const before=calls.length;f.submit();await tick();assert.equal(calls.length,before);assert.match(d.querySelector('#otpLoginError').textContent,/6-digit/);
+  f.handle(()=>({ok:false,error:'Incorrect or expired OTP.'}));d.querySelector('#loginOtp').value='222222';f.submit();await tick();
+  const verification=calls.findLast(x=>x.action==='loginWithOtp');assert.equal(verification.identifier,'otp-owner');assert.equal(verification.challengeId,'challenge-two');assert.equal(d.querySelector('#otpLoginError').hidden,false);assert.equal(d.querySelector('#loginOtp').getAttribute('aria-invalid'),'true');
+  d.querySelector('#loginOtp').dispatchEvent(new w.Event('input',{bubbles:true}));assert.equal(d.querySelector('#otpLoginError').hidden,true);
+  f.handle(body=>({ok:true,data:body.action==='loginWithOtp'?{sessionSecret:'test-session-only',account:{username:'otp-owner'},accessRole:'administrator',trips:[]}:{}}));f.submit();await tick();await tick();
+  assert.equal(d.querySelector('#accountHub').classList.contains('hidden'),false);assert.equal(d.querySelector('#otpLoginForm').classList.contains('hidden'),true);assert.equal(d.querySelector('#loginOtp').value,'');
+ }finally{f.close();}
+});
+test('Back to sign in cancels a pending resend and ignores a late OTP response',async()=>{
+ const f=otpLoginFixture(),{d,calls}=f;
+ try{
+  d.querySelector('#loginUsername').value='otp-owner';d.querySelector('#sendLoginOtp').click();await tick();f.advance(61000);
+  let reply;f.handle(()=>new Promise(resolve=>{reply=resolve;}));d.querySelector('#resendLoginOtp').click();await tick();assert.equal(d.querySelector('#resendLoginOtp').disabled,true);
+  d.querySelector('#cancelLoginOtp').click();assert.equal(d.querySelector('#accountLoginForm').classList.contains('hidden'),false);assert.equal(d.querySelector('#loginPassword').required,true);assert.equal(d.querySelector('#loginUsername').value,'otp-owner');assert.equal(d.activeElement,d.querySelector('#loginUsername'));
+  reply({ok:true,data:{challengeId:'cancelled-challenge',maskedDestination:'o***@example.test'}});await tick();assert.equal(d.querySelector('#otpLoginForm').classList.contains('hidden'),true);assert.equal(d.querySelector('#loginTitle').textContent,'Welcome');assert.equal(d.querySelector('#sendLoginOtp').disabled,false);
+  assert.equal(calls.filter(x=>x.action==='requestLoginOtp').length,2);
+ }finally{f.close();}
+});
+test('Incomplete OTP replies stay on the password form and duplicate requests do not send extra emails',async()=>{
+ const f=otpLoginFixture(),{w,d,calls}=f;
+ try{
+  d.querySelector('#loginUsername').value='otp-owner';let reply;f.handle(()=>new Promise(resolve=>{reply=resolve;}));d.querySelector('#sendLoginOtp').click();await tick();
+  d.querySelector('#sendLoginOtp').dispatchEvent(new w.Event('click',{bubbles:true}));await tick();assert.equal(calls.length,1);
+  reply({ok:true,data:{maskedDestination:'o***@example.test'}});await tick();assert.equal(d.querySelector('#accountLoginForm').classList.contains('hidden'),false);assert.equal(d.querySelector('#otpLoginForm').classList.contains('hidden'),true);assert.match(d.querySelector('#toast').textContent,/incomplete/);
+ }finally{f.close();}
+});
+test('Cancelling OTP verification while dashboard styles load prevents a late sign-in',async()=>{
+ const f=otpLoginFixture(),{w,d}=f;
+ try{
+  d.querySelector('#loginUsername').value='otp-owner';d.querySelector('#sendLoginOtp').click();await tick();let ready;w.ensureMyTripStyles=()=>new Promise(resolve=>{ready=resolve;});
+  f.handle(()=>({ok:true,data:{sessionSecret:'test-session-only',account:{username:'otp-owner'},accessRole:'administrator',trips:[]}}));d.querySelector('#loginOtp').value='222222';f.submit();await tick();assert.equal(typeof ready,'function');
+  d.querySelector('#cancelLoginOtp').click();ready();await tick();await tick();assert.equal(d.querySelector('#accountHub').classList.contains('hidden'),true);assert.equal(d.querySelector('#accessScreen').classList.contains('hidden'),false);assert.equal(d.querySelector('#accountLoginForm').classList.contains('hidden'),false);
+ }finally{f.close();}
+});
+

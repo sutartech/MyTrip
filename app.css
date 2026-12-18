@@ -6771,6 +6771,19 @@ html body #modal #modalBody .mobile-expense-entry .quick-expense-amount>input{
 #accessScreen .account-login-actions{gap:8px;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr)}
 #accessScreen .account-login-actions>button{min-height:46px!important;margin:0;font-size:14px;border-radius:10px}
 #accessScreen .login-password-note{display:block;margin:0;text-align:center;font-size:10px;line-height:1.4;color:#627b79}
+#accessScreen #otpLoginForm{min-width:0;gap:10px!important;margin:14px 0 0!important;padding:12px;border-radius:12px;box-shadow:none}
+#accessScreen #otpDeliveryStatus{grid-template-columns:24px minmax(0,1fr);gap:8px;padding:8px;min-width:0}
+#accessScreen #otpDeliveryStatus i{width:24px;height:24px;border-radius:7px}
+#accessScreen #otpDeliveryStatus p{font-size:12px!important;line-height:1.45!important;overflow-wrap:anywhere}
+#accessScreen #loginOtp{min-height:50px;font-size:24px!important;letter-spacing:.28em;text-align:center;font-variant-numeric:tabular-nums}
+#accessScreen .otp-login-actions{grid-template-columns:minmax(0,.9fr) minmax(0,1.2fr);gap:8px}
+#accessScreen .otp-login-actions>button{min-height:46px;padding:8px;font-size:13px;border-radius:10px;white-space:normal;line-height:1.4}
+#accessScreen .otp-resend-row{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px 10px;min-width:0}
+#accessScreen .otp-resend-row>span{flex:1 1 160px;font-size:11px;line-height:1.4;color:#536b79}
+#accessScreen #resendLoginOtp{min-height:44px;width:auto;padding:6px 10px;border:1px solid #b9d5d0;border-radius:8px;background:white;color:#146c63;font-size:12px;font-weight:750;white-space:nowrap}
+#accessScreen #resendLoginOtp:disabled{opacity:.65;cursor:default}
+#accessScreen #otpLoginError{margin:0;padding:8px;border:1px solid #e1b0aa;border-radius:8px;background:#fff5f3;color:#9b332b;font-size:12px;line-height:1.45}
+#accessScreen #otpLoginError[hidden]{display:none!important}
 #accessScreen .visible-shared-access{margin-top:14px;border:1px solid #d5e3e1;border-radius:11px;background:#f9fcfb}
 #accessScreen .visible-shared-access>summary{display:grid;grid-template-columns:28px minmax(0,1fr) 18px;gap:8px;align-items:center;min-height:52px;padding:8px 10px;list-style:none;cursor:pointer}
 #accessScreen .visible-shared-access>summary::-webkit-details-marker{display:none}

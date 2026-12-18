@@ -124,7 +124,7 @@ if (typeof module === 'object' && module.exports) module.exports = MyTripFamilyS
   const legacySavedLoginStorageKey = "mytrip_saved_account_login_v1";
   const obsoleteTabPasswordStorageKey = "mytrip_tab_password_v1";
   const quickExpenseShortcutStorageKey = quickExpenseStandalone ? "mytrip_separate_quick_expense_v1" : "mytrip_quick_expense_shortcut_v1";
-  const frontendVersion = "4.102.4";
+  const frontendVersion = "4.102.5";
   // Android wrappers may retain an older HTML shell even after app.js updates.
   // Install the matching responsive rules with the script itself.
   (function ensureMobileOverviewStyles() {
@@ -8491,17 +8491,46 @@ html body #dashboard #view .plan-card-actions>button:active{filter:brightness(.9
   }
 
   let loginOtpChallengeId = "", loginOtpIdentifier = "";
+  let loginOtpRequestPending = false, loginOtpVerifyPending = false, loginOtpRevision = 0;
+  let loginOtpResendAt = 0, loginOtpResendTimer = 0;
 
-  function resetOtpLogin() {
-    loginOtpChallengeId = ""; loginOtpIdentifier = "";
-    const form = $("#otpLoginForm");
-    if (form) { form.reset(); form.classList.add("hidden"); }
-    const password = $("#loginPassword");
-    if (password) password.required = true;
+  function updateLoginOtpResend() {
+    clearTimeout(loginOtpResendTimer); loginOtpResendTimer = 0;
+    const button = $("#resendLoginOtp"), form = $("#otpLoginForm");
+    if (!button || !form) return;
+    const remaining = Math.max(0, Math.ceil((loginOtpResendAt - Date.now()) / 1000));
+    button.disabled = loginOtpRequestPending || loginOtpVerifyPending || remaining > 0;
+    button.textContent = loginOtpRequestPending ? "Sending…" : remaining ? `Resend in ${remaining}s` : "Resend OTP";
+    form.querySelector('[type="submit"]').disabled = loginOtpRequestPending || loginOtpVerifyPending;
+    if (remaining && !form.classList.contains("hidden")) loginOtpResendTimer = setTimeout(updateLoginOtpResend, 1000);
   }
 
-  async function completeAccountLogin(result, rememberedIdentifier) {
+  function setLoginOtpError(message = "", invalidCode = true) {
+    const error = $("#otpLoginError"), input = $("#loginOtp");
+    if (error) { error.textContent = String(message); error.hidden = !message; }
+    if (input) { if (message && invalidCode) input.setAttribute("aria-invalid", "true"); else input.removeAttribute("aria-invalid"); }
+  }
+
+  function resetOtpLogin(restoreFocus = false) {
+    loginOtpRevision++; loginOtpRequestPending = false; loginOtpVerifyPending = false; loginOtpResendAt = 0;
+    clearTimeout(loginOtpResendTimer); loginOtpResendTimer = 0;
+    loginOtpChallengeId = ""; loginOtpIdentifier = "";
+    const form = $("#otpLoginForm");
+    if (form) { form.reset(); form.classList.add("hidden"); const submit = form.querySelector('[type="submit"]'); submit.disabled = false; submit.textContent = "Verify & sign in"; }
+    $("#accountLoginForm")?.classList.remove("hidden");
+    const send = $("#sendLoginOtp"); if (send) { send.disabled = false; send.textContent = "Send OTP instead"; }
+    const passwordSubmit = $("#accountLoginForm [type=submit]"); if (passwordSubmit) passwordSubmit.disabled = false;
+    const password = $("#loginPassword");
+    if (password) password.required = true;
+    if ($("#loginTitle")) $("#loginTitle").textContent = "Welcome";
+    if ($("#loginHelp")) $("#loginHelp").textContent = "Sign in with your password or an email OTP.";
+    setLoginOtpError(); updateLoginOtpResend();
+    if (restoreFocus === true && !state.authenticated) $("#loginUsername")?.focus();
+  }
+
+  async function completeAccountLogin(result, rememberedIdentifier, stillCurrent = null) {
     await window.ensureMyTripStyles?.();
+    if (stillCurrent && !stillCurrent()) return;
     const sessionSecret = String(result.sessionSecret || "");
     if (!sessionSecret) throw new Error("The backend did not create a secure login session. Deploy the latest Code.gs.");
     if ($("#rememberLogin").checked) saveAccountLogin(rememberedIdentifier); else clearSavedAccountLogin();
@@ -8522,6 +8551,7 @@ html body #dashboard #view .plan-card-actions>button:active{filter:brightness(.9
 
   async function loginAccount(event) {
     event.preventDefault();
+    if (loginOtpRequestPending || loginOtpVerifyPending) return;
     const form = event.currentTarget;
     const values = Object.fromEntries(new FormData(form).entries());
     const identifier = String(values.username || "").trim();
@@ -8544,33 +8574,51 @@ html body #dashboard #view .plan-card-actions>button:active{filter:brightness(.9
     }
   }
 
-  async function requestAccountOtp() {
-    const identifier = String($("#loginUsername").value || "").trim();
+  async function requestAccountOtp(resend = false) {
+    if (loginOtpRequestPending || loginOtpVerifyPending) return;
+    const passwordSubmit = $("#accountLoginForm [type=submit]");
+    if (resend !== true && passwordSubmit.disabled) return;
+    if (resend === true && Date.now() < loginOtpResendAt) return;
+    const identifier = resend === true ? loginOtpIdentifier : String($("#loginUsername").value || "").trim();
     if (!identifier) { $("#loginUsername").focus(); return toast("Enter your username, mobile number or email first", true); }
+    const revision = ++loginOtpRevision;
+    loginOtpRequestPending = true; passwordSubmit.disabled = true; updateLoginOtpResend();
     const button = $("#sendLoginOtp"); button.disabled = true; button.textContent = "Sending OTP…";
     try {
       const result = await api("requestLoginOtp", { identifier, channel: "auto" });
-      loginOtpChallengeId = String(result.challengeId || ""); loginOtpIdentifier = identifier;
+      if (revision !== loginOtpRevision || state.authenticated || $("#accessScreen").classList.contains("hidden")) return;
+      const challenge = String(result.challengeId || "").trim();
+      if (!challenge) throw new Error("The OTP request was incomplete. Please try again.");
+      loginOtpChallengeId = challenge; loginOtpIdentifier = identifier; loginOtpResendAt = Date.now() + 60000;
       $("#otpDeliveryStatus").innerHTML = `<i>✦</i><p>OTP sent by email to <b>${esc(result.maskedDestination || "your registered email")}</b>. It expires in ${Number(result.expiresMinutes || 10)} minutes.</p>`;
+      $("#accountLoginForm").classList.add("hidden");
       $("#otpLoginForm").classList.remove("hidden");
-      $("#loginPassword").required = false;
+      $("#loginTitle").textContent = "Check your email";
+      $("#loginHelp").textContent = "Enter the code below to open your trips.";
+      $("#loginPassword").required = false; $("#loginPassword").value = ""; setLoginPasswordVisible(false);
+      $("#loginOtp").value = ""; setLoginOtpError();
       $("#loginOtp").focus();
-      toast("OTP sent securely");
-    } catch (error) { toast(error.message, true); }
-    finally { button.disabled = false; button.textContent = "Send OTP instead"; }
+      toast(resend === true ? "New OTP sent. Use the code from the latest email." : "OTP sent securely");
+    } catch (error) { if (revision === loginOtpRevision) { if (resend === true) setLoginOtpError(error.message, false); toast(error.message, true); } }
+    finally { if (revision === loginOtpRevision) { loginOtpRequestPending = false; passwordSubmit.disabled = false; button.disabled = false; button.textContent = "Send OTP instead"; updateLoginOtpResend(); } }
   }
 
   async function loginAccountWithOtp(event) {
     event.preventDefault();
+    if (loginOtpRequestPending || loginOtpVerifyPending) return;
     const form = event.currentTarget;
     const otp = String(new FormData(form).get("otp") || "").trim();
     if (!loginOtpChallengeId || !loginOtpIdentifier) return toast("Request a new OTP first", true);
+    if (!/^\d{6}$/.test(otp)) { setLoginOtpError("Enter the 6-digit code from your email."); $("#loginOtp").focus(); return; }
+    const revision = loginOtpRevision;
+    loginOtpVerifyPending = true; setLoginOtpError(); updateLoginOtpResend();
     const submit = form.querySelector('button[type="submit"]'); submit.disabled = true; submit.textContent = "Verifying…";
     try {
       const result = await api("loginWithOtp", { identifier: loginOtpIdentifier, challengeId: loginOtpChallengeId, otp });
-      await completeAccountLogin(result, loginOtpIdentifier);
-    } catch (error) { toast(error.message, true); }
-    finally { submit.disabled = false; submit.textContent = "Verify OTP & sign in"; }
+      if (revision !== loginOtpRevision || state.authenticated || $("#accessScreen").classList.contains("hidden")) return;
+      await completeAccountLogin(result, loginOtpIdentifier, () => revision === loginOtpRevision && !state.authenticated && !$("#accessScreen").classList.contains("hidden"));
+    } catch (error) { if (revision === loginOtpRevision) { setLoginOtpError(error.message); $("#loginOtp").focus(); } }
+    finally { if (revision === loginOtpRevision) { loginOtpVerifyPending = false; submit.disabled = false; submit.textContent = "Verify & sign in"; updateLoginOtpResend(); } }
   }
 
   async function startPasswordRecovery() {
@@ -8605,7 +8653,10 @@ html body #dashboard #view .plan-card-actions>button:active{filter:brightness(.9
   $("#sendLoginOtp").addEventListener("click", requestAccountOtp);
   $("#forgotPassword").addEventListener("click", startPasswordRecovery);
   $("#otpLoginForm").addEventListener("submit", loginAccountWithOtp);
-  $("#cancelLoginOtp").addEventListener("click", resetOtpLogin);
+  $("#cancelLoginOtp").addEventListener("click", () => resetOtpLogin(true));
+  $("#resendLoginOtp").addEventListener("click", () => requestAccountOtp(true));
+  $("#loginOtp").addEventListener("input", () => setLoginOtpError());
+  window.addEventListener("focus", updateLoginOtpResend);
   $("#toggleLoginPassword").addEventListener("click", () => setLoginPasswordVisible($("#loginPassword").type === "password"));
   $("#rememberLogin").addEventListener("change", (event) => { if (!event.currentTarget.checked) clearSavedAccountLogin(); });
   $("#joinTesterButton")?.addEventListener("click", openTesterInvitation);
