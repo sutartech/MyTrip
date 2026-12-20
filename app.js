@@ -124,7 +124,7 @@ if (typeof module === 'object' && module.exports) module.exports = MyTripFamilyS
   const legacySavedLoginStorageKey = "mytrip_saved_account_login_v1";
   const obsoleteTabPasswordStorageKey = "mytrip_tab_password_v1";
   const quickExpenseShortcutStorageKey = quickExpenseStandalone ? "mytrip_separate_quick_expense_v1" : "mytrip_quick_expense_shortcut_v1";
-  const frontendVersion = "4.102.6";
+  const frontendVersion = "4.103.0";
   // Android wrappers may retain an older HTML shell even after app.js updates.
   // Install the matching responsive rules with the script itself.
   (function ensureMobileOverviewStyles() {
@@ -542,6 +542,9 @@ html body #dashboard #view .plan-card-actions>button:active{filter:brightness(.9
     $("#testingTabForm [data-cancel]").addEventListener("click", closeModal);
   }
   window.addEventListener("storage", event => { if (event.key === testingTabStorageKey || event.key === null) syncTestingTabVisibility(); });
+  document.addEventListener("click", event => {
+    if(event.target.closest("[data-bill-settings]") && isAdmin()) editEntryLayout();
+  });
   document.addEventListener("click", event => { if (event.target.closest("[data-testing-tab]")) showTestingTabSetting(); });
   syncTestingTabVisibility();
   let quickExpenseToken = "", quickExpenseInfo = null, quickExpenseEditId = "", quickExpenseInstallHelp = false;
@@ -1408,7 +1411,7 @@ html body #dashboard #view .plan-card-actions>button:active{filter:brightness(.9
     const personal = Boolean(state.travellerId);
     const travellerMessage = personal ? "Only the trip features enabled for this Traveller ID appear in the menu. Hidden data is not downloaded." : "Shared trip access uses the common feature set for this trip.";
     const accountActions = isAdmin() ? `<button data-all-trips>All trips</button><button data-announcement>Announcement</button><button data-security>Security</button>` : personal ? `<button data-my-trips>My trips</button>` : "";
-    return `<section class="journey-access" aria-label="Account access"><span><i aria-hidden="true">${isAdmin() ? "◆" : "♙"}</i><b>${isAdmin() ? "Administrator" : personal ? esc(state.currentUser) : "Shared access"}</b><small>${isAdmin() ? "Full access" : personal ? esc(state.travellerId) : "Trip permissions apply"}</small></span><div><button class="quick-find-trigger" data-open-quick-find type="button" aria-haspopup="dialog" aria-controls="quickFindLayer">⌕ Quick Find <kbd>⌘K</kbd></button><details class="journey-account-tools"><summary>Account tools</summary><div><p>${isAdmin() ? "Manage access, announcements and security across your trips." : travellerMessage}</p>${accountActions}${isAdmin() ? '<button type="button" data-testing-tab>Testing tab</button>' : ""}<small>FE v${frontendVersion} · BE ${backendVersion ? `v${esc(backendVersion)}` : "—"}</small></div></details></div></section>`;
+    return `<section class="journey-access" aria-label="Account access"><span><i aria-hidden="true">${isAdmin() ? "◆" : "♙"}</i><b>${isAdmin() ? "Administrator" : personal ? esc(state.currentUser) : "Shared access"}</b><small>${isAdmin() ? "Full access" : personal ? esc(state.travellerId) : "Trip permissions apply"}</small></span><div><button class="quick-find-trigger" data-open-quick-find type="button" aria-haspopup="dialog" aria-controls="quickFindLayer">⌕ Quick Find <kbd>⌘K</kbd></button><details class="journey-account-tools"><summary>Account tools</summary><div><p>${isAdmin() ? "Manage access, announcements and security across your trips." : travellerMessage}</p>${accountActions}${isAdmin() ? '<button type="button" data-bill-settings>Expense layout</button><button type="button" data-testing-tab>Testing tab</button>' : ""}<small>FE v${frontendVersion} · BE ${backendVersion ? `v${esc(backendVersion)}` : "—"}</small></div></details></div></section>`;
   }
 
   function tripSettingOn(value) { return value === true || String(value || "").toUpperCase() === "TRUE"; }
@@ -1662,9 +1665,9 @@ html body #dashboard #view .plan-card-actions>button:active{filter:brightness(.9
     const totalDays = Math.max(1, daysBetween(trip.startDate, trip.endDate) + 1);
     const todayExpenses = canViewExpenses() ? state.data.expenses.filter((item) => item.date === today) : [];
     const todaySpent = todayExpenses.reduce((sum, item) => sum + Number(item.amount || 0), 0);
-    const journeyList = visibleItems.map((item) => `<article class="journey-plan-item ${next && item.id === next.id ? "next" : ""}"><time>${item.time ? esc(displayTime(item.time)) : "Any time"}</time><div><b>${esc(item.title || "Trip plan")}</b><span>${item.place ? `⌖ ${esc(item.place)}` : "Place not added"}</span></div>${item.place ? `<a href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(item.place)}" target="_blank" rel="noreferrer">Navigate ↗</a>` : ""}</article>`).join("");
+    const journeyList = visibleItems.map((item) => `<article class="journey-plan-item ${next && item.id === next.id ? "next" : ""}"><time>${item.time ? esc(displayTime(item.time)) : "Any time"}</time><div><b>${stopTitleButton(item,item.title || "Trip plan")}</b><span>${item.place ? `⌖ ${esc(item.place)}` : "Place not added"}</span></div>${item.place ? `<a href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(item.place)}" target="_blank" rel="noreferrer">Navigate ↗</a>` : ""}</article>`).join("");
     const reminderCard = reminder ? `<article class="journey-reminder"><small>${esc(reminder.type)} · ${esc(stickyDueText(reminder))}</small><b>${esc(reminder.title)}</b><p>${esc(reminder.body || "No additional details")}</p><button data-open-sticky>Open sticky notes →</button></article>` : `<article class="journey-reminder clear"><small>REMINDERS</small><b>Nothing urgent</b><p>No active sticky note needs attention right now.</p>${canWriteStickyNotes() ? `<button data-open-sticky>Add a reminder →</button>` : ""}</article>`;
-    return `<section class="journey-stage active"><div class="journey-stage-hero${heroCover().cls}"${heroCover().style}>${heroCover().img}<div><span class="journey-stage-kicker">◆ DAY ${tripDay} OF ${totalDays}</span><h2>Today’s Journey</h2><p><b>${displayDate(today, { weekday: "long", day: "numeric", month: "long", year: "numeric" })}</b> · ${destination}</p></div><span class="journey-stage-badge">LIVE TODAY</span></div><div class="journey-live-grid"><div class="journey-main"><header><div><small>${next ? `UP NEXT${next.time ? ` · ${journeyCountdown(itineraryTimeMinutes(next.time) - nowMinutes)}` : ""}` : (todayItems.length ? "TODAY’S PLAN" : "OPEN DAY")}</small><h3>${next ? esc(next.title || "Next plan") : (todayItems.length ? "Today’s scheduled plans are complete" : "No itinerary planned for today")}</h3><p>${next ? `${next.time ? `${esc(displayTime(next.time))} · ` : ""}${next.place ? `⌖ ${esc(next.place)}` : "Location not added"}` : "Use this free time for a spontaneous discovery or add a plan."}</p></div>${next && next.place ? `<a class="journey-navigate" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(next.place)}" target="_blank" rel="noreferrer">⌖ Navigate</a>` : ""}</header><div class="journey-plan-list">${journeyList || `<div class="journey-empty"><i>☀</i><b>Make today memorable</b><span>Add a plan, visit a saved place, or record an experience.</span></div>`}</div></div><aside class="journey-side">${canViewExpenses() ? `<article class="journey-metric"><small>TODAY’S SPENDING</small><strong>${money.format(todaySpent)}</strong><span>${todayExpenses.length} ${todayExpenses.length === 1 ? "payment" : "payments"} recorded</span></article>` : ""}${reminderCard}</aside></div></section>`;
+    return `<section class="journey-stage active"><div class="journey-stage-hero${heroCover().cls}"${heroCover().style}>${heroCover().img}<div><span class="journey-stage-kicker">◆ DAY ${tripDay} OF ${totalDays}</span><h2>Today’s Journey</h2><p><b>${displayDate(today, { weekday: "long", day: "numeric", month: "long", year: "numeric" })}</b> · ${destination}</p></div><span class="journey-stage-badge">LIVE TODAY</span></div><div class="journey-live-grid"><div class="journey-main"><header><div><small>${next ? `UP NEXT${next.time ? ` · ${journeyCountdown(itineraryTimeMinutes(next.time) - nowMinutes)}` : ""}` : (todayItems.length ? "TODAY’S PLAN" : "OPEN DAY")}</small><h3>${next ? stopTitleButton(next,next.title || "Next plan") : (todayItems.length ? "Today’s scheduled plans are complete" : "No itinerary planned for today")}</h3><p>${next ? `${next.time ? `${esc(displayTime(next.time))} · ` : ""}${next.place ? `⌖ ${esc(next.place)}` : "Location not added"}` : "Use this free time for a spontaneous discovery or add a plan."}</p></div>${next && next.place ? `<a class="journey-navigate" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(next.place)}" target="_blank" rel="noreferrer">⌖ Navigate</a>` : ""}</header><div class="journey-plan-list">${journeyList || `<div class="journey-empty"><i>☀</i><b>Make today memorable</b><span>Add a plan, visit a saved place, or record an experience.</span></div>`}</div></div><aside class="journey-side">${canViewExpenses() ? `<article class="journey-metric"><small>TODAY’S SPENDING</small><strong>${money.format(todaySpent)}</strong><span>${todayExpenses.length} ${todayExpenses.length === 1 ? "payment" : "payments"} recorded</span></article>` : ""}${reminderCard}</aside></div></section>`;
   }
 
   function mtIsPhone() { return window.matchMedia("(max-width: 760px)").matches; }
@@ -1678,7 +1681,7 @@ html body #dashboard #view .plan-card-actions>button:active{filter:brightness(.9
     const canEdit = canViewItinerary() && (isAdmin() || canAdd("plan"));
     const rows = list.map((item, k) => {
       const tag = nextIdx >= 0 && item === open[nextIdx] ? "NEXT" : (nextIdx > 0 && k === 0 ? "NOW" : "");
-      return `<div class="mt-today-row${tag === "NEXT" ? " is-next" : ""}">${canEdit ? `<button type="button" class="mt-today-tick" data-mt-done="${esc(item.id)}" aria-label="Mark done">✓</button>` : ""}<span class="mt-today-time">${item.time ? esc(displayTime(item.time)) : "Any time"}</span><span class="mt-today-what"><b>${esc(item.title)}</b>${item.place ? `<small>${esc(item.place)}</small>` : ""}</span>${tag ? `<em>${tag}</em>` : ""}</div>`;
+      return `<div class="mt-today-row${tag === "NEXT" ? " is-next" : ""}">${canEdit ? `<button type="button" class="mt-today-tick" data-mt-done="${esc(item.id)}" aria-label="Mark done">✓</button>` : ""}<span class="mt-today-time">${item.time ? esc(displayTime(item.time)) : "Any time"}</span><span class="mt-today-what"><b>${stopTitleButton(item,item.title)}</b>${item.place ? `<small>${esc(item.place)}</small>` : ""}</span>${tag ? `<em>${tag}</em>` : ""}</div>`;
     }).join("");
     const plan = canViewItinerary() ? `<div class="mt-today-plan"><div class="mt-today-head"><span>TODAY'S PLAN</span><button type="button" data-go="itinerary">All →</button></div>${rows || `<p class="mt-today-empty">${todays.length ? "All done for today ✓" : "Nothing planned today"}</p>`}${doneCount ? `<p class="mt-today-meta">${doneCount} of ${todays.length} done</p>` : ""}</div>` : "";
     const spendToday = state.data.expenses.filter((e) => String(e.date || "") === today).reduce((s, e) => s + Number(e.amount || 0), 0);
@@ -2803,7 +2806,7 @@ html body #dashboard #view .plan-card-actions>button:active{filter:brightness(.9
     const payers = [...new Set([...visibleTripMembers().map((member) => member.name), state.currentUser].filter(Boolean))];
     const categoryMap = { Travel: "Travel", Stay: "Stay", Food: "Food", Sightseeing: "Activities", Activity: "Activities", Other: "Other" };
     const category = categoryMap[item.category] || "Other";
-    const categories = ["Food", "Stay", "Cab / fuel / toll", "Train / flight", "Travel", "Local travel", "Activities", "Shopping", "Other"];
+    const categories = ["Food", "Stay", "Cab / fuel / toll", "Train", "Flight", "Train / flight", "Travel", "Local travel", "Activities", "Shopping", "Other"];
     showModal(existing ? "Update payment" : "Record payment", `<form class="modal-form" id="planPaymentForm"><div class="security-note traveller-note"><i>₹</i><p>This payment is saved in the <b>Expenses</b> tab, so the budget and the traveller-wise totals stay correct. The itinerary row only shows who paid.</p></div><label>Expense description<input name="label" maxlength="180" value="${esc((existing && existing.label) || item.title)}" required></label><div class="form-row"><label>Amount (₹)<input name="amount" type="number" min="1" step="0.01" value="${esc((existing && existing.amount) || item.cost || "")}" required></label><label>Date<input name="date" type="date" value="${esc((existing && existing.date) || item.date)}" required></label></div><div class="form-row"><label>Paid by<select name="paidBy" required>${payers.map((payer) => `<option${((existing && existing.paidBy) || state.currentUser) === payer ? " selected" : ""}>${esc(payer)}</option>`).join("")}</select></label><label>Category<select name="category">${categories.map((value) => `<option${((existing && existing.category) || category) === value ? " selected" : ""}>${value}</option>`).join("")}</select></label></div><div class="form-actions">${existing && isAdmin() ? `<button type="button" id="removePlanPayment" class="danger-action">Remove payment</button>` : ""}<button type="button" data-cancel>Cancel</button><button type="submit">${existing ? "Save payment" : "Record payment"}</button></div></form>`);
     const form = $("#planPaymentForm");
     prepareExpenseSharing(form, existing || {});
@@ -2877,7 +2880,7 @@ html body #dashboard #view .plan-card-actions>button:active{filter:brightness(.9
       const positionInDay = dayRowIds.indexOf(String(item.id));
       const handle = canEdit ? `<span class="plan-move"><i class="plan-drag" data-plan-drag="${esc(item.id)}" title="Drag to reorder inside this day">⠿</i><button type="button" data-move-plan="${esc(item.id)}" data-direction="-1"${positionInDay === 0 ? " disabled" : ""} title="Move up in this day">↑</button><button type="button" data-move-plan="${esc(item.id)}" data-direction="1"${positionInDay === dayRowIds.length - 1 ? " disabled" : ""} title="Move down in this day">↓</button></span>` : "";
       const photoThumb = item.photoUrl ? `<button type="button" class="plan-photo-thumb" data-plan-photo="${esc(item.id)}" title="Preview photo"><img src="${esc(item.photoUrl)}" alt="" loading="lazy" decoding="async"></button>` : "";
-      return `<div class="plan-row${firstOfDay ? " day-start" : ""}" draggable="false" data-plan-row="${esc(item.id)}" data-find-record="${esc(item.id)}" data-plan-date="${esc(item.date)}"><span class="plan-cell-day">${handle}<span>${firstOfDay ? `<small>${displayDate(item.date, { weekday: "short" }).toUpperCase()}</small><b>${displayDate(item.date, { day: "2-digit", month: "short" })}</b>` : `<em class="plan-same-day">same day</em>`}</span></span><span class="plan-cell-time">${item.time ? esc(displayTime(item.time)) : "Any time"}</span><span class="plan-cell-title">${photoThumb}<b>${esc(item.title)}</b>${chips ? `<span class="plan-chips">${chips}</span>` : ""}</span><span class="plan-cell-place">${mapLink}${meta ? `<span class="plan-meta">${meta}</span>` : ""}</span><span class="plan-cell-remark">${esc(item.notes || "—")}</span>${actions}</div>`;
+      return `<div class="plan-row${firstOfDay ? " day-start" : ""}" draggable="false" data-plan-row="${esc(item.id)}" data-find-record="${esc(item.id)}" data-plan-date="${esc(item.date)}"><span class="plan-cell-day">${handle}<span>${firstOfDay ? `<small>${displayDate(item.date, { weekday: "short" }).toUpperCase()}</small><b>${displayDate(item.date, { day: "2-digit", month: "short" })}</b>` : `<em class="plan-same-day">same day</em>`}</span></span><span class="plan-cell-time">${item.time ? esc(displayTime(item.time)) : "Any time"}</span><span class="plan-cell-title">${photoThumb}<b>${stopTitleButton(item,item.title)}</b>${chips ? `<span class="plan-chips">${chips}</span>` : ""}</span><span class="plan-cell-place">${mapLink}${meta ? `<span class="plan-meta">${meta}</span>` : ""}</span><span class="plan-cell-remark">${esc(item.notes || "—")}</span>${actions}</div>`;
     }
 
 
@@ -3174,6 +3177,7 @@ html body #dashboard #view .plan-card-actions>button:active{filter:brightness(.9
       const snapshot = familyExpenseFromForm(form, groups);
       live.innerHTML = `<b>${familyRuleLabel(rule)}</b><div class="family-preview-amounts">${snapshot.allocations.map(row => `<span>${esc(row.name)}<strong>${money.format(row.cents / 100)}</strong></span>`).join('')}</div><details><summary>See calculation</summary><p>${rule === 'food' ? esc(MyTripFamilySharing.foodSummary(snapshot.foodBands)) + '. Percentages are adult-equivalent food shares, not portions of the total bill. ' : ''}${rule === 'exact' ? 'Each family bears its entered actual charges.' : 'The shared amount is divided in proportion to the shares below.'}</p>${snapshot.allocations.map(row => `<p>${esc(row.name)}: ${rule === 'exact' ? 'actual charges' : `${rule === 'food' ? row.weight / 10 : row.weight} ${rule === 'food' ? 'food' : 'family'} share(s)`}${row.extraCents ? ' + ' + money.format(row.extraCents / 100) + ' family-specific charge' : ''} = <b>${money.format(row.cents / 100)}</b></p>`).join('')}<p>Paid by ${esc(form.elements.paidBy?.value || 'the selected payer')}. This credits their family’s payment total.</p></details>`;
       live.classList.remove('family-split-error');
+      return snapshot;
     } catch (error) {
       let message = error.message;
       if (rule === 'exact' && /add up/.test(message)) {
@@ -3950,7 +3954,7 @@ html body #dashboard #view .plan-card-actions>button:active{filter:brightness(.9
   }
   function expenseEntryPresets() { return [["Breakfast","Food"],["Lunch","Food"],["Dinner","Food"],["Taxi","Local travel"],["Hotel","Stay"],["Entry tickets","Activities"]]; }
   function recentExpensePresets(rows, defaults = expenseEntryPresets()) {
-    const allowed = new Set(["Food","Stay","Travel","Local travel","Activities","Shopping","Other"]);
+    const allowed = new Set(["Food","Stay","Cab / fuel / toll","Train","Flight","Train / flight","Travel","Local travel","Activities","Shopping","Other"]);
     const seen = new Set(defaults.map(([name]) => name.toLowerCase()));
     const results = [];
     for (const row of [...(Array.isArray(rows) ? rows : [])].reverse()) {
@@ -4098,9 +4102,318 @@ html body #dashboard #view .plan-card-actions>button:active{filter:brightness(.9
   function saveExpensePreferences(record) {
     try { const key = expensePreferenceKey(state); if (key) localStorage.setItem(key, JSON.stringify({ paidBy: record.paidBy, category: record.category })); } catch {}
   }
+  // Expense layout changes presentation only. Native fields remain the source of truth
+  // for draft recovery, receipt review, family allocations and the existing save API.
+  function entryDefaults() {
+    return { payer:'auto', limit:4, categories:'buttons', colors:true, presets:true,
+      recent:true, dates:true, again:true, remember:true, details:true, address:false };
+  }
+  function entryLayoutKey(trip=state.data?.trip) {
+    return 'mytrip.entry.layout.v1:' + JSON.stringify([state.demoMode?'demo':'live',String(trip?.tripId||'')]);
+  }
+  function readEntryLayout(trip) {
+    const settings=entryDefaults();
+    try {
+      const saved=JSON.parse(localStorage.getItem(entryLayoutKey(trip)));
+      if(saved) {
+        for(const key of Object.keys(settings)) if(typeof settings[key]==='boolean' && typeof saved[key]==='boolean') settings[key]=saved[key];
+        if(['auto','buttons','menu'].includes(saved.payer)) settings.payer=saved.payer;
+        if(saved.categories==='menu') settings.categories='menu';
+        if(Number.isInteger(saved.limit)&&saved.limit>=2&&saved.limit<=10) settings.limit=saved.limit;
+      }
+    } catch {}
+    return settings;
+  }
+  function editEntryLayout(form) {
+    if(!isAdmin() || !state.data?.trip || form?.dataset.saving==='1')return;
+    const key=entryLayoutKey(), initial=readEntryLayout(), modal=document.createElement('dialog');
+    modal.className='bill-layout';modal.setAttribute('aria-labelledby','billLayoutTitle');
+    const choose=(name,title,list)=>'<label>'+title+'<select name="'+name+'">'+list.map(([v,t])=>'<option value="'+v+'">'+t+'</option>').join('')+'</select></label>';
+    const switches=[['colors','Colour categories and payers'],['presets','Quick reasons'],['recent','Recent expenses'],['dates','Today and Yesterday shortcuts'],['details','Note and receipt'],['again','Save &amp; add another'],['remember','Remember my last payer and category'],['address','Show Address in stop details']];
+    modal.innerHTML='<form><header><h2 id="billLayoutTitle">Expense layout</h2><button type="button" data-dismiss aria-label="Close layout">×</button></header>'+
+      '<div class="layout-fields"><p>Administrator · '+esc(state.data.trip.name)+'<br>Saved for this trip on this device. The calculator is always available.</p>'+
+      choose('payer','Paid by',[['auto','Automatic'],['buttons','Coloured buttons in one row'],['menu','Dropdown']])+
+      choose('limit','Switch to dropdown above',Array.from({length:9},(_,i)=>[i+2,(i+2)+' payers']))+
+      choose('categories','Category',[['buttons','Buttons in one row'],['menu','Dropdown']])+
+      switches.map(([k,t])=>'<label class="bill-toggle"><span>'+t+'</span><input type="checkbox" name="'+k+'"></label>').join('')+
+      '<small>Show Address adds a large address view to itinerary stops. It is off by default.</small>'+
+      '<p role="alert" hidden></p></div><footer><button type="button" data-reset>Defaults</button><button type="submit">Save layout</button></footer></form>';
+    document.body.appendChild(modal);
+    const f=modal.querySelector('form'), fields=f.elements;
+    const preview=()=>{fields.limit.closest('label').hidden=fields.payer.value!=='auto'};
+    const fill=values=>{
+      for(const [k,v] of Object.entries(values)) if(typeof v==='boolean')fields[k].checked=v;else fields[k].value=v;
+      preview();
+    };
+    fill(initial);fields.payer.onchange=preview;
+    f.querySelector('[data-reset]').onclick=()=>fill(entryDefaults());
+    const close=()=>{modal.close?.();modal.remove()};
+    modal.addEventListener('close',()=>modal.remove());
+    modal.addEventListener('keydown',e=>e.stopPropagation());
+    f.querySelector('[data-dismiss]').onclick=close;
+    f.onsubmit=e=>{
+      e.preventDefault();e.stopPropagation();
+      if(!isAdmin()||key!==entryLayoutKey()||form?.dataset.saving==='1')return close();
+      const prefs={payer:fields.payer.value,limit:Number(fields.limit.value),categories:fields.categories.value};
+      for(const [k] of switches)prefs[k]=fields[k].checked;
+      try {
+        localStorage.setItem(key,JSON.stringify(prefs));
+        if(!prefs.remember&&expensePreferenceKey(state)) localStorage.removeItem(expensePreferenceKey(state));
+      }catch{
+        const error=f.querySelector('[role=alert]');error.hidden=false;error.textContent='Could not save settings. Check device storage and retry.';return;
+      }
+      close();
+      if(form?.isConnected){ form.applyEntryLayout?.();fitEntrySheet(); }
+      if(!form || initial.address!==prefs.address)render();
+      if(!form)toast('Layout saved on this device');
+    };
+    if(modal.showModal)modal.showModal();else modal.open=true;
+  }
+
+  function displayExpenseTotal(form,valid,amount) {
+    const submit=form.querySelector('.expense-entry-actions .quick-expense-save, .quick-public-actions .quick-expense-save');
+    if(!submit||form.dataset.saving==='1')return;
+    const label=form.id==='quickExpenseForm' && quickExpenseEditId?'Save correction':'Save expense';
+    const currency=form.id==='quickExpenseForm'?quickExpenseInfo?.trip?.currency:'';
+    const value=valid?(currency&&currency!=='INR'?currency+' '+amount.toLocaleString('en-IN',{maximumFractionDigits:2}):money.format(amount)):'';
+    if(submit.textContent===label+(value?' · '+value:'')&&(!value||submit.querySelector('strong')))return;
+    submit.textContent=label;
+    if(value) {
+      const dot=document.createElement('span'),total=document.createElement('strong');
+      dot.className='bill-dot';dot.textContent=' · ';dot.setAttribute('aria-hidden','true');
+      total.textContent=value;submit.append(dot,total);
+    }
+  }
+  function showBillShares(form,groups,split) {
+    const panel=form.querySelector('.bill-shares');
+    if(!panel)return;
+    const field=form.elements.amount, amount=Number(field.value), valid=amount>0&&Number.isFinite(amount)&&field.validity.valid;
+    panel.hidden=true;panel.replaceChildren();form.classList.remove('bill-inline-shares');
+    if(!valid||!groups.length)return;
+    const selected=[...form.querySelectorAll('[name=sharedUnit]:checked')].map(input=>groups[Number(input.value)]).filter(Boolean);
+    if(!selected.length){panel.textContent='Choose who shares this bill';panel.hidden=false;return}
+    let rows;
+    if(form.dataset.familyPrepared){
+      const live=form.querySelector('.family-split-live');
+      if(!split){panel.textContent=live?.textContent||'Check the split';panel.hidden=false;return;}
+      rows=split.allocations.map(row=>[row.lead,row.cents/100]);
+      if(split.rule==='food'){
+        const ages=new Set();
+        for(const row of split.allocations)for(const name of row.members){
+          const key=MyTripFamilySharing.key(name),p=split.profiles[key];
+          if(p?.kind==='child'&&!split.excluded.includes(key))ages.add(p.age);
+        }
+        const summary=live.querySelector('summary');
+        if(summary && ages.size && ages.size<=3){
+          const note=document.createElement('span');note.className='bill-weights';
+          note.textContent=[...ages].sort((a,b)=>a-b).map(age=>{
+            const band=split.foodBands.find(b=>b.maxAge===null||age<=b.maxAge);
+            return 'Age '+age+' at '+band.percent+'%';
+          }).join(' · ');
+          summary.prepend(note);
+        }
+      }
+    }else{
+      const units=selected.map(members=>({members}));
+      rows=expenseShareAllocations({amount},units).map(row=>[row.unit.members[0],row.amount]);
+    }
+    if(rows.length<=3 && rows.reduce((n,r)=>n+r[0].length,0)<=32){
+      form.classList.add('bill-inline-shares');
+      for(const [name,share] of rows) {
+        const part=document.createElement('span'),num=document.createElement('b');
+        part.textContent=name+' ';num.textContent=money.format(share);part.append(num);panel.append(part);
+      }
+    }else{
+      const kind=selected.some(group=>group.length>1)?'families':'travellers';
+      const even=rows.length>1&&rows.every(r=>r[1]===rows[0][1]);
+      panel.textContent=rows.length+' '+kind+' · '+(even?money.format(rows[0][1])+' each':split?familyRuleLabel(split.rule):'Equal shares');
+    }
+    panel.hidden=false;
+  }
+
+  function addBillKeypad(form) {
+    const calc=form.querySelector('.entry-calculator');
+    if(!calc)return;
+    const input=calc.querySelector('input'),msg=calc.querySelector('[role=status]'),hint=msg.textContent;
+    calc.querySelector('summary').insertAdjacentHTML('beforeend','<span>Calculator</span>');
+    const pad=document.createElement('div');
+    pad.className='bill-keypad';
+    for(const key of ['C','(',')','⌫','7','8','9','÷','4','5','6','×','1','2','3','−','0','.','=','+']){
+      const button=document.createElement('button'); button.type='button';button.textContent=key;
+      if(key==='C'||key==='⌫')button.setAttribute('aria-label',key==='C'?'Clear calculation':'Backspace');
+      if(!/^[0-9.]$/.test(key))button.className='operator';
+      button.onclick=()=>{
+        if(key==='C')input.value='';
+        else if(key==='⌫'){
+          const end=input.selectionEnd;
+          const start=input.selectionStart===end?Math.max(0,end-1):input.selectionStart;
+          input.setRangeText('',start,end,'end');
+        }else if(key==='='){
+          try{input.value=String(expenseAmountFromExpression(input.value.replaceAll('×','*').replaceAll('÷','/').replaceAll('−','-')))}
+          catch(error){msg.textContent=error.message;return}
+        }else if(input.value.length<120)input.setRangeText(key,input.selectionStart,input.selectionEnd,'end');
+        input.dispatchEvent(new Event('input',{bubbles:true}));
+      };
+      pad.append(button);
+    }
+    input.addEventListener('input',()=>{
+      if(!input.value){msg.textContent=hint;return}
+      try{msg.textContent='= '+money.format(expenseAmountFromExpression(input.value.replaceAll('×','*').replaceAll('÷','/').replaceAll('−','-')))}
+      catch{msg.textContent='Finish the calculation, then choose Use amount.'}
+    });
+    if(matchMedia('(pointer: coarse)').matches)input.inputMode='none';
+    msg.after(pad);
+  }
+
+  function setupBillChoices(form,quick=false) {
+    const fields=form.elements,category=fields.category;
+    if(!category||form.applyEntryLayout)return;
+    const native=category.closest('label'),amount=form.querySelector('.entry-amount-tools');
+    if(!native||!amount)return;
+    form.classList.add('bill-ui');
+    const area=document.createElement('div'),strip=document.createElement('div');
+    area.className='bill-categories';strip.className='bill-options';
+    strip.setAttribute('role','group');strip.setAttribute('aria-label','Category');
+    const titles=['Food','Stay','Cab','Train','Flight','Other'];
+    const values=['Food','Stay','Cab / fuel / toll','Train','Flight','Other'];
+    const icons=["M4 3v6q0 3 3 3t3-3V3M7 3v18M19 3q-5 1-5 11h5m0-11v18", "M3 19V5m0 11h18v3m0-3v-5q0-2-3-2h-6v7M9 10a2 2 0 1 1-4 0 2 2 0 1 1 4 0", "M3 17v3h3v-3m12 0v3h3v-8l-3-7H6l-3 7v5h18M4 11h16M7 14h1m8 0h1", "M8 3h8q3 0 3 3v9q0 3-3 3H8q-3 0-3-3V6q0-3 3-3M5 11h14m-7-8v8M8 15h1m6 0h1m-7 3-3 3m9-3 3 3", "M21 3q2 2-1 5l-4 4 2 7-2 2-4-6-5 4v2l-1 1-4-4 1-1h2l4-5-6-4 2-2 7 2 4-4q3-3 5-1Z", "M6 12a1 1 0 1 1-2 0 1 1 0 1 1 2 0M13 12a1 1 0 1 1-2 0 1 1 0 1 1 2 0M20 12a1 1 0 1 1-2 0 1 1 0 1 1 2 0"];
+    const pick=value=>{
+      category.value=value;
+      category.dispatchEvent(new Event('change',{bubbles:true}));
+    };
+    values.forEach((value,i)=>{
+      const b=document.createElement('button');b.type='button';b.dataset.billCategory=value;
+      b.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.9" aria-hidden="true"><path d="'+icons[i]+'"/></svg>'+titles[i];
+      b.onclick=()=>{if(i!==5||values.slice(0,5).includes(category.value))pick(value);else native.querySelector('select').focus()};
+      strip.appendChild(b);
+    });
+    const payer=form.querySelector('.entry-payer-choices'),payers=payer?.querySelector('.entry-choice-strip');
+    const when=native.parentElement;
+    when.classList.add('bill-date');
+    const heading=document.createElement('div');heading.className='bill-caption';heading.textContent='Category';
+    native.firstChild.textContent='Category';
+    amount.after(area);
+    area.append(heading,strip,native);
+    if(payer){
+      area.after(payer);
+      [...payers.children].forEach((b,i)=>{
+        const name=b.textContent.trim();
+        b.title=name;b.setAttribute('data-color',String(i%6));b.dataset.initial=Array.from(name)[0]?.toUpperCase()||'';
+      });
+    }
+    const sync=()=>{
+      const menu=area.dataset.menu==='1',index=category.value==='Local travel'?2:values.indexOf(category.value);
+      const more=index<0||index===5;
+      native.hidden=!(menu||more);
+      native.firstChild.textContent=menu?'Category':'More categories';
+      [...strip.children].forEach((b,i)=>b.setAttribute('aria-pressed',String(i===(more?5:index))));
+      if(payer) {
+        const show= payer.dataset.menu==='1'||!fields.paidBy.value;
+        payers.hidden=show;
+        fields.paidBy.classList.toggle('entry-native-choice',!show);
+        fields.paidBy.tabIndex=show?0:-1;
+        const chosen=payers.querySelector('[aria-pressed=true]');
+        if(!show&&chosen && (chosen.offsetLeft<payers.scrollLeft||chosen.offsetLeft+chosen.offsetWidth>payers.scrollLeft+payers.clientWidth))
+          payers.scrollLeft=chosen.offsetLeft-(payers.clientWidth-chosen.offsetWidth)/2;
+      }
+    };
+    const disclosure=form.querySelector('.quick-expense-share-disclosure');
+    const method=form.querySelector('.family-method');
+    if(method && !quick){
+      method.firstChild.textContent='Split this bill';
+      when.append(method);
+      when.after(form.querySelector('.family-actual-fields'),form.querySelector('.family-split-live'),disclosure);
+    }else if(disclosure&&!quick){
+      disclosure.querySelector('summary b').textContent='Split this bill';
+      when.append(disclosure);
+    }
+    if(!quick) {
+      const shares=document.createElement('button');shares.type='button';shares.hidden=true;shares.className='bill-shares';
+      shares.setAttribute('aria-live','polite');shares.title='Review sharing';
+      shares.onclick=()=>{
+        const live=form.querySelector('.family-split-live');
+        const dest=fields.familySplitRule?.value==='exact'?form.querySelector('.family-actual-fields'):live||disclosure;
+        if(!dest)return;
+        if(dest===disclosure)disclosure.open=true;
+        else if(dest===live&&live.querySelector('details'))live.querySelector('details').open=true;
+        dest.scrollIntoView({block:'center'});
+      };
+      form.querySelector('.expense-entry-actions').append(shares);
+      if(isAdmin()){
+        const button=document.createElement('button');button.type='button';
+        button.className='bill-settings';button.textContent='Layout';button.setAttribute('aria-label','Expense layout');
+        button.onclick=()=>editEntryLayout(form);
+        $('#modalTitle').append(button);
+      }
+    }
+    addBillKeypad(form);
+    form.applyEntryLayout=()=>{
+      const layout=readEntryLayout(quick?quickExpenseInfo?.trip:state.data?.trip);
+      const menu=layout.categories==='menu';
+      strip.hidden=heading.hidden=menu;area.dataset.menu=menu?'1':'0';
+      if(payer)payer.dataset.menu=(layout.payer==='menu'||(layout.payer==='auto'&&payers.children.length>layout.limit))?'1':'0';
+      form.classList.toggle('bill-neutral',!layout.colors);
+      const toggle=(sel,visible)=>{const el=form.querySelector(sel);if(el)el.hidden=!visible};
+      toggle('.entry-date-shortcuts',layout.dates);
+      if(!quick){
+        toggle('.expense-entry-scroll > .expense-preset-strip',layout.presets);
+        toggle('.expense-recent-presets',layout.recent);
+        toggle('.plan-extra-fields',layout.details||fields.notes?.value||receiptFileByForm.has(form));
+        toggle('[data-again]',layout.again);
+        form.classList.toggle('bill-one-action',!layout.again);
+      }
+      sync();
+    };
+    form.addEventListener('input',sync);form.addEventListener('change',sync);
+    form.addEventListener('click',event=>{
+      if(event.target.closest('[data-expense-preset]')){
+        sync();updateExpenseSharePreview(form);
+      }
+    });
+    form.applyEntryLayout();
+    if(!quick)updateExpenseSharePreview(form);
+  }
+
+  function stopTitleButton(item, title) {
+    if(!item.place || !readEntryLayout().address)return esc(title);
+    return '<button class="trip-stop-name" type="button" data-stop-details="'+esc(item.id)+'">'+esc(title)+' <span aria-hidden="true">›</span></button>';
+  }
+  function tripStopDetails(id) {
+    if(!canViewItinerary()||!readEntryLayout().address)return;
+    const item=state.data.itinerary.find(r=>String(r.id)===id);
+    if(!item?.place)return;
+    const address=String(item.place), destination=String(state.data.trip.destination||'');
+    const query=[address,destination&&!address.toLowerCase().includes(destination.toLowerCase())?destination:''].filter(Boolean).join(', ');
+    const link='<a target="_blank" rel="noopener noreferrer" href="https://www.google.com/maps/dir/?api=1&amp;destination='+encodeURIComponent(query)+'">Navigate ↗</a>';
+    const key=entryLayoutKey()+':stop:'+JSON.stringify([id,address]);
+    let info={};
+    try{info=JSON.parse(localStorage.getItem(key))||{}}catch{}
+    const number=String(info.phone||'').replace(/[\s().-]/g,'');
+    const tel=/^\+?\d{6,15}$/.test(number)?'<a href="tel:'+number+'">Call destination</a>':'';
+    const editor=isAdmin()?'<details><summary>Edit address details</summary><form><label>Local name or landmark<input maxlength="125" dir="auto" value="'+esc(info.local||'')+'"></label><label>Destination phone (optional)<input type="tel" maxlength="25" value="'+esc(info.phone||'')+'"></label><small>These details stay on this device for this stop.</small><button type="submit">Save details</button></form></details>':'';
+    showModal('Stop details','<section class="trip-stop-view"><div data-stop-main><small>'+esc(displayDate(item.date))+' · '+esc(displayTime(item.time)||'Any time')+'</small><h2>'+esc(item.title)+'</h2><p>'+esc(query)+'</p><div>'+link+'<button type="button" data-address>Show Address</button></div>'+editor+'</div><div data-stop-big hidden><button type="button" data-address-back>‹ Stop details</button><div dir="auto"><strong>'+esc(info.local||'')+'</strong><h2>'+esc(item.title)+'</h2><p>'+esc(query)+'</p></div><div>'+link+tel+'</div></div></section>');
+    const panel=$('#modalBody .trip-stop-view');
+    const toggle=large=>{
+      panel.querySelector('[data-stop-main]').hidden=large;panel.querySelector('[data-stop-big]').hidden=!large;
+      panel.querySelector(large?'[data-address-back]':'[data-address]').focus();
+    };
+    panel.querySelector('[data-address]').onclick=()=>toggle(true);
+    panel.querySelector('[data-address-back]').onclick=()=>toggle(false);
+    const edit=panel.querySelector('form');
+    if(edit)edit.onsubmit=e=>{
+      e.preventDefault();if(!isAdmin()||!readEntryLayout().address)return;
+      const [local,phone]=edit.querySelectorAll('input');
+      const n=phone.value.trim().replace(/[\s().-]/g,'');
+      if(phone.value.trim()&&!/^\+?\d{6,15}$/.test(n)){phone.setCustomValidity('Use 6 to 15 digits or leave blank.');phone.oninput=()=>phone.setCustomValidity('');phone.reportValidity();return;}
+      try{localStorage.setItem(key,JSON.stringify({local:local.value.trim(),phone:n}));}catch{return toast('Could not save on this device.',true)}
+      tripStopDetails(id);
+    };
+  }
+
+
   function mtExpenseSheet() {
-    const last = readExpensePreferences();
-    const categories = ["Food", "Stay", "Cab / fuel / toll", "Train / flight", "Travel", "Local travel", "Activities", "Shopping", "Other"];
+    const last = readEntryLayout().remember ? readExpensePreferences() : {};
+    const categories = ["Food", "Stay", "Cab / fuel / toll", "Train", "Flight", "Train / flight", "Travel", "Local travel", "Activities", "Shopping", "Other"];
     const members = visibleTripMembers(), payers = members.length ? members : [{ name: state.currentUser }];
     const payer = payers.some(member => member.name === last.paidBy) ? last.paidBy : payers.some(member => member.name === state.currentUser) ? state.currentUser : payers[0].name;
     const presets = currentExpensePresets();
@@ -4141,13 +4454,15 @@ html body #dashboard #view .plan-card-actions>button:active{filter:brightness(.9
     $("#modalTitle").appendChild(trip);
     prepareExpenseSharing(form);
     bindQuickExpenseEntry(form);
-    watchExpenseDraft(form);
     const footer = form.querySelector(".expense-entry-actions");
     const scroll = document.createElement("div");
     scroll.className = "expense-entry-scroll";
     while (form.firstChild && form.firstChild !== footer) scroll.appendChild(form.firstChild);
     form.insertBefore(scroll, footer);
     form.classList.add("mobile-expense-entry");
+    setupBillChoices(form);
+    watchExpenseDraft(form);
+    if(form.elements.notes?.value) form.applyEntryLayout?.();
     const { amount, label } = form.elements;
     // The keyboard's Next key should never submit a partially entered bill.
     amount.addEventListener("keydown", event => {
@@ -4645,7 +4960,7 @@ html body #dashboard #view .plan-card-actions>button:active{filter:brightness(.9
 
 
   function renderExpenseRowEditor(expense) {
-    const categories = ["Food", "Stay", "Cab / fuel / toll", "Train / flight", "Travel", "Local travel", "Activities", "Shopping", "Other"];
+    const categories = ["Food", "Stay", "Cab / fuel / toll", "Train", "Flight", "Train / flight", "Travel", "Local travel", "Activities", "Shopping", "Other"];
     if (expense.category && !categories.includes(expense.category)) categories.push(expense.category);
     const payers = [...new Set([...visibleTripMembers().map((member) => member.name), expense.paidBy, state.currentUser || "Traveller"].filter(Boolean))];
     return `<form class="expense-row expense-row-editing" data-expense-row-form="${esc(expense.id)}"><label><small>DESCRIPTION</small><input name="label" maxlength="180" value="${esc(expense.label)}" required></label><label><small>DATE</small><input name="date" type="date" value="${esc(expense.date)}" required></label><label><small>CATEGORY</small><select name="category">${categories.map((category) => `<option ${category === expense.category ? "selected" : ""}>${esc(category)}</option>`).join("")}</select></label><label><small>PAID BY</small><select name="paidBy" required>${payers.map((payer) => `<option ${payer === expense.paidBy ? "selected" : ""}>${esc(payer)}</option>`).join("")}</select></label><label><small>AMOUNT</small><input name="amount" type="number" min="0.01" step="0.01" value="${esc(expense.amount)}" required></label><span class="expense-row-actions editing"><button class="save" type="submit">Save row</button><button type="button" data-cancel-expense-row>Cancel</button></span></form>`;
@@ -5394,7 +5709,7 @@ html body #dashboard #view .plan-card-actions>button:active{filter:brightness(.9
     const amountInfo = importAmountInfo(line);
     let label = "", category = "", paidBy = "", date = "";
     if (parts.length > 1) {
-      const categories = ["Food", "Stay", "Cab / fuel / toll", "Train / flight", "Travel", "Local travel", "Activities", "Shopping", "Other"];
+      const categories = ["Food", "Stay", "Cab / fuel / toll", "Train", "Flight", "Train / flight", "Travel", "Local travel", "Activities", "Shopping", "Other"];
       const people = visibleTripMembers().map((member) => String(member.name || "").trim()).filter(Boolean);
       const leftovers = [];
       parts.forEach((part) => {
@@ -5493,7 +5808,7 @@ html body #dashboard #view .plan-card-actions>button:active{filter:brightness(.9
     const status = !item.allowed ? "Not allowed for this account" : !item.valid ? (item.kind === "expenses" ? "Amount not recognised" : "Plan title or date not recognised") : item.duplicate ? "Possible duplicate — left unticked" : "Ready to import";
     const common = `<label class="import-pick"><input type="checkbox" data-import-pick ${checked} ${disabled ? "disabled" : ""}><span>${item.kind === "expenses" ? "₹ EXPENSE" : "▦ ITINERARY"}</span></label><em class="import-status ${disabled ? "error" : item.duplicate ? "warn" : "ok"}">${esc(status)}</em><small class="import-source">${esc(item.raw)}</small>`;
     if (item.kind === "expenses") {
-      const categories = ["Food", "Stay", "Cab / fuel / toll", "Train / flight", "Travel", "Local travel", "Activities", "Shopping", "Other"];
+      const categories = ["Food", "Stay", "Cab / fuel / toll", "Train", "Flight", "Train / flight", "Travel", "Local travel", "Activities", "Shopping", "Other"];
       const payers = [...new Set([...visibleTripMembers().map((member) => member.name), item.record.paidBy, importDefaultPayer()].filter(Boolean))];
       return `<article class="text-import-row expense" data-import-row data-import-kind="expenses" data-import-index="${previewIndex}"><header>${common}</header><div class="text-import-fields"><label>Date<input data-import-field="date" type="date" value="${esc(item.record.date)}" required></label><label class="wide">Description<input data-import-field="label" value="${esc(item.record.label)}" maxlength="180" required></label><label>Category<select data-import-field="category">${categories.map((value) => `<option ${value === item.record.category ? "selected" : ""}>${value}</option>`).join("")}</select></label><label>Paid by<select data-import-field="paidBy">${payers.map((value) => `<option ${value === item.record.paidBy ? "selected" : ""}>${esc(value)}</option>`).join("")}</select></label><label>Amount (₹)<input data-import-field="amount" type="number" min="0.01" step="0.01" value="${esc(item.record.amount || "")}" required></label></div></article>`;
     }
@@ -5660,6 +5975,7 @@ html body #dashboard #view .plan-card-actions>button:active{filter:brightness(.9
   function handleViewClick(event) {
     const button = event.target.closest("button,[data-map]");
     if (!button || !$("#view").contains(button)) return;
+    if(button.hasAttribute('data-stop-details')) return tripStopDetails(button.dataset.stopDetails);
     if (button.hasAttribute("data-ex-add-menu")) return openQuickAddSheet();
     if (button.dataset.safetyKind) return openSafetyReport(button.dataset.safetyKind, button.dataset.safetyId || "");
     if (button.dataset.moneyView) { state.expenseView = button.dataset.moneyView; return setTab("expenses"); }
@@ -8068,6 +8384,7 @@ html body #dashboard #view .plan-card-actions>button:active{filter:brightness(.9
             else if (control.type!=="file") control.value=saved[0];
           }
           if (draft.attempt && typeof draft.attempt.id==="string" && typeof draft.attempt.signature==="string") expenseAttemptByForm.set(form,draft.attempt);
+          if(form.dataset.familyPrepared && values.has("familySplitRule") && form.elements.familySplitRule.value !== MyTripFamilySharing.suggested(form.elements.category.value,familyFormContext(form).settings)) form.dataset.familyManualRule="1";
           form.dispatchEvent(new Event("change",{bubbles:true}));
           const note=document.createElement("p"); note.className="form-help"; note.textContent="Draft restored from this device. Review before saving. Receipt photos must be attached again. ";
           const discard=document.createElement("button"); discard.type="button"; discard.textContent="Discard draft";
@@ -8179,7 +8496,7 @@ html body #dashboard #view .plan-card-actions>button:active{filter:brightness(.9
       else render();
       hydrateShell(); updatePrintArea();
       if (type === "expense") {
-        saveExpensePreferences(record);
+        if(readEntryLayout().remember) saveExpensePreferences(record);
         if (again) startNextExpense(record);
         if (!receiptWarning && !(state.data.settlements || []).length) {
           if (!again) toast(`${money.format(record.amount)} expense saved · Paid by ${record.paidBy}`);
@@ -8993,12 +9310,12 @@ html body #dashboard #view .plan-card-actions>button:active{filter:brightness(.9
   }
 
   function updateExpenseSharePreview(form, groups = shareUnits(), familyKnown = true) {
-    if (form.dataset.familyPrepared) updateFamilyExpensePreview(form, groups);
+    const split = form.dataset.familyPrepared ? updateFamilyExpensePreview(form, groups) : null;
     const field = form.elements.amount;
     const amount = Number(field?.value || 0);
     const valid = amount > 0 && Number.isFinite(amount) && field.validity.valid;
-    const save = form.querySelector(".expense-entry-actions .quick-expense-save");
-    if (save && form.dataset.saving !== "1") save.textContent = valid ? `Save ${money.format(amount)}` : "Save expense";
+    displayExpenseTotal(form,valid,amount);
+    showBillShares(form,groups,split);
     const preview = form.querySelector(".quick-expense-share-preview"); if (!preview) return;
     const picked = new Set(new FormData(form).getAll("sharedUnit").map(Number));
     const shareLabel = form.querySelector(".quick-expense-share-disclosure>summary small");
@@ -9040,7 +9357,7 @@ html body #dashboard #view .plan-card-actions>button:active{filter:brightness(.9
     if (actions && !form.querySelector(".entry-paid-view")) actions.insertAdjacentHTML("beforebegin", renderExpensePaidView(state.data.expenses));
     form.addEventListener("change", () => updateExpenseSharePreview(form, groups));
     form.addEventListener("input", event => {
-      if (["amount","foreignAmount","fxRate"].includes(event.target.name)) updateExpenseSharePreview(form, groups);
+      if (["amount","foreignAmount","fxRate","label"].includes(event.target.name) || /^family(Exact|Extra)_/.test(event.target.name)) updateExpenseSharePreview(form, groups);
     });
     prepareFamilyExpense(form, record);
     updateExpenseSharePreview(form, groups);
@@ -9123,7 +9440,7 @@ html body #dashboard #view .plan-card-actions>button:active{filter:brightness(.9
   function renderQuickExpensePublic() {
     const slot = $("#quickExpenseContent"); if (!slot || !quickExpenseInfo) return;
     const info = quickExpenseInfo, tripWide = Boolean(info.pass?.tripWide), current = quickExpenseEditId ? (info.recent || []).find((item) => String(item.id) === String(quickExpenseEditId)) : null;
-    const categories = info.categories || ["Food", "Stay", "Cab / fuel / toll", "Train / flight", "Travel", "Local travel", "Activities", "Shopping", "Other"];
+    const categories = [...new Set([...(info.categories || []), "Food", "Stay", "Cab / fuel / toll", "Train", "Flight", "Train / flight", "Travel", "Local travel", "Activities", "Shopping", "Other"])];
     const historyLabel = Number(info.pass?.recentLimit) === 0 ? "All entries from this link" : `Latest ${Number(info.pass?.recentLimit || 5)} entries from this link`;
     const editPolicy = info.pass?.allowEdit ? `Correction allowed for ${Number(info.pass.editMinutes || 0)} minutes after saving` : "Past entries are view only";
     const recent = (info.recent || []).map((item) => {
@@ -9142,6 +9459,7 @@ html body #dashboard #view .plan-card-actions>button:active{filter:brightness(.9
       quickForm.addEventListener("change", updateQuickExpenseSharePreview.bind(null, quickForm));
       quickForm.elements.amount?.addEventListener("input", () => updateQuickExpenseSharePreview(quickForm));
       updateQuickExpenseSharePreview(quickForm);
+      setupBillChoices(quickForm,true);
       watchExpenseDraft(quickForm);
     }
     slot.querySelectorAll(".quick-expense-recent-row").forEach((element, index) => {

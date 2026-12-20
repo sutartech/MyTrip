@@ -249,7 +249,7 @@ test("Quick Add → expense → parse → review applies only to draft, not back
     const review = app.document.querySelector(".bill-scan-review");
     review.dispatchEvent(new app.win.Event("submit", { bubbles: true, cancelable: true }));
     assert.equal(form.elements.amount.value, "1050"); assert.equal(form.elements.label.value, "SEA VIEW CAFE"); assert.equal(form.elements.date.value, "2026-10-25"); assert.equal(form.elements.paidBy.value, payer);
-    assert.equal(form.querySelector(".quick-expense-save").textContent,"Save ₹1,050");
+    assert.equal(form.querySelector(".quick-expense-save").textContent,"Save expense · ₹1,050");
     assert.equal(form.querySelector(".expense-each"),null);
     assert.equal(app.document.querySelector(".bill-scan-layer"), null);
     assert.equal(app.requests.filter(url => /script\.google/.test(url)).length, 0);
@@ -431,8 +431,8 @@ test("Account mobile expenses use native table rows with separate amount, payer 
  }finally{app.dispose();}
 });
 
-test("Login Quick Add expense shows sharing immediately after payer and updates selection", async () => {
- const app=setup();try{app.win.matchMedia=query=>({matches:query==='(max-width: 760px)',addEventListener(){},removeEventListener(){},addListener(){}});app.document.querySelector('#previewDemoButton').click();await tick();(app.document.querySelector('[data-open-admin-trip="GOA26"]')||app.document.querySelector('[data-open-admin-trip]')).click();await tick();app.document.querySelector('#globalQuickAdd').click();await tick();app.document.querySelector('[data-quick-add="expense"]').click();await tick();const form=app.document.querySelector('#modalBody [data-form="expense"]');assert.ok(form);const picker=form.querySelector('.quick-expense-share-disclosure');assert.ok(picker);assert.equal(picker.open,false);assert.equal(form.elements.paidBy.closest('.entry-payer-choices').nextElementSibling,picker);const choices=[...picker.querySelectorAll('[name="sharedUnit"]')];assert.ok(choices.length>1);assert.ok(choices.every(c=>c.checked));choices.forEach((c,i)=>c.checked=i===0);choices[0].dispatchEvent(new app.win.Event('change',{bubbles:true}));assert.match(picker.querySelector('summary small').textContent,/only$/);assert.equal(picker.dataset.sharingKind,'one');assert.equal(form.querySelectorAll('.quick-expense-share-disclosure').length,1);assert.equal(app.errors.length,0,app.errors.map(e=>e.message).join('\n'));}finally{app.dispose();}
+test("Login Quick Add expense pairs sharing with date and updates selection", async () => {
+ const app=setup();try{app.win.matchMedia=query=>({matches:query==='(max-width: 760px)',addEventListener(){},removeEventListener(){},addListener(){}});app.document.querySelector('#previewDemoButton').click();await tick();(app.document.querySelector('[data-open-admin-trip="GOA26"]')||app.document.querySelector('[data-open-admin-trip]')).click();await tick();app.document.querySelector('#globalQuickAdd').click();await tick();app.document.querySelector('[data-quick-add="expense"]').click();await tick();const form=app.document.querySelector('#modalBody [data-form="expense"]');assert.ok(form);const picker=form.querySelector('.quick-expense-share-disclosure');assert.ok(picker);assert.equal(picker.open,false);assert.equal(form.elements.date.closest('label').nextElementSibling,picker);assert.equal(form.querySelector('.bill-categories').nextElementSibling,form.elements.paidBy.closest('.entry-payer-choices'));const choices=[...picker.querySelectorAll('[name="sharedUnit"]')];assert.ok(choices.length>1);assert.ok(choices.every(c=>c.checked));choices.forEach((c,i)=>c.checked=i===0);choices[0].dispatchEvent(new app.win.Event('change',{bubbles:true}));assert.match(picker.querySelector('summary small').textContent,/only$/);assert.equal(picker.dataset.sharingKind,'one');assert.equal(form.querySelectorAll('.quick-expense-share-disclosure').length,1);assert.equal(app.errors.length,0,app.errors.map(e=>e.message).join('\n'));}finally{app.dispose();}
 });
 
 test("Traveller directory lists profiles below collapsed help and supports search and clear", async () => {
@@ -1029,7 +1029,7 @@ test("Quick entry keeps share amounts out of the form and opens the next bill wi
     assert.equal(q(".quick-expense-save").textContent,"Save expense");
     set("1200");
     assert.equal(q(".expense-each"),null);
-    assert.equal(q(".quick-expense-save").textContent,"Save ₹1,200");
+    assert.equal(q(".quick-expense-save").textContent,"Save expense · ₹1,200");
     const enter=new a.win.KeyboardEvent("keydown",{key:"Enter",bubbles:true,cancelable:true});
     amount.dispatchEvent(enter);
     assert.ok(enter.defaultPrevented);
@@ -1052,7 +1052,7 @@ test("Quick entry keeps share amounts out of the form and opens the next bill wi
     next.elements.amount.value="15";
     next.elements.amount.dispatchEvent(new a.win.Event("input",{bubbles:true}));
     assert.equal(q(".expense-trip-name").textContent,"Goa Escape");
-    assert.equal(q(".quick-expense-save").textContent,"Save ₹15");
+    assert.equal(q(".quick-expense-save").textContent,"Save expense · ₹15");
     assert.deepEqual(a.errors,[]);
   }finally{a.dispose();}
 });
@@ -1079,7 +1079,7 @@ test("Choosing a recent item closes the picker and keeps the new amount and paye
     assert.equal(label.value,item.textContent);
     assert.equal(amount.value,"99.99");
     assert.equal(paidBy.value,payer);
-    assert.equal(q(".quick-expense-save").textContent,"Save ₹99.99");
+    assert.equal(q(".quick-expense-save").textContent,"Save expense · ₹99.99");
     q(".quick-expense-save").click(); await tick();
     assert.ok(q("#modal").classList.contains("hidden"));
     assert.ok(q("#toast").textContent.includes("₹99.99 expense saved · Paid by "+payer));

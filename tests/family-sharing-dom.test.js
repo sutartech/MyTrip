@@ -104,3 +104,92 @@ test('Custom food rules are reflected in no-login quick entry and rule changes a
   h.state.accessRole='viewer';h.openSplitMembers();assert.equal(d.querySelector('#splitForm'),null);h.openFoodRecalculate();assert.equal(d.querySelector('#foodRecalculateForm'),null);assert.match(d.querySelector('#toast').textContent,/administrator/);assert.deepEqual(f.errors,[]);
  }finally{f.close();}
 });
+
+for(const phone of [false,true])test(`Expense controls, layout and calculator preserve the underlying bill (${phone?'phone':'desktop'})`, async()=>{
+ const f=await fixture(phone),{h,w,d,change,submit}=f;
+ try {
+  h.showAddModal('expense');
+  const form=d.querySelector('[data-form=expense]'),q=s=>form.querySelector(s),fields=form.elements;
+  const category=name=>q('[data-bill-category="'+name+'"]').click();
+  const shares=()=>Array.from(form.querySelectorAll('.bill-shares b'),item=>item.textContent);
+  assert.equal(form.dataset.expenseBaseline,JSON.stringify(Array.from(new w.FormData(form)).filter(([,v])=>typeof v==='string')));
+  assert.equal(q('.entry-choice-strip').hidden,true);
+  assert.equal(form.querySelectorAll('[data-bill-category]').length,6);
+  q('[data-expense-preset="1"]').click();
+  q('.entry-calculator summary').click();
+  for(const key of ['3','0','0','×','2'])Array.from(form.querySelectorAll('.bill-keypad button')).find(b=>b.textContent===key).click();
+  assert.equal(fields.amount.value,'');
+  q('[data-use-calculation]').click();
+  assert.equal(fields.amount.value,'600');
+  assert.equal(q('.quick-expense-save').textContent,'Save expense · ₹600');
+  assert.deepEqual(shares(),['₹240','₹360']);
+  d.querySelector('.bill-settings').click();
+  const layout=d.querySelector('.bill-layout form');
+  layout.elements.limit.value='6';layout.elements.again.checked=false;layout.elements.address.checked=true;submit(layout);
+  assert.equal(q('.entry-choice-strip').hidden,false);
+  assert.equal(q('[data-again]').hidden,true);
+  assert.equal(fields.label.value,'Lunch');assert.equal(fields.amount.value,'600');
+  q('[data-entry-payer="B wife"]').click();
+  assert.equal(fields.paidBy.value,'B wife');
+  for(const name of ['Stay','Cab / fuel / toll']){
+   category(name);assert.equal(fields.familySplitRule.value,'equal');assert.deepEqual(shares(),['₹300','₹300']);
+  }
+  for(const name of ['Train','Flight']){
+   category(name);assert.equal(fields.familySplitRule.value,'exact');assert.equal(q('.family-actual-fields').hidden,false);
+  }
+  fields.familyExact_0.value='100';fields.familyExact_1.value='500';change(fields.familyExact_1);
+  assert.deepEqual(shares(),['₹100','₹500']);
+  category('Other');assert.equal(fields.category.closest('label').hidden,false);
+  category('Food');assert.equal(q('.family-actual-fields').hidden,true);
+  assert.deepEqual(shares(),['₹240','₹360']);
+  h.showAddModal('expense');
+  assert.equal(d.querySelector('.entry-choice-strip').hidden,false);
+  d.querySelector('.bill-settings').click();
+  const reset=d.querySelector('.bill-layout form');
+  reset.querySelector('[data-reset]').click();submit(reset);
+  assert.equal(d.querySelector('.entry-choice-strip').hidden,true);
+  assert.equal(d.querySelector('[data-again]').hidden,false);
+  h.state.accessRole='editor';h.state.permissions.addExpense=true;h.showAddModal('expense');
+  assert.ok(d.querySelector('[data-form=expense]'));assert.equal(d.querySelector('.bill-settings'),null);
+  assert.deepEqual(f.errors,[]);
+ }finally{f.close();}
+});
+
+test('Shared quick links with legacy travel categories support both ticket types and a live save total',async()=>{
+ const f=await fixture(true),{h,d,input}=f;
+ try {
+  h.quick({trip:h.state.data.trip,members:groups.flat(),pass:{tripWide:true,allowAnyPayer:true,recentLimit:10},traveller:{name:'Shared link'},categories:['Food','Train / flight'],recent:[]});h.renderQuickExpensePublic();
+  const form=d.querySelector('#quickExpenseForm');
+  assert.equal(form.dataset.expenseBaseline,JSON.stringify(Array.from(new f.w.FormData(form)).filter(([,v])=>typeof v==='string')));
+  form.elements.amount.value='750.25';input(form.elements.amount);
+  assert.equal(form.querySelector('.quick-expense-save strong').textContent,'₹750.25');
+  for(const name of ['Train','Flight']){
+   form.querySelector('[data-bill-category="'+name+'"]').click();assert.equal(form.elements.category.value,name);
+   assert.equal(form.elements.familySplitRule.value,'exact');
+  }
+  assert.equal(form.querySelector('.bill-settings'),null);
+  assert.deepEqual(f.errors,[]);
+ }finally{f.close();}
+});
+
+
+test('Show Address is opt-in, opens from a stop and hides private notes',async()=>{
+ const f=await fixture(true),{h,d,submit}=f;
+ try{
+  const q=s=>d.querySelector(s);
+  q('#mainNav [data-tab=itinerary]').click();await tick();
+  assert.equal(q('[data-stop-details]'),null);
+  q('[data-bill-settings]').click();
+  const layout=q('.bill-layout form');layout.elements.address.checked=true;submit(layout);await tick();
+  const button=q('#view [data-stop-details]');assert.ok(button);
+  const item=h.state.data.itinerary.find(r=>String(r.id)===button.dataset.stopDetails);
+  item.notes='This is private';
+  button.click();
+  assert.ok(q('.trip-stop-view'));q('[data-address]').click();
+  assert.equal(q('[data-stop-big]').hidden,false);
+  assert.ok(q('[data-stop-big]').textContent.includes(item.place));
+  assert.doesNotMatch(q('[data-stop-big]').textContent,/This is private/);
+  assert.deepEqual(f.errors,[]);
+ }finally{f.close();}
+});
+
