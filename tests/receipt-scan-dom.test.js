@@ -468,7 +468,7 @@ test("Mobile expense sheet keeps essential fields in one form, save actions sepa
     const scroll=form.querySelector(".expense-entry-scroll"), actions=form.querySelector(".expense-entry-actions");
     assert.ok(scroll&&actions); assert.equal(scroll.parentElement,form); assert.equal(actions.parentElement,form); assert.ok(!scroll.contains(actions));
     for (const name of ["amount","label","paidBy","category","date","notes"]) { assert.ok(form.elements[name],name); assert.ok(scroll.contains(form.elements[name]),name); }
-    assert.equal(scroll.querySelectorAll('.expense-preset-strip[aria-label="Common expenses"] button').length,6);
+    assert.equal(scroll.querySelectorAll('.expense-preset-strip[aria-label="Common expenses"] button').length,4);
     const recent=scroll.querySelector(".expense-recent-presets"); if(recent) assert.equal(recent.open,false);
     assert.ok(scroll.querySelector(".quick-expense-share-disclosure")); assert.ok(scroll.querySelector(".entry-paid-view"));
     assert.equal(actions.querySelectorAll('button[type="submit"]').length,2);
@@ -680,7 +680,7 @@ test("Travel entry keeps the payer and split, and releases amount focus after a 
     assert.equal(fields.date.value,"2026-11-21");
     const split=()=>[...form.querySelectorAll(".quick-expense-share-disclosure input")].map(i=>i.checked);
     const before=split();
-    const taxi=q('[data-expense-preset="3"]');
+    form.querySelector('[data-bill-category="Cab / fuel / toll"]').click();const taxi=q('[data-expense-preset="3"]');
     taxi.click(); assert.equal(a.document.activeElement,fields.amount);
     fields.amount.value="125";
     fields.paidBy.selectedIndex=1;
@@ -736,7 +736,7 @@ test("Expense shortcuts stay usable through keyboard resize without resetting th
     assert.equal(modal.style.getPropertyValue("--expense-height"),"431px");
     assert.equal(modal.style.getPropertyValue("--expense-top"),"32px");
     const strip=q(".expense-entry-scroll > .expense-preset-strip");
-    const expected=["Breakfast","Lunch","Dinner","Taxi","Hotel","Entry tickets"];
+    form.querySelector('[data-bill-category=Food]').click();const expected=["Breakfast","Lunch","Dinner","Snacks"];
     assert.equal(strip.children.length,expected.length);
     expected.forEach((name,i)=>{
       strip.children[i].click();
@@ -1034,7 +1034,7 @@ test("Quick entry keeps share amounts out of the form and opens the next bill wi
     amount.dispatchEvent(enter);
     assert.ok(enter.defaultPrevented);
     assert.equal(a.document.activeElement,label);
-    q('[data-expense-preset="3"]').click();
+    form.querySelector('[data-bill-category="Cab / fuel / toll"]').click();q('[data-expense-preset="3"]').click();
     paidBy.selectedIndex=1;
     const payer=paidBy.value;
     form.querySelector('[name="sharedUnit"]').click();
@@ -1068,14 +1068,14 @@ test("Choosing a recent item closes the picker and keeps the new amount and paye
     amount.value="99.99";
     amount.dispatchEvent(new a.win.Event("input",{bubbles:true}));
     const payer=paidBy.value;
-    q('[data-expense-preset="3"]').click();
+    form.querySelector('[data-bill-category="Cab / fuel / toll"]').click();q('[data-expense-preset="3"]').click();
     recent.querySelector("summary").click();
     assert.ok(recent.open);
     const item=recent.querySelector(".recent-expense-preset");
     item.click();
     assert.ok(!recent.open);
     assert.equal(item.getAttribute("aria-pressed"),"true");
-    assert.equal(q('[data-expense-preset="3"]').getAttribute("aria-pressed"),"false");
+    assert.equal(form.querySelectorAll('.expense-preset-strip[aria-label] [aria-pressed=true]').length,0);
     assert.equal(label.value,item.textContent);
     assert.equal(amount.value,"99.99");
     assert.equal(paidBy.value,payer);
@@ -1136,7 +1136,7 @@ test("Payer buttons, reviewed calculation and relative dates save the real selec
   assert.equal(form.elements.amount.value,"500");
   assert.match(calc.querySelector("[role=status]").textContent,/divide by zero/);
   calc.open=false;
-  form.querySelector('[data-expense-preset="3"]').click();
+  form.querySelector('[data-bill-category="Cab / fuel / toll"]').click();form.querySelector('[data-expense-preset="3"]').click();
   assert.equal(form.elements.category.value,"Local travel");
   assert.ok(form.elements.category.selectedOptions[0].textContent.includes("Local travel"));
   form.querySelector('[data-entry-date="2026-11-20"]').click();

@@ -113,7 +113,9 @@ for(const phone of [false,true])test(`Expense controls, layout and calculator pr
   const category=name=>q('[data-bill-category="'+name+'"]').click();
   const shares=()=>Array.from(form.querySelectorAll('.bill-shares b'),item=>item.textContent);
   assert.equal(form.dataset.expenseBaseline,JSON.stringify(Array.from(new w.FormData(form)).filter(([,v])=>typeof v==='string')));
-  assert.equal(q('.entry-choice-strip').hidden,true);
+  assert.equal(q('.entry-choice-strip').hidden,false);
+  assert.equal(form.querySelectorAll('.entry-choice-strip button:not([hidden])').length,4);
+  assert.ok(q('.bill-more-payers'));
   assert.equal(form.querySelectorAll('[data-bill-category]').length,6);
   q('[data-expense-preset="1"]').click();
   q('.entry-calculator summary').click();
@@ -125,7 +127,7 @@ for(const phone of [false,true])test(`Expense controls, layout and calculator pr
   assert.deepEqual(shares(),['₹240','₹360']);
   d.querySelector('.bill-settings').click();
   const layout=d.querySelector('.bill-layout form');
-  layout.elements.limit.value='6';layout.elements.again.checked=false;layout.elements.address.checked=true;submit(layout);
+  layout.elements.payer.value='auto';layout.elements.limit.value='6';layout.elements.again.checked=false;layout.elements.address.checked=true;submit(layout);
   assert.equal(q('.entry-choice-strip').hidden,false);
   assert.equal(q('[data-again]').hidden,true);
   assert.equal(fields.label.value,'Lunch');assert.equal(fields.amount.value,'600');
@@ -147,7 +149,8 @@ for(const phone of [false,true])test(`Expense controls, layout and calculator pr
   d.querySelector('.bill-settings').click();
   const reset=d.querySelector('.bill-layout form');
   reset.querySelector('[data-reset]').click();submit(reset);
-  assert.equal(d.querySelector('.entry-choice-strip').hidden,true);
+  assert.equal(d.querySelector('.entry-choice-strip').hidden,false);
+  assert.ok(d.querySelector('.bill-more-payers'));
   assert.equal(d.querySelector('[data-again]').hidden,false);
   h.state.accessRole='editor';h.state.permissions.addExpense=true;h.showAddModal('expense');
   assert.ok(d.querySelector('[data-form=expense]'));assert.equal(d.querySelector('.bill-settings'),null);
@@ -193,3 +196,28 @@ test('Show Address is opt-in, opens from a stop and hides private notes',async()
  }finally{f.close();}
 });
 
+
+test('Category-specific reasons, selected payer and readable date remain in sync',async()=>{
+ const f=await fixture(true),{h,d,w,change,input,submit}=f;
+ try{
+  h.showAddModal('expense');
+  const form=d.querySelector('[data-form=expense]'),q=s=>form.querySelector(s),fields=form.elements;
+  const reasons=()=>Array.from(form.querySelectorAll('[data-bill-reason]'),b=>b.textContent);
+  const pick=category=>q('[data-bill-category="'+category+'"]').click();
+  pick('Stay');assert.deepEqual(reasons(),['Hotel','Resort','Homestay','Extra bed']);
+  q('[data-bill-reason=Hotel]').click();assert.equal(fields.label.value,'Hotel');
+  pick('Food');assert.equal(fields.label.value,'');assert.deepEqual(reasons(),['Breakfast','Lunch','Dinner','Snacks']);
+  fields.label.value='Lunch with friends';input(fields.label);pick('Flight');assert.equal(fields.label.value,'Lunch with friends');
+  q('[data-bill-reason=Tickets]').click();assert.equal(fields.category.value,'Flight');assert.equal(fields.familySplitRule.value,'exact');
+  fields.paidBy.value='Child thirteen';change(fields.paidBy);
+  assert.equal(q('[data-entry-payer="Child thirteen"]').hidden,false);
+  assert.equal(q('[data-entry-payer="Child thirteen"]').getAttribute('aria-pressed'),'true');
+  assert.equal(form.querySelectorAll('.entry-choice-strip button:not([hidden])').length,4);
+  assert.equal(q('.bill-all-names').textContent,'All 6');
+  fields.date.value='2026-11-20';change(fields.date);assert.match(q('.bill-date-value').textContent,/20 Nov 2026/);
+  d.querySelector('.bill-settings').click();
+  let layout=d.querySelector('.bill-layout form');layout.elements.payer.value='menu';submit(layout);
+  assert.equal(q('.entry-choice-strip').hidden,true);assert.equal(fields.paidBy.value,'Child thirteen');
+  assert.deepEqual(f.errors,[]);
+ }finally{f.close();}
+});

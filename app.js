@@ -124,7 +124,7 @@ if (typeof module === 'object' && module.exports) module.exports = MyTripFamilyS
   const legacySavedLoginStorageKey = "mytrip_saved_account_login_v1";
   const obsoleteTabPasswordStorageKey = "mytrip_tab_password_v1";
   const quickExpenseShortcutStorageKey = quickExpenseStandalone ? "mytrip_separate_quick_expense_v1" : "mytrip_quick_expense_shortcut_v1";
-  const frontendVersion = "4.103.0";
+  const frontendVersion = "4.103.1";
   // Android wrappers may retain an older HTML shell even after app.js updates.
   // Install the matching responsive rules with the script itself.
   (function ensureMobileOverviewStyles() {
@@ -3975,9 +3975,10 @@ html body #dashboard #view .plan-card-actions>button:active{filter:brightness(.9
     let manualCategory = false;
     const presets = typeof currentExpensePresets === "function" ? currentExpensePresets() : [];
     if (form.querySelectorAll) form.querySelectorAll("[data-expense-preset]").forEach(button => button.addEventListener("click", () => {
-      const preset = presets[Number(button.dataset.expensePreset)];
+      const preset = button.dataset.billReason ? [button.dataset.billReason,button.dataset.billKind] : presets[Number(button.dataset.expensePreset)];
       if (!preset) return;
-      label.value = preset[0]; category.value = preset[1]; manualCategory = false;
+      label.value = preset[0]; category.value = preset[1]; manualCategory = Boolean(button.dataset.billReason);
+      if(form.dataset)form.dataset.autoReason=button.dataset.billReason||"";
       form.querySelectorAll("[data-expense-preset]").forEach(item => item.setAttribute?.("aria-pressed", String(item === button)));
       const amount = form.elements.amount;
       const recent = button.closest?.(".expense-recent-presets");
@@ -3985,13 +3986,19 @@ html body #dashboard #view .plan-card-actions>button:active{filter:brightness(.9
       if (!amount?.value || !amount.validity.valid) amount?.focus();
       else (recent?.querySelector("summary") || button).focus({preventScroll:true});
     }));
-    category.addEventListener("change", () => { manualCategory = true; });
+    category.addEventListener("change", () => {
+      manualCategory = true;
+      if(form.dataset?.autoReason && label.value===form.dataset.autoReason && !billReasons(category.value).includes(label.value)){
+        label.value="";delete form.dataset.autoReason;
+      }
+    });
     const syncPreset = () => form.querySelectorAll?.("[data-expense-preset]").forEach(item => {
-      item.setAttribute?.("aria-pressed", String(presets[Number(item.dataset.expensePreset)]?.[0] === label.value));
+      item.setAttribute?.("aria-pressed", String((item.dataset.billReason || presets[Number(item.dataset.expensePreset)]?.[0]) === label.value));
     });
     // Restoring a draft or accepting reviewed receipt fields also changes the description.
     form.addEventListener?.("change", event => { if (event.target === form) syncPreset(); });
     label.addEventListener("input", () => {
+      if(form.dataset)delete form.dataset.autoReason;
       syncPreset();
       if (manualCategory) return;
       const suggested = expenseCategoryFromText(label.value);
@@ -4105,7 +4112,7 @@ html body #dashboard #view .plan-card-actions>button:active{filter:brightness(.9
   // Expense layout changes presentation only. Native fields remain the source of truth
   // for draft recovery, receipt review, family allocations and the existing save API.
   function entryDefaults() {
-    return { payer:'auto', limit:4, categories:'buttons', colors:true, presets:true,
+    return { payer:'shortlist', limit:4, categories:'buttons', colors:true, presets:true,
       recent:true, dates:true, again:true, remember:true, details:true, address:false };
   }
   function entryLayoutKey(trip=state.data?.trip) {
@@ -4117,7 +4124,7 @@ html body #dashboard #view .plan-card-actions>button:active{filter:brightness(.9
       const saved=JSON.parse(localStorage.getItem(entryLayoutKey(trip)));
       if(saved) {
         for(const key of Object.keys(settings)) if(typeof settings[key]==='boolean' && typeof saved[key]==='boolean') settings[key]=saved[key];
-        if(['auto','buttons','menu'].includes(saved.payer)) settings.payer=saved.payer;
+        if(['shortlist','auto','buttons','menu'].includes(saved.payer)) settings.payer=saved.payer;
         if(saved.categories==='menu') settings.categories='menu';
         if(Number.isInteger(saved.limit)&&saved.limit>=2&&saved.limit<=10) settings.limit=saved.limit;
       }
@@ -4132,7 +4139,7 @@ html body #dashboard #view .plan-card-actions>button:active{filter:brightness(.9
     const switches=[['colors','Colour categories and payers'],['presets','Quick reasons'],['recent','Recent expenses'],['dates','Today and Yesterday shortcuts'],['details','Note and receipt'],['again','Save &amp; add another'],['remember','Remember my last payer and category'],['address','Show Address in stop details']];
     modal.innerHTML='<form><header><h2 id="billLayoutTitle">Expense layout</h2><button type="button" data-dismiss aria-label="Close layout">×</button></header>'+
       '<div class="layout-fields"><p>Administrator · '+esc(state.data.trip.name)+'<br>Saved for this trip on this device. The calculator is always available.</p>'+
-      choose('payer','Paid by',[['auto','Automatic'],['buttons','Coloured buttons in one row'],['menu','Dropdown']])+
+      choose('payer','Paid by',[['shortlist','Four buttons + all payers'],['auto','Switch to dropdown by group size'],['buttons','All buttons in one row'],['menu','Dropdown only']])+
       choose('limit','Switch to dropdown above',Array.from({length:9},(_,i)=>[i+2,(i+2)+' payers']))+
       choose('categories','Category',[['buttons','Buttons in one row'],['menu','Dropdown']])+
       switches.map(([k,t])=>'<label class="bill-toggle"><span>'+t+'</span><input type="checkbox" name="'+k+'"></label>').join('')+
@@ -4265,6 +4272,62 @@ html body #dashboard #view .plan-card-actions>button:active{filter:brightness(.9
     msg.after(pad);
   }
 
+  // Four familiar shortcuts per category. These only fill the description.
+  function billReasons(kind) {
+    switch(kind) {
+      case 'Food': return ['Breakfast','Lunch','Dinner','Snacks'];
+      case 'Stay': return ['Hotel','Resort','Homestay','Extra bed'];
+      case 'Local travel':
+      case 'Cab / fuel / toll': return ['Taxi','Fuel','Toll','Parking'];
+      case 'Train': return ['Tickets','Meals','Porter','Bedding'];
+      case 'Flight': return ['Tickets','Baggage','Seats','Meals'];
+      case 'Train / flight':
+      case 'Travel': return ['Tickets','Bus','Ferry','Baggage'];
+      case 'Activities': return ['Entry tickets','Guide','Boating','Tour'];
+      case 'Shopping': return ['Gifts','Clothes','Souvenirs','Groceries'];
+      default: return ['Entry tickets','Shopping','Tips','Other'];
+    }
+  }
+  function installBillReasons(form) {
+    const strip=form.querySelector('.expense-entry-scroll > .expense-preset-strip');
+    if(!strip)return ()=>{};
+    const fields=form.elements, defaults=expenseEntryPresets();
+    let lastCategory='';
+    return ()=>{
+      const category=fields.category.value;
+      if(lastCategory!==category){
+        lastCategory=category;
+        const reasons=billReasons(category);
+        Array.from(strip.children).forEach((button,i)=>{
+          const name=reasons[i], id=defaults.findIndex(p=>p[0]===name);
+          button.textContent=name;
+          button.dataset.expensePreset=id<0?'reason-'+i:String(id);
+          button.dataset.billReason=name;
+          button.dataset.billKind=name==='Taxi'?'Local travel':category==='Other'&&name==='Entry tickets'?'Activities':category==='Other'&&name==='Shopping'?'Shopping':category;
+        });
+      }
+      for(const button of strip.children)button.setAttribute('aria-pressed',String(fields.label.value===button.dataset.billReason));
+    };
+  }
+
+  function installBillDate(form) {
+    const date=form.elements.date;
+    if(!date || date.type!=='date')return ()=>{};
+    const holder=document.createElement('span'),value=document.createElement('span');
+    holder.className='bill-calendar';value.className='bill-date-value';value.setAttribute('aria-hidden','true');
+    holder.innerHTML='<svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7.5 3v4M16.5 3v4M3 10.5h18"/></svg>';
+    date.before(holder);holder.append(value,date);
+    date.setAttribute('aria-label','Expense date');
+    date.addEventListener('click',event=>{
+      if(typeof date.showPicker==='function' && event.isTrusted){
+        try{date.showPicker();event.preventDefault()}catch{}
+      }
+    });
+    return ()=>{
+      value.textContent=date.value?displayDate(date.value,{day:'numeric',month:'short',year:'numeric'}):'Select date';
+    };
+  }
+
   function setupBillChoices(form,quick=false) {
     const fields=form.elements,category=fields.category;
     if(!category||form.applyEntryLayout)return;
@@ -4284,7 +4347,7 @@ html body #dashboard #view .plan-card-actions>button:active{filter:brightness(.9
     values.forEach((value,i)=>{
       const b=document.createElement('button');b.type='button';b.dataset.billCategory=value;
       b.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.9" aria-hidden="true"><path d="'+icons[i]+'"/></svg>'+titles[i];
-      b.onclick=()=>{if(i!==5||values.slice(0,5).includes(category.value))pick(value);else native.querySelector('select').focus()};
+      b.onclick=()=>{if(i!==5||values.slice(0,5).includes(category.value)||category.value==='Local travel')pick(value);else category.focus()};
       strip.appendChild(b);
     });
     const payer=form.querySelector('.entry-payer-choices'),payers=payer?.querySelector('.entry-choice-strip');
@@ -4296,23 +4359,37 @@ html body #dashboard #view .plan-card-actions>button:active{filter:brightness(.9
     area.append(heading,strip,native);
     if(payer){
       area.after(payer);
+      const all=document.createElement('span');
+      all.className='bill-all-names';all.setAttribute('aria-hidden','true');
+      all.textContent='All '+payers.children.length;fields.paidBy.before(all);
       [...payers.children].forEach((b,i)=>{
         const name=b.textContent.trim();
+        const text=document.createElement('span');text.textContent=name;b.replaceChildren(text);
         b.title=name;b.setAttribute('data-color',String(i%6));b.dataset.initial=Array.from(name)[0]?.toUpperCase()||'';
       });
     }
+    const syncReasons=installBillReasons(form),syncDate=installBillDate(form);
     const sync=()=>{
+      syncReasons();syncDate();
       const menu=area.dataset.menu==='1',index=category.value==='Local travel'?2:values.indexOf(category.value);
       const more=index<0||index===5;
       native.hidden=!(menu||more);
       native.firstChild.textContent=menu?'Category':'More categories';
       [...strip.children].forEach((b,i)=>b.setAttribute('aria-pressed',String(i===(more?5:index))));
       if(payer) {
-        const show= payer.dataset.menu==='1'||!fields.paidBy.value;
-        payers.hidden=show;
-        fields.paidBy.classList.toggle('entry-native-choice',!show);
-        fields.paidBy.tabIndex=show?0:-1;
+        const show=payer.dataset.menu==='1'||!fields.paidBy.value;
         const chosen=payers.querySelector('[aria-pressed=true]');
+        const compact=!show&&payer.dataset.shortlist==='1';
+        const all=compact&&payers.children.length>4;
+        payer.classList.toggle('bill-shortlist',compact);
+        payer.classList.toggle('bill-more-payers',all);
+        const firstFour=Array.from(payers.children).slice(0,4);
+        if(all&&chosen&&!firstFour.includes(chosen))firstFour[3]=chosen;
+        for(const b of payers.children)b.hidden=all&&!firstFour.includes(b);
+        payers.hidden=show;
+        fields.paidBy.classList.toggle('entry-native-choice',!show&&!all);
+        fields.paidBy.tabIndex=show||all?0:-1;
+        fields.paidBy.setAttribute('aria-label',all?'Choose from all '+payers.children.length+' payers':'Paid by');
         if(!show&&chosen && (chosen.offsetLeft<payers.scrollLeft||chosen.offsetLeft+chosen.offsetWidth>payers.scrollLeft+payers.clientWidth))
           payers.scrollLeft=chosen.offsetLeft-(payers.clientWidth-chosen.offsetWidth)/2;
       }
@@ -4325,6 +4402,7 @@ html body #dashboard #view .plan-card-actions>button:active{filter:brightness(.9
       when.after(form.querySelector('.family-actual-fields'),form.querySelector('.family-split-live'),disclosure);
     }else if(disclosure&&!quick){
       disclosure.querySelector('summary b').textContent='Split this bill';
+      disclosure.classList.add('bill-participants');
       when.append(disclosure);
     }
     if(!quick) {
@@ -4341,7 +4419,8 @@ html body #dashboard #view .plan-card-actions>button:active{filter:brightness(.9
       form.querySelector('.expense-entry-actions').append(shares);
       if(isAdmin()){
         const button=document.createElement('button');button.type='button';
-        button.className='bill-settings';button.textContent='Layout';button.setAttribute('aria-label','Expense layout');
+        button.className='bill-settings';button.setAttribute('aria-label','Expense layout');
+        button.innerHTML='<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><path d="M3 7h5m5 0h8M3 17h8m5 0h5"/><circle cx="10.5" cy="7" r="2.5"/><circle cx="13.5" cy="17" r="2.5"/></svg>Layout';
         button.onclick=()=>editEntryLayout(form);
         $('#modalTitle').append(button);
       }
@@ -4351,7 +4430,10 @@ html body #dashboard #view .plan-card-actions>button:active{filter:brightness(.9
       const layout=readEntryLayout(quick?quickExpenseInfo?.trip:state.data?.trip);
       const menu=layout.categories==='menu';
       strip.hidden=heading.hidden=menu;area.dataset.menu=menu?'1':'0';
-      if(payer)payer.dataset.menu=(layout.payer==='menu'||(layout.payer==='auto'&&payers.children.length>layout.limit))?'1':'0';
+      if(payer){
+        payer.dataset.menu=(layout.payer==='menu'||(layout.payer==='auto'&&payers.children.length>layout.limit))?'1':'0';
+        payer.dataset.shortlist=layout.payer==='shortlist'?'1':'0';
+      }
       form.classList.toggle('bill-neutral',!layout.colors);
       const toggle=(sel,visible)=>{const el=form.querySelector(sel);if(el)el.hidden=!visible};
       toggle('.entry-date-shortcuts',layout.dates);
@@ -4368,6 +4450,13 @@ html body #dashboard #view .plan-card-actions>button:active{filter:brightness(.9
     form.addEventListener('click',event=>{
       if(event.target.closest('[data-expense-preset]')){
         sync();updateExpenseSharePreview(form);
+      }
+      if(!quick && event.target.closest('[data-bill-category],[data-entry-payer]')){
+        const scroll=form.querySelector('.expense-entry-scroll');
+        // Mobile viewport adjustments can scroll the first few pixels off the amount card.
+        // Keep the top of the entry visible when the user is already near the top.
+        if(scroll && scroll.scrollTop>0 && scroll.scrollTop<48 && (window.visualViewport?.height||innerHeight)>560)
+          requestAnimationFrame(()=>{if(scroll.scrollTop<48)scroll.scrollTop=0});
       }
     });
     form.applyEntryLayout();
@@ -4417,9 +4506,7 @@ html body #dashboard #view .plan-card-actions>button:active{filter:brightness(.9
     const members = visibleTripMembers(), payers = members.length ? members : [{ name: state.currentUser }];
     const payer = payers.some(member => member.name === last.paidBy) ? last.paidBy : payers.some(member => member.name === state.currentUser) ? state.currentUser : payers[0].name;
     const presets = currentExpensePresets();
-    const icons = ["☕","🍱","🍽️","🚕","🏨","🎟️"];
-    const icon = index => icons[index] ? `<span aria-hidden="true">${icons[index]}</span>` : "";
-    const presetButton = ([name],index) => `<button type="button" data-expense-preset="${index}" aria-pressed="false"${index>=6?' class="recent-expense-preset" title="Recently recorded in this trip"':""}>${icon(index)}${esc(name)}</button>`;
+    const presetButton = ([name],index) => `<button type="button" data-expense-preset="${index}" aria-pressed="false"${index>=6?' class="recent-expense-preset" title="Recently recorded in this trip"':""}>${esc(name)}</button>`;
     const recent = presets.length > 6 ? `<details class="expense-recent-presets">
       <summary aria-label="Recent expenses"><svg aria-hidden="true" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>Recent</summary>
       <div class="expense-preset-strip">${presets.slice(6).map((p,i) => presetButton(p,i+6)).join("")}</div>
@@ -4428,10 +4515,10 @@ html body #dashboard #view .plan-card-actions>button:active{filter:brightness(.9
       ${postSettlementExpenseHelp()}
       <label class="quick-expense-amount"><span>₹</span><input name="amount" type="number" inputmode="decimal" enterkeyhint="next" min="0.01" step="0.01" placeholder="0" aria-label="Expense amount" required autofocus></label>
       <div class="expense-purpose">
-        <label>What was it for?<input name="label" maxlength="180" placeholder="e.g. Lunch, taxi, tickets" enterkeyhint="done" required></label>
+        <label>What was it for?<input name="label" maxlength="180" placeholder="Type a reason or choose below" enterkeyhint="done" required></label>
         ${recent}
       </div>
-      <div class="expense-preset-strip" aria-label="Common expenses">${presets.slice(0,6).map(presetButton).join("")}</div>
+      <div class="expense-preset-strip" aria-label="Common expenses">${presets.slice(0,4).map(presetButton).join("")}</div>
       <label>Paid by<select name="paidBy" required>${payers.map(member => `<option${member.name === payer ? " selected" : ""}>${esc(member.name)}</option>`).join("")}</select></label>
       ${quickExpenseShareFields({}, shareUnits())}
       <div class="quick-expense-two">
@@ -4451,7 +4538,9 @@ html body #dashboard #view .plan-card-actions>button:active{filter:brightness(.9
     const trip = document.createElement("span");
     trip.className = "expense-trip-name";
     trip.textContent = state.data.trip.name;
-    $("#modalTitle").appendChild(trip);
+    const title=$("#modalTitle"), identity=document.createElement("span");
+    identity.className="bill-title";identity.textContent=title.textContent;identity.appendChild(trip);
+    title.replaceChildren(identity);
     prepareExpenseSharing(form);
     bindQuickExpenseEntry(form);
     const footer = form.querySelector(".expense-entry-actions");
@@ -9319,7 +9408,8 @@ html body #dashboard #view .plan-card-actions>button:active{filter:brightness(.9
     const preview = form.querySelector(".quick-expense-share-preview"); if (!preview) return;
     const picked = new Set(new FormData(form).getAll("sharedUnit").map(Number));
     const shareLabel = form.querySelector(".quick-expense-share-disclosure>summary small");
-    if (shareLabel && !form.dataset.familyPrepared) shareLabel.textContent = picked.size ? quickExpenseShareLabel({ sharedBy: groups.filter((_, index) => picked.has(index)).flat().join("|") }, groups) : "No shares selected";
+    if (shareLabel?.closest(".bill-participants") && picked.size===groups.length) shareLabel.textContent = groups.some(g=>g.length>1) ? "All families ("+groups.length+")" : "Everyone ("+groups.length+")";
+    else if (shareLabel && !form.dataset.familyPrepared) shareLabel.textContent = picked.size ? quickExpenseShareLabel({ sharedBy: groups.filter((_, index) => picked.has(index)).flat().join("|") }, groups) : "No shares selected";
     const chosen = groups.filter((_, index) => picked.has(index));
     const disclosure = form.querySelector(".quick-expense-share-disclosure");
     if (disclosure) {
