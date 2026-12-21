@@ -140,6 +140,10 @@ for(const phone of [false,true])test(`Date-first optional expense columns persis
  try{
   w.eval(fs.readFileSync(path.join(root,'app.runtime.js'),'utf8'));d.querySelector('#previewDemoButton').click();await tick();d.querySelector('[data-open-admin-trip="GOA26"]').click();await tick();d.querySelector('#mainNav [data-tab="expenses"]').click();await tick();
   assert.deepEqual(headings(),['date','amount','reason','payer','actions']);
+  if(phone){const row=d.querySelector('[data-saved-expense-id]');assert.equal(row.querySelector('.expense-bill-payer').textContent,'Paid by '+row.querySelector('[data-expense-column="payer"]').textContent);}
+  const filters=d.querySelector('[data-journey-filters]');filters.elements.query.value='₹1,200';filters.elements.query.dispatchEvent(new w.Event('input',{bubbles:true}));await new Promise(r=>setTimeout(r,220));assert.equal(d.querySelectorAll('[data-saved-expense-id]').length,1);assert.equal(d.querySelector('[data-expense-filter-count]').textContent,'(1 active)');
+  d.querySelector('[data-journey-clear]').click();await tick();assert.equal(d.querySelectorAll('[data-saved-expense-id]').length,5);assert.equal(d.querySelector('[data-expense-filter-count]').hidden,true);
+
   const total=d.querySelector('.journey-money-summary').textContent;
   for(const key of ['category','sharing','receipt'])toggle(key);
   assert.deepEqual(headings(),['date','amount','reason','payer','category','sharing','receipt','actions']);
@@ -150,6 +154,8 @@ for(const phone of [false,true])test(`Date-first optional expense columns persis
   const row=d.querySelector('[data-saved-expense-id]'),more=row.querySelector('[data-expense-more]');more.click();assert.equal(more.getAttribute('aria-expanded'),'true');assert.equal(row.querySelector('.expense-more-panel').hidden,false);
   row.querySelector('[data-row-edit-expense]').click();await tick();const form=d.querySelector('[data-expense-row-form]');assert.ok(form);form.elements.label.value='Unfinished edit stays here';assert.equal(choice('category').disabled,true);
   toggle('category');assert.equal(form.elements.label.value,'Unfinished edit stays here');assert.equal(choice('category').checked,true);
+  d.querySelector('[data-journey-clear]').click();d.querySelector('[data-journey-day="today"]').click();assert.ok(form.isConnected);assert.equal(form.elements.label.value,'Unfinished edit stays here');
+
   d.querySelector('[data-cancel-expense-row]').click();await tick();assert.equal(d.querySelector('.journey-money-summary').textContent,total);assert.deepEqual(errors,[]);
  }finally{observers.forEach(observer=>observer.disconnect());w.close();}
 });

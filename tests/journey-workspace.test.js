@@ -110,7 +110,11 @@ test("Expense search matches multiple words across fields in any order",()=>{
  const rows=[{id:"a",label:"Dinner",paidBy:"Ravi",amount:500,date:"2026-11-21"},{id:"b",label:"Dinner",paidBy:"Ravi",amount:300},{id:"c",label:"Taxi",paidBy:"Ravi",amount:500}];
  assert.deepEqual(Array.from(c.journeyFilteredExpenses(rows),e=>e.id),["a"]);
  state.expenseFilters.query="2026-11-21 dinner";assert.deepEqual(Array.from(c.journeyFilteredExpenses(rows),e=>e.id),["a"]);
- state.expenseFilters.query=" ";assert.equal(c.journeyFilteredExpenses(rows).length,3);
+ state.expenseFilters.query="21 Nov dinner";assert.deepEqual(Array.from(c.journeyFilteredExpenses(rows),e=>e.id),["a"]);
+ state.expenseFilters.query="₹500 dinner";assert.deepEqual(Array.from(c.journeyFilteredExpenses(rows),e=>e.id),["a"]);
+ rows.push({id:"d",label:"Hotel",amount:12450,date:"2026-11-22"});
+ state.expenseFilters.query="₹12,450";assert.deepEqual(Array.from(c.journeyFilteredExpenses(rows),e=>e.id),["d"]);
+ state.expenseFilters.query=" ";assert.equal(c.journeyFilteredExpenses(rows).length,4);
 });
 
 test("Quick Find opens exact expense details without resetting the current page or filters",()=>{
