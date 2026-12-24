@@ -124,7 +124,7 @@ if (typeof module === 'object' && module.exports) module.exports = MyTripFamilyS
   const legacySavedLoginStorageKey = "mytrip_saved_account_login_v1";
   const obsoleteTabPasswordStorageKey = "mytrip_tab_password_v1";
   const quickExpenseShortcutStorageKey = quickExpenseStandalone ? "mytrip_separate_quick_expense_v1" : "mytrip_quick_expense_shortcut_v1";
-  const frontendVersion = "4.103.3";
+  const frontendVersion = "4.103.4";
   // Android wrappers may retain an older HTML shell even after app.js updates.
   // Install the matching responsive rules with the script itself.
   (function ensureMobileOverviewStyles() {
@@ -4680,11 +4680,10 @@ html body #dashboard #view .plan-card-actions>button:active{filter:brightness(.9
   function quickExpensePublicLink(token) {
     const base = new URL(document.baseURI);
     // Preserve the independently installed Quick Expense app on its established origin.
-    const target = quickExpenseStandalone ? "index.html" :
-      base.origin === "https://mytrip.sutartech.com" ? "https://sutartech.github.io/QuickExpense/index.html" : "../QuickExpense/index.html";
+    const target = quickExpenseStandalone ? "./" :
+      "https://sutartech.github.io/QuickExpense/";
     const url = new URL(target, base);
-    url.searchParams.set("quick-expense", "1");
-    if (apiUrlReady()) url.searchParams.set("api", apiUrl);
+    if (apiUrlReady() && apiUrl !== String(config.API_URL || "").trim()) url.searchParams.set("api", apiUrl);
     return `${url.toString()}#qe=${encodeURIComponent(token)}`;
   }
 
