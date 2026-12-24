@@ -124,7 +124,7 @@ if (typeof module === 'object' && module.exports) module.exports = MyTripFamilyS
   const legacySavedLoginStorageKey = "mytrip_saved_account_login_v1";
   const obsoleteTabPasswordStorageKey = "mytrip_tab_password_v1";
   const quickExpenseShortcutStorageKey = quickExpenseStandalone ? "mytrip_separate_quick_expense_v1" : "mytrip_quick_expense_shortcut_v1";
-  const frontendVersion = "4.103.2";
+  const frontendVersion = "4.103.3";
   // Android wrappers may retain an older HTML shell even after app.js updates.
   // Install the matching responsive rules with the script itself.
   (function ensureMobileOverviewStyles() {
@@ -3073,7 +3073,7 @@ html body #dashboard #view .plan-card-actions>button:active{filter:brightness(.9
       form.dataset.saving='1';save.disabled=true;save.textContent='Applying…';
       try {
         if(!state.demoMode){
-          if(!backendInfo?.customFoodRules)throw new Error('Install MyTrip Code.gs v4.36.0 and deploy a new version before updating earlier bills.');
+          if(!tripPhotoFeatureReady('customFoodRules', '4.36.0'))throw new Error('Install MyTrip Code.gs v4.36.0 and deploy a new version before updating earlier bills.');
           await api('recalculateFoodExpenses',authPayload({expectedSharingRules:rulesText,items:plan.map(({expense})=>({id:expense.id,snapshot:expense.sharingSnapshot||'',amount:expense.amount,sharedBy:expense.sharedBy||''}))}));
           const check=await api('getTrip',authPayload());
           if(plan.some(({expense,snapshot})=>String(check.expenses?.find(e=>String(e.id)===String(expense.id))?.sharingSnapshot||'')!==JSON.stringify(snapshot)))throw new Error('The updated shares could not be verified. Refresh the trip before trying again.');
@@ -3190,8 +3190,8 @@ html body #dashboard #view .plan-card-actions>button:active{filter:brightness(.9
   }
   function applyFamilyExpense(form, record, groups) {
     if (!form.dataset.familyPrepared) return;
-    if (!state.demoMode && !backendInfo?.familySharing) throw new Error('Family sharing needs the supplied MyTrip Code.gs v4.36.0. Update the Google backend before saving this bill.');
-    if (!state.demoMode && !backendInfo?.customFoodRules && JSON.stringify(MyTripFamilySharing.foodBands(JSON.parse(form.dataset.familyFoodBands))) !== JSON.stringify(MyTripFamilySharing.foodBands())) throw new Error('Custom food rules need MyTrip Code.gs v4.36.0. Update and redeploy the Google backend first.');
+    if (!state.demoMode && !tripPhotoFeatureReady('familySharing', '4.36.0')) throw new Error('Family sharing needs the supplied MyTrip Code.gs v4.36.0. Update the Google backend before saving this bill.');
+    if (!state.demoMode && !tripPhotoFeatureReady('customFoodRules', '4.36.0') && JSON.stringify(MyTripFamilySharing.foodBands(JSON.parse(form.dataset.familyFoodBands))) !== JSON.stringify(MyTripFamilySharing.foodBands())) throw new Error('Custom food rules need MyTrip Code.gs v4.36.0. Update and redeploy the Google backend first.');
     const snapshot = familyExpenseFromForm(form, groups);
     record.sharingSnapshot = JSON.stringify(snapshot);
     record.sharedBy = snapshot.allocations.flatMap(row => row.members).join('|');
@@ -3606,7 +3606,7 @@ html body #dashboard #view .plan-card-actions>button:active{filter:brightness(.9
       selects.forEach(s => { s.disabled = true; });
       try {
         if (!state.demoMode) {
-          if (!backendInfo?.customFoodRules) throw new Error('To save editable food rules, install the supplied MyTrip Code.gs v4.36.0, run runAll and deploy a new version.');
+          if (!tripPhotoFeatureReady('customFoodRules', '4.36.0')) throw new Error('To save editable food rules, install the supplied MyTrip Code.gs v4.36.0, run runAll and deploy a new version.');
           const saved = await api("updateTrip", authPayload({ trip: { splitMembers: value, sharingRules: rules, expectedSharingRules: oldRules, expectedSplitMembers: splitMembers || '' } }));
           const check = await api("getTrip", authPayload());
           const stored = (check?.trip || saved?.trip)?.splitMembers;
