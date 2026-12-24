@@ -124,7 +124,7 @@ if (typeof module === 'object' && module.exports) module.exports = MyTripFamilyS
   const legacySavedLoginStorageKey = "mytrip_saved_account_login_v1";
   const obsoleteTabPasswordStorageKey = "mytrip_tab_password_v1";
   const quickExpenseShortcutStorageKey = quickExpenseStandalone ? "mytrip_separate_quick_expense_v1" : "mytrip_quick_expense_shortcut_v1";
-  const frontendVersion = "4.103.4";
+  const frontendVersion = "4.103.5";
   // Android wrappers may retain an older HTML shell even after app.js updates.
   // Install the matching responsive rules with the script itself.
   (function ensureMobileOverviewStyles() {
@@ -9562,6 +9562,7 @@ html body #dashboard #view .plan-card-actions>button:active{filter:brightness(.9
       quickForm.elements.amount?.addEventListener("input", () => updateQuickExpenseSharePreview(quickForm));
       updateQuickExpenseSharePreview(quickForm);
       setupBillChoices(quickForm,true);
+      {const form=quickForm,fields=form.elements,strip=document.createElement("div");strip.className="expense-preset-strip";strip.setAttribute("aria-label","Common expenses");fields.label.closest("label").after(strip);const sync=()=>{strip.replaceChildren();for(const name of billReasons(fields.category.value)){const b=document.createElement("button");b.type="button";b.textContent=name;b.setAttribute("aria-pressed",String(fields.label.value===name));b.onclick=()=>{fields.label.value=name;fields.label.dispatchEvent(new Event("input",{bubbles:true}));fields.label.dispatchEvent(new Event("change",{bubbles:true}));sync();};strip.append(b);}};fields.category.addEventListener("change",sync);fields.label.addEventListener("input",sync);sync();const actions=form.querySelector(".quick-public-actions"),again=actions.querySelector(".quick-expense-save-again"),save=actions.querySelector(".quick-expense-save");actions.style.display="grid";actions.style.gridTemplateColumns="1fr 1fr";again.style.gridColumn="1";again.style.gridRow="1";save.style.gridColumn="2";save.style.gridRow="1";const notes=fields.notes?.closest("label"),receipt=form.querySelector("[data-receipt-capture]");if(notes){const details=document.createElement("details");details.className="plan-extra-fields";details.innerHTML="<summary>Optional note &amp; receipt</summary>";notes.before(details);details.append(notes);if(receipt)details.append(receipt);details.open=Boolean(fields.notes.value);}}
       watchExpenseDraft(quickForm);
     }
     slot.querySelectorAll(".quick-expense-recent-row").forEach((element, index) => {
