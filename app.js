@@ -124,7 +124,7 @@ if (typeof module === 'object' && module.exports) module.exports = MyTripFamilyS
   const legacySavedLoginStorageKey = "mytrip_saved_account_login_v1";
   const obsoleteTabPasswordStorageKey = "mytrip_tab_password_v1";
   const quickExpenseShortcutStorageKey = quickExpenseStandalone ? "mytrip_separate_quick_expense_v1" : "mytrip_quick_expense_shortcut_v1";
-  const frontendVersion = "4.103.12";
+  const frontendVersion = "4.103.13";
   // Android wrappers may retain an older HTML shell even after app.js updates.
   // Install the matching responsive rules with the script itself.
   (function ensureMobileOverviewStyles() {
@@ -4400,7 +4400,7 @@ html body #dashboard #view .plan-card-actions>button:active{filter:brightness(.9
     const disclosure=form.querySelector('.quick-expense-share-disclosure');
     const method=form.querySelector('.family-method');
     if(method && !quick){
-      method.firstChild.textContent='Split this bill';
+      method.firstChild.textContent='Sharing method';
       when.append(method);
       when.after(form.querySelector('.family-actual-fields'),form.querySelector('.family-split-live'),disclosure);
     }else if(disclosure&&!quick){
@@ -9396,7 +9396,7 @@ html body #dashboard #view .plan-card-actions>button:active{filter:brightness(.9
     const selected = String(row?.sharedBy || "").split("|").map((name) => name.trim().toLowerCase());
     const all = !selected.filter(Boolean).length, familyMode = groups.some((group) => group.length > 1);
     if (!groups.length) return "";
-    return `<details class="quick-expense-share-disclosure"><summary><b>Who shares this expense?</b><small>${esc(quickExpenseShareLabel(row, groups))}</small></summary><fieldset class="quick-expense-share"><legend class="sr-only">Who shares this expense?</legend><p class="quick-expense-share-help">Tick who shares the cost. ${familyMode ? "A family counts as one share." : "Each person counts as one share."} The payer can be left unticked.</p><div class="quick-expense-share-options">${groups.map((group, index) => `<label><input type="checkbox" name="sharedUnit" value="${index}" ${all || group.some((name) => selected.includes(name.toLowerCase())) ? "checked" : ""}><span>${avatarSlot({ name: group[0] })}<b>${esc(group.length > 1 ? `${group[0]} family` : group[0])}</b>${group.length > 1 ? `<small>${group.map(esc).join(" + ")}</small>` : ""}</span></label>`).join("")}</div><div class="quick-expense-share-preview" role="status" aria-live="polite"></div></fieldset></details>`;
+    return `<details class="quick-expense-share-disclosure"><summary><b>Change sharing</b><small>${esc(quickExpenseShareLabel(row, groups))}</small></summary><fieldset class="quick-expense-share"><legend class="sr-only">Who shares this expense?</legend><p class="quick-expense-share-help">Tick who shares the cost. ${familyMode ? "A family counts as one share." : "Each person counts as one share."} The payer can be left unticked.</p><div class="quick-expense-share-options">${groups.map((group, index) => `<label><input type="checkbox" name="sharedUnit" value="${index}" ${all || group.some((name) => selected.includes(name.toLowerCase())) ? "checked" : ""}><span>${avatarSlot({ name: group[0] })}<b>${esc(group.length > 1 ? `${group[0]} family` : group[0])}</b>${group.length > 1 ? `<small>${group.map(esc).join(" + ")}</small>` : ""}</span></label>`).join("")}</div><div class="quick-expense-share-preview" role="status" aria-live="polite"></div></fieldset></details>`;
   }
 
   function quickExpenseShareLabel(row, groups = quickExpenseShareGroups()) {
