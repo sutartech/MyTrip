@@ -7175,3 +7175,16 @@ html body #modal #modalBody form.bill-ui.mobile-expense-entry .expense-entry-scr
  html body #modal #modalBody form.bill-ui .expense-entry-scroll>.expense-preset-strip[aria-label]>button[data-expense-preset]{min-height:36px!important}
  html body #modal #modalBody form.bill-ui .plan-extra-fields:not([open])>summary{min-height:37px!important;padding:8px 10px!important}
 }
+
+/* Administrator trip management: keep controls in document flow. */
+html body .trip-library.admin-library .trip-library-card.disabled-trip{opacity:1!important}
+html body .trip-library.admin-library .trip-library-card:has(.library-trip-menu[open]){height:auto!important;max-height:none!important;overflow:visible!important;transform:none!important;contain:none!important}
+html body .trip-library.admin-library .trip-library-card .trip-card-actions{flex-wrap:wrap!important;align-items:stretch!important}
+html body .trip-library.admin-library .trip-library-card .library-trip-menu[open]{flex:1 0 100%!important;width:100%!important;min-width:0!important}
+html body .trip-library.admin-library .library-trip-menu>div{display:none!important}
+html body .trip-library.admin-library .library-trip-menu[open]>div{position:static!important;display:grid!important;width:100%!important;max-width:none!important;box-sizing:border-box!important;margin-top:8px!important;overflow:visible!important;box-shadow:none!important}
+html body .trip-library.admin-library .library-trip-menu[open]>div button{min-height:44px!important;font-size:13px!important;white-space:normal!important}
+html body .trip-library.admin-library .library-trip-menu[open] .trip-card-tools{position:static!important;display:flex!important;flex-wrap:wrap!important;justify-content:space-between!important;gap:6px!important}
+html body .trip-library.admin-library .library-trip-menu>summary{color:#155b54!important;font-weight:900!important}
+html body .trip-library.admin-library .library-trip-menu[open]>summary{background:#e0f3ed!important}
+html body .ex-library-list{padding-bottom:100px!important}
