@@ -124,7 +124,7 @@ if (typeof module === 'object' && module.exports) module.exports = MyTripFamilyS
   const legacySavedLoginStorageKey = "mytrip_saved_account_login_v1";
   const obsoleteTabPasswordStorageKey = "mytrip_tab_password_v1";
   const quickExpenseShortcutStorageKey = quickExpenseStandalone ? "mytrip_separate_quick_expense_v1" : "mytrip_quick_expense_shortcut_v1";
-  const frontendVersion = "4.103.11";
+  const frontendVersion = "4.103.12";
   // Android wrappers may retain an older HTML shell even after app.js updates.
   // Install the matching responsive rules with the script itself.
   (function ensureMobileOverviewStyles() {
@@ -4342,6 +4342,7 @@ html body #dashboard #view .plan-card-actions>button:active{filter:brightness(.9
     const titles=['Food','Stay','Cab','Train','Flight','Other'];
     const values=['Food','Stay','Cab / fuel / toll','Train','Flight','Other'];
     const icons=["M4 3v6q0 3 3 3t3-3V3M7 3v18M19 3q-5 1-5 11h5m0-11v18", "M3 19V5m0 11h18v3m0-3v-5q0-2-3-2h-6v7M9 10a2 2 0 1 1-4 0 2 2 0 1 1 4 0", "M3 17v3h3v-3m12 0v3h3v-8l-3-7H6l-3 7v5h18M4 11h16M7 14h1m8 0h1", "M8 3h8q3 0 3 3v9q0 3-3 3H8q-3 0-3-3V6q0-3 3-3M5 11h14m-7-8v8M8 15h1m6 0h1m-7 3-3 3m9-3 3 3", "M21 3q2 2-1 5l-4 4 2 7-2 2-4-6-5 4v2l-1 1-4-4 1-1h2l4-5-6-4 2-2 7 2 4-4q3-3 5-1Z", "M6 12a1 1 0 1 1-2 0 1 1 0 1 1 2 0M13 12a1 1 0 1 1-2 0 1 1 0 1 1 2 0M20 12a1 1 0 1 1-2 0 1 1 0 1 1 2 0"];
+    for(const opt of category.options){if(opt.value&&!values.includes(opt.value)){values.push(opt.value);titles.push(opt.textContent.trim());icons.push(icons[5]);}}
     const pick=value=>{
       category.value=value;
       category.dispatchEvent(new Event('change',{bubbles:true}));
@@ -4349,7 +4350,7 @@ html body #dashboard #view .plan-card-actions>button:active{filter:brightness(.9
     values.forEach((value,i)=>{
       const b=document.createElement('button');b.type='button';b.dataset.billCategory=value;
       b.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.9" aria-hidden="true"><path d="'+icons[i]+'"/></svg>'+titles[i];
-      b.onclick=()=>{if(i!==5||values.slice(0,5).includes(category.value)||category.value==='Local travel')pick(value);else category.focus()};
+      b.onclick=()=>{pick(value);b.scrollIntoView({block:'nearest',inline:'nearest'});};
       strip.appendChild(b);
     });
     const payer=form.querySelector('.entry-payer-choices'),payers=payer?.querySelector('.entry-choice-strip');
@@ -4373,8 +4374,8 @@ html body #dashboard #view .plan-card-actions>button:active{filter:brightness(.9
     const syncReasons=installBillReasons(form),syncDate=installBillDate(form);
     const sync=()=>{
       syncReasons();syncDate();
-      const menu=area.dataset.menu==='1',index=category.value==='Local travel'?2:values.indexOf(category.value);
-      const more=index<0||index===5;
+      const menu=area.dataset.menu==='1',index=values.indexOf(category.value);
+      const more=index<0;
       native.hidden=!(menu||more);
       native.firstChild.textContent=menu?'Category':'More categories';
       [...strip.children].forEach((b,i)=>b.setAttribute('aria-pressed',String(i===(more?5:index))));
