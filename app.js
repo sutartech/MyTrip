@@ -124,7 +124,7 @@ if (typeof module === 'object' && module.exports) module.exports = MyTripFamilyS
   const legacySavedLoginStorageKey = "mytrip_saved_account_login_v1";
   const obsoleteTabPasswordStorageKey = "mytrip_tab_password_v1";
   const quickExpenseShortcutStorageKey = quickExpenseStandalone ? "mytrip_separate_quick_expense_v1" : "mytrip_quick_expense_shortcut_v1";
-  const frontendVersion = "4.103.7";
+  const frontendVersion = "4.103.8";
   // Android wrappers may retain an older HTML shell even after app.js updates.
   // Install the matching responsive rules with the script itself.
   (function ensureMobileOverviewStyles() {
@@ -3017,6 +3017,7 @@ html body #dashboard #view .plan-card-actions>button:active{filter:brightness(.9
     form.querySelector('[data-food-band-editor]').addEventListener('click',event => {
       const remove = event.target.closest('[data-food-remove]');
       if (remove) { const bands=readFoodBandEditor(form);bands.splice(Number(remove.dataset.foodRemove),1);setFoodBandEditor(form,bands); }
+      else if (event.target.closest('[data-food-zero]')) setFoodBandEditor(form,[{maxAge:null,percent:0}]);
       else if (event.target.closest('[data-food-reset]')) setFoodBandEditor(form,MyTripFamilySharing.foodBands());
       else if (event.target.closest('[data-food-add]')) {
         const bands=readFoodBandEditor(form),previous=bands.length>1?Number(bands[bands.length-2].maxAge):-1;
@@ -3027,6 +3028,7 @@ html body #dashboard #view .plan-card-actions>button:active{filter:brightness(.9
     });
     form.addEventListener('input',event => {
       if (!event.target.matches('[data-food-max]')) return;
+      if(Number(event.target.value)>=17)event.target.value='16';
       let from=0;form.querySelectorAll('[data-food-band-row]').forEach(row=>{row.querySelector('[data-food-from]').textContent=Number.isFinite(from)?from:'?';const field=row.querySelector('[data-food-max]');if(field)from=field.value===''?NaN:Number(field.value)+1;});
     },true);
   }
@@ -3519,7 +3521,7 @@ html body #dashboard #view .plan-card-actions>button:active{filter:brightness(.9
     showModal(groups.length ? "Edit families" : "Set up families", `<form id="splitForm" class="modal-form split-form">
       <label>Default sharing for new expenses<select name="familyMode"><option value="equal-family">Equal per family — ignore family size</option><option value="category"${currentRules.mode === 'category' ? ' selected' : ''}>By expense type — food by age, tickets at actual cost</option></select></label>
       <p class="family-mode-help" role="status"></p>
-      <details class="food-band-editor" data-food-band-editor><summary><b>Food sharing rules</b> · Edit age limits and percentages</summary><p>Age is measured at trip start. Adults always count as 100%; these bands apply to children aged 0–17. Age limits are inclusive and each next band starts automatically.</p><div data-food-band-rows></div><p data-food-band-error role="alert" hidden></p><div class="food-band-actions"><button type="button" data-food-add>Add age band</button><button type="button" data-food-reset>Restore 0% / 40% / 100% defaults</button></div><p>Save families to apply these rules to new bills. Existing bills keep their saved calculation.</p></details>
+      <details class="food-band-editor" data-food-band-editor><summary><b>Food sharing rules</b> · Edit age limits and percentages</summary><p>Age is measured at trip start. Adults always count as 100%; these bands apply to children aged 0–17. Age limits are inclusive and each next band starts automatically.</p><div data-food-band-rows></div><p data-food-band-error role="alert" hidden></p><div class="food-band-actions"><button type="button" data-food-add>Add age band</button><button type="button" data-food-zero>All children 0%</button><button type="button" data-food-reset>Restore 0% / 40% / 100% defaults</button></div><p>Save families to apply these rules to new bills. Existing bills keep their saved calculation.</p></details>
       <p class="split-hint">Keep one person on <b>Own share</b>. Choose <b>Same family as</b> that person for each relative. Together they count as one share.</p>
       <p class="split-hint"><b>Not sharing</b> gives a person no share. They still get credit for bills they paid.</p>
       <div class="split-list">${rows}</div>
