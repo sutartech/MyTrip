@@ -124,7 +124,7 @@ if (typeof module === 'object' && module.exports) module.exports = MyTripFamilyS
   const legacySavedLoginStorageKey = "mytrip_saved_account_login_v1";
   const obsoleteTabPasswordStorageKey = "mytrip_tab_password_v1";
   const quickExpenseShortcutStorageKey = quickExpenseStandalone ? "mytrip_separate_quick_expense_v1" : "mytrip_quick_expense_shortcut_v1";
-  const frontendVersion = "4.103.13";
+  const frontendVersion = "4.103.14";
   // Android wrappers may retain an older HTML shell even after app.js updates.
   // Install the matching responsive rules with the script itself.
   (function ensureMobileOverviewStyles() {
@@ -4462,6 +4462,7 @@ html body #dashboard #view .plan-card-actions>button:active{filter:brightness(.9
           requestAnimationFrame(()=>{if(scroll.scrollTop<48)scroll.scrollTop=0});
       }
     });
+    {const disclosure=form.querySelector(".quick-expense-share-disclosure");if(disclosure){disclosure.open=false;const summary=disclosure.querySelector("summary");if(summary)summary.textContent="Change sharing (optional)";for(const selector of [".family-method",".family-split-live"]){const node=form.querySelector(selector);if(node&&!disclosure.contains(node))disclosure.append(node);}}const panel=form.querySelector(".bill-shares");if(panel)panel.style.setProperty("display","none","important");}
     form.applyEntryLayout();
     if(!quick)updateExpenseSharePreview(form);
   }
