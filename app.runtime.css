@@ -24,3 +24,5 @@ html body form.expense-entry-form .family-split-live:not(.family-split-error)>.f
 html body form.expense-entry-form .family-split-live details:not([open])>:not(summary){display:none!important}
 html body form.expense-entry-form .family-split-live details[open]>p{display:block!important}
 html body form.expense-entry-form .family-split-live details>summary{cursor:pointer!important}
+
+html body form.bill-ui .bill-categories{min-width:0!important;max-width:100%!important}html body form.bill-ui .bill-categories:not([data-menu="1"]) .bill-options{display:flex!important;flex-wrap:nowrap!important;overflow-x:auto!important;overflow-y:hidden!important;max-width:100%!important;min-width:0!important;gap:6px!important;touch-action:pan-x pan-y;scrollbar-width:thin}html body form.bill-ui .bill-categories .bill-options>button{flex:0 0 auto!important;min-width:64px!important;width:auto!important;white-space:nowrap!important;padding-inline:9px!important}html body form.bill-ui .bill-categories[data-menu="1"] .bill-options{display:none!important}
