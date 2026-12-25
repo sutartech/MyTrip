@@ -124,7 +124,7 @@ if (typeof module === 'object' && module.exports) module.exports = MyTripFamilyS
   const legacySavedLoginStorageKey = "mytrip_saved_account_login_v1";
   const obsoleteTabPasswordStorageKey = "mytrip_tab_password_v1";
   const quickExpenseShortcutStorageKey = quickExpenseStandalone ? "mytrip_separate_quick_expense_v1" : "mytrip_quick_expense_shortcut_v1";
-  const frontendVersion = "4.103.14";
+  const frontendVersion = "4.103.15";
   // Android wrappers may retain an older HTML shell even after app.js updates.
   // Install the matching responsive rules with the script itself.
   (function ensureMobileOverviewStyles() {
@@ -4463,6 +4463,7 @@ html body #dashboard #view .plan-card-actions>button:active{filter:brightness(.9
       }
     });
     {const disclosure=form.querySelector(".quick-expense-share-disclosure");if(disclosure){disclosure.open=false;const summary=disclosure.querySelector("summary");if(summary)summary.textContent="Change sharing (optional)";for(const selector of [".family-method",".family-split-live"]){const node=form.querySelector(selector);if(node&&!disclosure.contains(node))disclosure.append(node);}}const panel=form.querySelector(".bill-shares");if(panel)panel.style.setProperty("display","none","important");}
+    {const strip=form.querySelector(".bill-options");if(strip){for(const [k,v] of Object.entries({"display":"flex","flex-wrap":"nowrap","overflow-x":"auto","overflow-y":"hidden","max-width":"100%","min-width":"0","touch-action":"pan-x pan-y"}))strip.style.setProperty(k,v,"important");for(const b of strip.children){b.style.setProperty("flex","0 0 auto","important");b.style.setProperty("min-width","64px","important");b.style.setProperty("width","auto","important");}const area=strip.parentElement;area.style.setProperty("min-width","0","important");area.style.setProperty("max-width","100%","important");const hint=document.createElement("small");hint.textContent="Swipe for more categories →";hint.style.cssText="display:block;font-size:11px;opacity:.7";strip.after(hint);}}
     form.applyEntryLayout();
     if(!quick)updateExpenseSharePreview(form);
   }
