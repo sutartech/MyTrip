@@ -124,7 +124,7 @@ if (typeof module === 'object' && module.exports) module.exports = MyTripFamilyS
   const legacySavedLoginStorageKey = "mytrip_saved_account_login_v1";
   const obsoleteTabPasswordStorageKey = "mytrip_tab_password_v1";
   const quickExpenseShortcutStorageKey = quickExpenseStandalone ? "mytrip_separate_quick_expense_v1" : "mytrip_quick_expense_shortcut_v1";
-  const frontendVersion = "4.103.8";
+  const frontendVersion = "4.103.9";
   // Android wrappers may retain an older HTML shell even after app.js updates.
   // Install the matching responsive rules with the script itself.
   (function ensureMobileOverviewStyles() {
@@ -3009,7 +3009,7 @@ html body #dashboard #view .plan-card-actions>button:active{filter:brightness(.9
     let start = 0;
     container.innerHTML = bands.map((band,index) => {
       const from = start; start = Number(band.maxAge) + 1;
-      return `<div class="food-band-row" data-food-band-row><div class="food-band-age"><span class="food-band-label">Age range (years)</span><div class="food-band-range"><b data-food-from>${from}</b><span>to</span>${band.maxAge === null ? '<b class="food-band-last-age">17</b>' : `<input data-food-max name="foodUpper_${index}" type="number" inputmode="numeric" min="0" max="16" step="1" value="${esc(band.maxAge)}" aria-label="Upper age for band ${index+1}">`}</div></div><label class="food-band-share"><span class="food-band-label">Food share</span><span class="food-band-percent"><input data-food-percent name="foodPercent_${index}" type="number" inputmode="numeric" min="0" max="100" step="1" value="${esc(band.percent)}" aria-label="Food percentage for band ${index+1}"><b>%</b></span></label>${band.maxAge === null ? '<small class="food-band-end">Remaining child ages</small>' : `<button type="button" data-food-remove="${index}" aria-label="Remove food band ${index+1}">Remove</button>`}</div>`;
+      return `<div class="food-band-row" data-food-band-row><div class="food-band-age"><span class="food-band-label">Age range (years)</span><div class="food-band-range"><b data-food-from>${from}</b><span>to</span>${band.maxAge === null ? '<b class="food-band-last-age">17</b>' : `<input data-food-max name="foodUpper_${index}" type="number" inputmode="numeric" min="0" max="17" step="1" value="${esc(band.maxAge)}" aria-label="Upper age for band ${index+1}">`}</div></div><label class="food-band-share"><span class="food-band-label">Food share</span><span class="food-band-percent"><input data-food-percent name="foodPercent_${index}" type="number" inputmode="numeric" min="0" max="100" step="1" value="${esc(band.percent)}" aria-label="Food percentage for band ${index+1}"><b>%</b></span></label>${band.maxAge === null ? '<small class="food-band-end">Remaining child ages</small>' : `<button type="button" data-food-remove="${index}" aria-label="Remove food band ${index+1}">Remove</button>`}</div>`;
     }).join('');
   }
   function bindFoodBandEditor(form, value) {
@@ -3028,7 +3028,7 @@ html body #dashboard #view .plan-card-actions>button:active{filter:brightness(.9
     });
     form.addEventListener('input',event => {
       if (!event.target.matches('[data-food-max]')) return;
-      if(Number(event.target.value)>=17)event.target.value='16';
+      if(Number(event.target.value)===17){const rows=Array.from(form.querySelectorAll('[data-food-band-row]')),index=rows.indexOf(event.target.closest('[data-food-band-row]')),bands=readFoodBandEditor(form).slice(0,index+1);bands[index].maxAge=null;setFoodBandEditor(form,bands);form.dispatchEvent(new Event('change',{bubbles:true}));return;}if(Number(event.target.value)>17)event.target.value='16';
       let from=0;form.querySelectorAll('[data-food-band-row]').forEach(row=>{row.querySelector('[data-food-from]').textContent=Number.isFinite(from)?from:'?';const field=row.querySelector('[data-food-max]');if(field)from=field.value===''?NaN:Number(field.value)+1;});
     },true);
   }
