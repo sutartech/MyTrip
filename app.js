@@ -124,7 +124,7 @@ if (typeof module === 'object' && module.exports) module.exports = MyTripFamilyS
   const legacySavedLoginStorageKey = "mytrip_saved_account_login_v1";
   const obsoleteTabPasswordStorageKey = "mytrip_tab_password_v1";
   const quickExpenseShortcutStorageKey = quickExpenseStandalone ? "mytrip_separate_quick_expense_v1" : "mytrip_quick_expense_shortcut_v1";
-  const frontendVersion = "4.103.9";
+  const frontendVersion = "4.103.10";
   // Android wrappers may retain an older HTML shell even after app.js updates.
   // Install the matching responsive rules with the script itself.
   (function ensureMobileOverviewStyles() {
@@ -562,7 +562,7 @@ html body #dashboard #view .plan-card-actions>button:active{filter:brightness(.9
     if (!idleChoices.includes(value) || value === idleMinutes) return;
     idleMinutes = value; idleLogoutMs = value * 60 * 1000;
     try { localStorage.setItem(idleMinutesKey, String(value)); } catch {}
-    if (state.authenticated && idleDeadline) { idleDeadline = Date.now() + idleLogoutMs; checkIdleTimeout(); }
+    if (state.authenticated && idleDeadline) { idleDeadline = accountDeadline(Date.now() + idleLogoutMs); checkIdleTimeout(); }
   }
   let stickyNotes = [];
   let idleTimer = 0;
@@ -938,6 +938,7 @@ html body #dashboard #view .plan-card-actions>button:active{filter:brightness(.9
   /* Stay signed in on this browser until the Administrator's auto sign-out time passes (v4.34.0). */
   const sessionKey = "mytrip_session_v2";
   let sessionSavedAt = 0;
+  function accountDeadline(fallback){if(!/^session:[a-f0-9]{64}$/i.test(state.pin||""))return fallback;try{const r=JSON.parse(localStorage.getItem(sessionKey)||"null");if(r?.v===3&&r.secret===btoa(unescape(encodeURIComponent(state.pin))))return Number(r.deadline)||fallback;}catch{}return Date.now()+604800000;}
   function persistSession(force = false) {
     try {
       if (!state.authenticated || state.demoMode || !state.pin || !idleDeadline) return;
@@ -945,7 +946,7 @@ html body #dashboard #view .plan-card-actions>button:active{filter:brightness(.9
       if (!force && now - sessionSavedAt < 10000) return;
       sessionSavedAt = now;
       const record = { v: 2, role: state.accessRole, username: state.accountUsername, secret: btoa(unescape(encodeURIComponent(state.pin))), travellerId: state.travellerId || "", name: state.currentUser || "", loginMode: state.loginMode || "", tripId: state.data && state.data.trip ? String(state.data.trip.tripId) : "", tab: state.tab || "overview", deadline: idleDeadline };
-      sessionStorage.setItem(sessionKey, JSON.stringify(record));
+      if(/^session:[a-f0-9]{64}$/i.test(state.pin)){record.v=3;record.deadline=accountDeadline(idleDeadline);localStorage.setItem(sessionKey,JSON.stringify(record));}else sessionStorage.setItem(sessionKey,JSON.stringify(record));
     } catch {}
   }
   function offlineTripCacheKey(tripId) { return "mytrip_cache_v2_" + String(tripId || ""); }
@@ -968,10 +969,9 @@ html body #dashboard #view .plan-card-actions>button:active{filter:brightness(.9
   function readSession() {
     try {
       // Remove pre-4.67 persistent password sessions; only the tab holds login state.
-      localStorage.removeItem(sessionKey);
-      const record = JSON.parse(sessionStorage.getItem(sessionKey) || "null");
-      if (!record || record.v !== 2 || !record.secret || !(Number(record.deadline) > Date.now())) { clearSession(); return null; }
-      record.pin = decodeURIComponent(escape(atob(record.secret)));
+      const record = JSON.parse(localStorage.getItem(sessionKey) || sessionStorage.getItem(sessionKey) || "null");
+      if (!record || ![2,3].includes(record.v) || !record.secret || !(Number(record.deadline) > Date.now())) { clearSession(); return null; }
+      record.pin = decodeURIComponent(escape(atob(record.secret))); if(record.v===3&&!/^session:[a-f0-9]{64}$/i.test(record.pin)){clearSession();return null;}
       return record;
     } catch { clearSession(); return null; }
   }
@@ -1059,7 +1059,7 @@ html body #dashboard #view .plan-card-actions>button:active{filter:brightness(.9
     const now = Date.now();
     if (now - lastActivitySignal < 900) return;
     lastActivitySignal = now;
-    idleDeadline = now + idleLogoutMs;
+    idleDeadline = accountDeadline(now + idleLogoutMs);
     checkIdleTimeout();
     persistSession();
   }
@@ -1067,7 +1067,7 @@ html body #dashboard #view .plan-card-actions>button:active{filter:brightness(.9
   function startIdleTimer() {
     stopIdleTimer();
     lastActivitySignal = Date.now();
-    idleDeadline = lastActivitySignal + idleLogoutMs;
+    idleDeadline = accountDeadline(lastActivitySignal + idleLogoutMs);
     checkIdleTimeout();
     setTimeout(() => persistSession(true), 0);
   }
