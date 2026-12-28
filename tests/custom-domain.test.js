@@ -29,8 +29,8 @@ test("custom domain routes Quick Expense to established separate app", () => {
     const c = vm.createContext({URL, document:{baseURI}, quickExpenseStandalone:false, apiUrlReady:()=>false});
     vm.runInContext(fn,c);
     const url = new URL(c.quickExpensePublicLink("abc123"));
-    assert.equal(url.origin+url.pathname,"https://sutartech.github.io/QuickExpense/index.html");
-    assert.equal(url.searchParams.get("quick-expense"),"1");
+    assert.equal(url.origin+url.pathname,"https://sutartech.github.io/QuickExpense/");
+    assert.equal(url.searchParams.has("qe"),false); // The standalone app recognizes its private fragment without a launch query.
     assert.equal(url.hash,"#qe=abc123");
     assert.equal(url.searchParams.has("qe"),false);
   }

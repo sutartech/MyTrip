@@ -46,11 +46,11 @@ test("OCR is not included in the initial HTML or service-worker precache", () =>
 test("Quick Expense keeps its own installed identity and does not hijack normal MyTrip", () => { const normal = JSON.parse(fs.readFileSync(path.join(root, "manifest.webmanifest"), "utf8")), quick = JSON.parse(fs.readFileSync(path.join(root, "quick-expense.webmanifest"), "utf8")); assert.notEqual(normal.id, quick.id); assert.match(quick.start_url, /quick-expense-home=1/); const line = appSource.split("\n").find(row => row.includes("const quickExpenseHomeLaunch")); assert.ok(!line.includes("standaloneDisplayMode")); assert.match(appSource, /Link your Quick Expense icon/); });
 test("New shared links use the Quick Expense page/manifest and preserve their private token", () => {
   for (const baseURI of ["https://example.test/MyTrip/", "https://example.test/MyTrip/index.html"]) {
-    const context = vm.createContext({ URL, quickExpenseStandalone: false, document: { baseURI }, apiUrlReady: () => true, apiUrl: "https://script.google.com/macros/s/TEST/exec" });
+    const context = vm.createContext({ URL, quickExpenseStandalone: false, document: { baseURI }, apiUrlReady: () => true, config: { API_URL: "https://script.google.com/macros/s/DEFAULT/exec" }, apiUrl: "https://script.google.com/macros/s/TEST/exec" });
     vm.runInContext(frontendFunction("quickExpensePublicLink", "function quickExpenseDefaultExpiry"), context);
     const link = new URL(context.quickExpensePublicLink("a".repeat(43)));
-    assert.equal(link.pathname, "/QuickExpense/index.html");
-    assert.equal(link.searchParams.get("quick-expense"), "1");
+    assert.equal(link.origin, "https://sutartech.github.io");
+    assert.equal(link.pathname, "/QuickExpense/");
     assert.equal(link.searchParams.get("api"), "https://script.google.com/macros/s/TEST/exec");
     assert.equal(new URLSearchParams(link.hash.slice(1)).get("qe"), "a".repeat(43));
     assert.ok(!link.searchParams.has("qe"), "Bearer token must stay out of server request parameters");
@@ -107,11 +107,11 @@ test("All-shared badges stay compact while exceptions show actual sharing names"
 
 test("Legacy quick-link Install opens the independent app with the private token intact",async()=>{
  const token="z".repeat(43),location={href:""};
- const c=vm.createContext({saveQuickExpenseShortcut:()=>true,quickExpenseStandalone:false,URL,document:{baseURI:"https://example.test/MyTrip/"},quickExpenseToken:token,apiUrlReady:()=>true,apiUrl:"https://script.google.com/macros/s/TEST/exec",location});
+ const c=vm.createContext({saveQuickExpenseShortcut:()=>true,quickExpenseStandalone:false,URL,document:{baseURI:"https://example.test/MyTrip/"},quickExpenseToken:token,apiUrlReady:()=>true,config:{API_URL:"https://script.google.com/macros/s/TEST/exec"},apiUrl:"https://script.google.com/macros/s/TEST/exec",location});
  vm.runInContext(frontendFunction("quickExpensePublicLink","function quickExpenseDefaultExpiry"),c);
  const start=appSource.indexOf("  async function installQuickExpenseOnPhone("),end=appSource.indexOf('\n  addEventListener("appinstalled"',start);
  vm.runInContext(appSource.slice(start,end),c);await c.installQuickExpenseOnPhone();
- const url=new URL(location.href);assert.equal(url.pathname,"/QuickExpense/index.html");assert.equal(url.searchParams.get("icon-help"),"1");
+ const url=new URL(location.href);assert.equal(url.pathname,"/QuickExpense/");assert.equal(url.searchParams.get("icon-help"),"1");assert.equal(url.searchParams.get("api"),"https://script.google.com/macros/s/TEST/exec");
  assert.equal(new URLSearchParams(url.hash.slice(1)).get("qe"),token);assert.equal(url.searchParams.has('qe'),false);
 });
 

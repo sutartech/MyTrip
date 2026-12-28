@@ -108,6 +108,7 @@ test('Custom food rules are reflected in no-login quick entry and rule changes a
 for(const phone of [false,true])test(`Expense controls, layout and calculator preserve the underlying bill (${phone?'phone':'desktop'})`, async()=>{
  const f=await fixture(phone),{h,w,d,change,submit}=f;
  try {
+  h.state.data.expenses=[{id:'recent-fixture',date:'2026-11-19',label:'Special cafe bill',amount:120,paidBy:groups[0][0],category:'Food'}];
   h.showAddModal('expense');
   const form=d.querySelector('[data-form=expense]'),q=s=>form.querySelector(s),fields=form.elements;
   const category=name=>q('[data-bill-category="'+name+'"]').click();
@@ -116,7 +117,11 @@ for(const phone of [false,true])test(`Expense controls, layout and calculator pr
   assert.equal(q('.entry-choice-strip').hidden,false);
   assert.equal(form.querySelectorAll('.entry-choice-strip button:not([hidden])').length,4);
   assert.ok(q('.bill-more-payers'));
-  assert.equal(form.querySelectorAll('[data-bill-category]').length,6);
+  const categoryButtons=[...form.querySelectorAll('[data-bill-category]')].map(b=>b.dataset.billCategory);
+  assert.equal(new Set(categoryButtons).size,categoryButtons.length);
+  assert.deepEqual(categoryButtons.slice(0,6),['Food','Stay','Cab / fuel / toll','Train','Flight','Other']);
+  for(const option of fields.category.options)if(option.value)assert.ok(categoryButtons.includes(option.value),option.value);
+  assert.equal(q('.bill-category-hint').hidden,false);
   q('[data-expense-preset="1"]').click();
   q('.entry-calculator summary').click();
   for(const key of ['3','0','0','×','2'])Array.from(form.querySelectorAll('.bill-keypad button')).find(b=>b.textContent===key).click();
@@ -131,6 +136,18 @@ for(const phone of [false,true])test(`Expense controls, layout and calculator pr
   assert.equal(q('.entry-choice-strip').hidden,false);
   assert.equal(q('[data-again]').hidden,true);
   assert.equal(fields.label.value,'Lunch');assert.equal(fields.amount.value,'600');
+  d.querySelector('.bill-settings').click();
+  const compact=d.querySelector('.bill-layout form');
+  compact.elements.categories.value='menu';compact.elements.presets.checked=false;compact.elements.recent.checked=false;submit(compact);
+  assert.equal(q('.bill-options').hidden,true);assert.equal(q('.bill-category-hint').hidden,true);
+  assert.equal(fields.category.closest('label').hidden,false);
+  assert.equal(q('.expense-preset-strip').hidden,true);assert.equal(q('.expense-recent-presets').hidden,true);
+  assert.equal(fields.label.value,'Lunch');assert.equal(fields.amount.value,'600');
+  d.querySelector('.bill-settings').click();
+  const colorful=d.querySelector('.bill-layout form');
+  colorful.elements.categories.value='buttons';colorful.elements.presets.checked=true;colorful.elements.recent.checked=true;submit(colorful);
+  assert.equal(q('.bill-options').hidden,false);assert.equal(q('.bill-category-hint').hidden,false);
+  assert.equal(q('.expense-preset-strip').hidden,false);assert.equal(q('.expense-recent-presets').hidden,false);
   q('[data-entry-payer="B wife"]').click();
   assert.equal(fields.paidBy.value,'B wife');
   for(const name of ['Stay','Cab / fuel / toll']){
@@ -138,10 +155,11 @@ for(const phone of [false,true])test(`Expense controls, layout and calculator pr
   }
   for(const name of ['Train','Flight']){
    category(name);assert.equal(fields.familySplitRule.value,'exact');assert.equal(q('.family-actual-fields').hidden,false);
+   assert.equal(q('.compact-share-status').hidden,false);assert.match(q('.compact-share-status').textContent,/remaining to allocate/i);
   }
   fields.familyExact_0.value='100';fields.familyExact_1.value='500';change(fields.familyExact_1);
-  assert.deepEqual(shares(),['₹100','₹500']);
-  category('Other');assert.equal(fields.category.closest('label').hidden,false);
+  assert.deepEqual(shares(),['₹100','₹500']);assert.equal(q('.compact-share-status').hidden,true);
+  category('Other');assert.equal(fields.category.value,'Other');assert.equal(fields.category.closest('label').hidden,true);
   category('Food');assert.equal(q('.family-actual-fields').hidden,true);
   assert.deepEqual(shares(),['₹240','₹360']);
   h.showAddModal('expense');

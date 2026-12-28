@@ -124,7 +124,7 @@ if (typeof module === 'object' && module.exports) module.exports = MyTripFamilyS
   const legacySavedLoginStorageKey = "mytrip_saved_account_login_v1";
   const obsoleteTabPasswordStorageKey = "mytrip_tab_password_v1";
   const quickExpenseShortcutStorageKey = quickExpenseStandalone ? "mytrip_separate_quick_expense_v1" : "mytrip_quick_expense_shortcut_v1";
-  const frontendVersion = "4.103.21";
+  const frontendVersion = "4.103.22";
   // Android wrappers may retain an older HTML shell even after app.js updates.
   // Install the matching responsive rules with the script itself.
   (function ensureMobileOverviewStyles() {
@@ -4367,7 +4367,14 @@ document.addEventListener("change",async event=>{const pick=event.target.closest
     const titles=['Food','Stay','Cab','Train','Flight','Other'];
     const values=['Food','Stay','Cab / fuel / toll','Train','Flight','Other'];
     const icons=["M4 3v6q0 3 3 3t3-3V3M7 3v18M19 3q-5 1-5 11h5m0-11v18", "M3 19V5m0 11h18v3m0-3v-5q0-2-3-2h-6v7M9 10a2 2 0 1 1-4 0 2 2 0 1 1 4 0", "M3 17v3h3v-3m12 0v3h3v-8l-3-7H6l-3 7v5h18M4 11h16M7 14h1m8 0h1", "M8 3h8q3 0 3 3v9q0 3-3 3H8q-3 0-3-3V6q0-3 3-3M5 11h14m-7-8v8M8 15h1m6 0h1m-7 3-3 3m9-3 3 3", "M21 3q2 2-1 5l-4 4 2 7-2 2-4-6-5 4v2l-1 1-4-4 1-1h2l4-5-6-4 2-2 7 2 4-4q3-3 5-1Z", "M6 12a1 1 0 1 1-2 0 1 1 0 1 1 2 0M13 12a1 1 0 1 1-2 0 1 1 0 1 1 2 0M20 12a1 1 0 1 1-2 0 1 1 0 1 1 2 0"];
-    for(const opt of category.options){if(opt.value&&!values.includes(opt.value)){values.push(opt.value);titles.push(opt.textContent.trim());icons.push(icons[5]);}}
+    const extendedCategoryIcons={
+      'Train / flight':['Train / flight',"M3 18h18M5 18V6h10l4 4v8M8 9h3m4 3h2M7 20v1m10-1v1"],
+      'Travel':['Travel',"M3 8h18v12H3zM8 8V5h8v3M8 11v6m8-6v6"],
+      'Local travel':['Local travel',"M4 15l2-6h12l2 6v4H4zm3 4v2m10-2v2M4 15h16M8 16h1m6 0h1"],
+      'Activities':['Activities',"M3 7h18v4a2 2 0 0 0 0 4v2H3v-2a2 2 0 0 0 0-4zM12 8v2m0 2v2m0 2v1"],
+      'Shopping':['Shopping',"M5 8h14l2 13H3zM9 9V6a3 3 0 0 1 6 0v3"]
+    };
+    for(const opt of category.options){if(opt.value&&!values.includes(opt.value)){const style=extendedCategoryIcons[opt.value];values.push(opt.value);titles.push(style?style[0]:opt.textContent.trim());icons.push(style?style[1]:icons[5]);}}
     const pick=value=>{
       category.value=value;
       category.dispatchEvent(new Event('change',{bubbles:true}));
@@ -4375,7 +4382,12 @@ document.addEventListener("change",async event=>{const pick=event.target.closest
     values.forEach((value,i)=>{
       const b=document.createElement('button');b.type='button';b.dataset.billCategory=value;
       b.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.9" aria-hidden="true"><path d="'+icons[i]+'"/></svg>'+titles[i];
-      b.onclick=()=>{pick(value);b.scrollIntoView({block:'nearest',inline:'nearest'});};
+      b.onclick=()=>{
+        pick(value);
+        const item=b.getBoundingClientRect(),rail=strip.getBoundingClientRect();
+        if(item.left<rail.left)strip.scrollLeft-=rail.left-item.left;
+        else if(item.right>rail.right)strip.scrollLeft+=item.right-rail.right;
+      };
       strip.appendChild(b);
     });
     const payer=form.querySelector('.entry-payer-choices'),payers=payer?.querySelector('.entry-choice-strip');
@@ -4442,7 +4454,7 @@ document.addEventListener("change",async event=>{const pick=event.target.closest
         if(!dest)return;
         if(dest===disclosure)disclosure.open=true;
         else if(dest===live&&live.querySelector('details'))live.querySelector('details').open=true;
-        dest.scrollIntoView({block:'center'});
+        dest.scrollIntoView?.({block:'center'});
       };
       form.querySelector('.expense-entry-actions').append(shares);
       if(isAdmin()){
@@ -4458,6 +4470,7 @@ document.addEventListener("change",async event=>{const pick=event.target.closest
       const layout=readEntryLayout(quick?quickExpenseInfo?.trip:state.data?.trip);
       const menu=layout.categories==='menu';
       strip.hidden=heading.hidden=menu;area.dataset.menu=menu?'1':'0';
+      const hint=area.querySelector('.bill-category-hint');if(hint)hint.hidden=menu;
       if(payer){
         payer.dataset.menu=(layout.payer==='menu'||(layout.payer==='auto'&&payers.children.length>layout.limit))?'1':'0';
         payer.dataset.shortlist=layout.payer==='shortlist'?'1':'0';
@@ -4466,7 +4479,9 @@ document.addEventListener("change",async event=>{const pick=event.target.closest
       const toggle=(sel,visible)=>{const el=form.querySelector(sel);if(el)el.hidden=!visible};
       toggle('.entry-date-shortcuts',layout.dates);
       if(!quick){
-        toggle('.expense-entry-scroll > .expense-preset-strip',layout.presets);
+        toggle('.compact-reason-presets, .expense-entry-scroll > .expense-preset-strip',layout.presets);
+        const reason=form.querySelector('.compact-reason-label');
+        if(reason)reason.style.setProperty('flex',layout.presets?'0 0 34%':'1 1 0','important');
         toggle('.expense-recent-presets',layout.recent);
         toggle('.plan-extra-fields',layout.details||fields.notes?.value||receiptFileByForm.has(form));
         toggle('[data-again]',layout.again);
@@ -4487,11 +4502,11 @@ document.addEventListener("change",async event=>{const pick=event.target.closest
           requestAnimationFrame(()=>{if(scroll.scrollTop<48)scroll.scrollTop=0});
       }
     });
-    {const disclosure=form.querySelector(".quick-expense-share-disclosure");if(disclosure){disclosure.open=false;const summary=disclosure.querySelector("summary");if(summary)summary.textContent="Change sharing (optional)";for(const selector of [".family-method",".family-split-live"]){const node=form.querySelector(selector);if(node&&!disclosure.contains(node))disclosure.append(node);}}const panel=form.querySelector(".bill-shares");if(panel)panel.style.setProperty("display","none","important");}
-    {const strip=form.querySelector(".bill-options");if(strip){for(const [k,v] of Object.entries({"display":"flex","flex-wrap":"nowrap","overflow-x":"auto","overflow-y":"hidden","max-width":"100%","min-width":"0","touch-action":"pan-x pan-y"}))strip.style.setProperty(k,v,"important");for(const b of strip.children){b.style.setProperty("flex","0 0 auto","important");b.style.setProperty("min-width","64px","important");b.style.setProperty("width","auto","important");}const area=strip.parentElement;area.style.setProperty("min-width","0","important");area.style.setProperty("max-width","100%","important");const hint=document.createElement("small");hint.textContent="Swipe for more categories →";hint.style.cssText="display:block;font-size:11px;opacity:.7";strip.after(hint);}}
-    {const date=form.querySelector(".bill-date"),shortcuts=form.querySelector(".entry-date-shortcuts"),sharing=form.querySelector(".quick-expense-share-disclosure"),notes=form.querySelector(".plan-extra-fields");if(date&&shortcuts&&!date.contains(shortcuts)){const row=document.createElement("div");row.style.cssText="display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:end;gap:6px;min-width:0";date.before(row);row.append(date,shortcuts);date.style.setProperty("min-width","0","important");shortcuts.style.setProperty("margin","0","important");for(const b of shortcuts.querySelectorAll("button")){b.style.setProperty("padding","6px","important");b.style.setProperty("font-size","12px","important");} }if(sharing&&notes&&sharing.parentElement===notes.parentElement){const row=document.createElement("div");row.style.cssText="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;align-items:start";sharing.before(row);row.append(sharing,notes);for(const d of [sharing,notes]){d.style.setProperty("min-width","0","important");d.style.setProperty("margin","0","important");const summary=d.querySelector("summary");if(summary){summary.textContent=d===sharing?"Change sharing":"Note & receipt";summary.style.setProperty("padding","9px 6px","important");summary.style.setProperty("font-size","13px","important");}d.addEventListener("toggle",()=>{for(const item of [sharing,notes])item.style.gridColumn=item.open?"1 / -1":"";});}}}
+    {const disclosure=form.querySelector(".quick-expense-share-disclosure");if(disclosure){disclosure.open=false;const summary=disclosure.querySelector("summary");if(summary){const title=summary.querySelector("b");if(title)title.textContent="Change sharing";else summary.prepend(document.createTextNode("Change sharing"));}for(const selector of [".family-method",".family-split-live"]){const node=form.querySelector(selector);if(node&&!disclosure.contains(node))disclosure.append(node);}}const panel=form.querySelector(".bill-shares");if(panel)panel.style.setProperty("display","none","important");if(disclosure&&!form.querySelector(".compact-share-status")){const status=document.createElement("p");status.className="compact-share-status";status.setAttribute("role","status");status.hidden=true;disclosure.after(status);}}
+    {const strip=form.querySelector(".bill-options");if(strip){for(const [k,v] of Object.entries({"flex-wrap":"nowrap","overflow-x":"auto","overflow-y":"hidden","max-width":"100%","min-width":"0","touch-action":"pan-x pan-y"}))strip.style.setProperty(k,v,"important");for(const b of strip.children){b.style.setProperty("flex","0 0 auto","important");b.style.setProperty("min-width","64px","important");b.style.setProperty("width","auto","important");}const area=strip.parentElement;area.style.setProperty("min-width","0","important");area.style.setProperty("max-width","100%","important");const hint=document.createElement("small");hint.textContent="Swipe for more categories →";hint.className="bill-category-hint";strip.after(hint);}}
+    {const date=form.querySelector(".bill-date"),shortcuts=form.querySelector(".entry-date-shortcuts"),sharing=form.querySelector(".quick-expense-share-disclosure"),notes=form.querySelector(".plan-extra-fields");if(date&&shortcuts&&!date.contains(shortcuts)){const row=document.createElement("div");row.style.cssText="display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:end;gap:6px;min-width:0";date.before(row);row.append(date,shortcuts);date.style.setProperty("min-width","0","important");shortcuts.style.setProperty("margin","0","important");for(const b of shortcuts.querySelectorAll("button")){b.style.setProperty("padding","6px","important");b.style.setProperty("font-size","12px","important");} }if(sharing&&notes){const row=document.createElement("div");row.className="bill-optional-row";notes.before(row);row.append(sharing,notes);if(date)date.classList.add("bill-date-single");for(const d of [sharing,notes]){d.style.setProperty("min-width","0","important");d.style.setProperty("margin","0","important");const summary=d.querySelector("summary");if(summary){if(d===sharing){const title=summary.querySelector("b");if(title)title.textContent="Change sharing";}else summary.textContent="Note & receipt";summary.style.setProperty("padding","9px 6px","important");summary.style.setProperty("font-size","13px","important");}d.addEventListener("toggle",()=>{for(const item of [sharing,notes])item.style.gridColumn=item.open?"1 / -1":"";});}}}
     {const shortcuts=form.querySelector(".entry-date-shortcuts"),date=form.elements.date;if(shortcuts&&date){const holder=form.querySelector(".bill-calendar")||date;const row=document.createElement("div");row.style.cssText="display:flex;align-items:center;gap:4px;min-width:0;flex-wrap:nowrap";holder.before(row);row.append(holder,shortcuts);holder.style.setProperty("flex","1 1 0","important");holder.style.setProperty("min-width","0","important");shortcuts.style.cssText="display:flex;gap:3px;flex-shrink:0;margin:0";for(const b of shortcuts.children){b.style.setProperty("padding","5px","important");b.style.setProperty("font-size","11px","important");}}}
-    {const input=form.elements.label,strip=form.querySelector(".expense-entry-scroll > .expense-preset-strip, .compact-reason-presets");if(input&&strip){input.placeholder="Type reason";input.setAttribute("aria-label","Reason");const label=input.closest("label"),purpose=form.querySelector(".expense-purpose");if(label&&purpose){for(const node of [...label.childNodes])if(node.nodeType===3)node.remove();label.classList.add("compact-reason-label");purpose.style.cssText="display:flex!important;flex-wrap:nowrap!important;align-items:center!important;gap:5px!important;min-width:0!important;max-width:100%!important";label.style.cssText="display:block!important;flex:0 0 34%!important;min-width:0!important;margin:0!important";input.style.cssText="width:100%!important;min-width:0!important;margin:0!important;padding:8px 6px!important;font-size:13px!important";strip.classList.add("compact-reason-presets");label.after(strip);strip.style.cssText="display:flex!important;flex-direction:row!important;flex:1 1 0!important;min-width:0!important;overflow-x:auto!important;flex-wrap:nowrap!important;white-space:nowrap!important;gap:4px!important;margin:0!important;touch-action:pan-x pan-y";for(const button of strip.children)button.style.cssText="flex:0 0 auto!important;white-space:nowrap!important;padding:8px 7px!important;font-size:12px!important";const recent=purpose.querySelector(".expense-recent-presets");if(recent){recent.style.setProperty("flex","0 0 32px","important");recent.style.setProperty("position","relative","important");recent.style.setProperty("inset","auto","important");recent.style.setProperty("width","32px","important");const summary=recent.querySelector("summary");if(summary){for(const node of [...summary.childNodes])if(node.nodeType===3)node.remove();summary.title="Recent reasons";}}}}}
+    {const input=form.elements.label,strip=form.querySelector(".expense-entry-scroll > .expense-preset-strip, .compact-reason-presets");if(input&&strip){input.placeholder="Type reason";input.setAttribute("aria-label","Reason");const label=input.closest("label"),purpose=form.querySelector(".expense-purpose");if(label&&purpose){for(const node of [...label.childNodes])if(node.nodeType===3)node.remove();label.classList.add("compact-reason-label");purpose.style.cssText="display:flex!important;flex-wrap:nowrap!important;align-items:center!important;gap:5px!important;min-width:0!important;max-width:100%!important";label.style.cssText="display:block!important;flex:0 0 34%!important;min-width:0!important;margin:0!important";input.style.cssText="width:100%!important;min-width:0!important;margin:0!important;padding:8px 6px!important;font-size:13px!important";strip.classList.add("compact-reason-presets");label.after(strip);strip.style.cssText="flex-direction:row!important;flex:1 1 0!important;min-width:0!important;overflow-x:auto!important;flex-wrap:nowrap!important;white-space:nowrap!important;gap:4px!important;margin:0!important;touch-action:pan-x pan-y";for(const button of strip.children)button.style.cssText="flex:0 0 auto!important;white-space:nowrap!important;padding:8px 7px!important;font-size:12px!important";const recent=purpose.querySelector(".expense-recent-presets");if(recent){recent.style.setProperty("flex","0 0 32px","important");recent.style.setProperty("position","relative","important");recent.style.setProperty("inset","auto","important");recent.style.setProperty("width","32px","important");const summary=recent.querySelector("summary");if(summary){for(const node of [...summary.childNodes])if(node.nodeType===3)node.remove();summary.title="Recent reasons";summary.setAttribute("aria-label","Recent reasons");}}}}}
     form.applyEntryLayout();
     if(!quick)updateExpenseSharePreview(form);
   }
@@ -9450,6 +9465,12 @@ document.addEventListener("change",async event=>{const pick=event.target.closest
     const valid = amount > 0 && Number.isFinite(amount) && field.validity.valid;
     displayExpenseTotal(form,valid,amount);
     showBillShares(form,groups,split);
+    const status=form.querySelector('.compact-share-status');
+    if(status){
+      const noShares=groups.length>0&&!form.querySelector('[name=sharedUnit]:checked');
+      const error=valid?(noShares?'Choose who shares this bill.':form.dataset.familyPrepared&&!split?(form.querySelector('.family-split-live')?.textContent||'Check sharing before saving.'):''):'';
+      status.hidden=!error;status.textContent=error;
+    }
     const preview = form.querySelector(".quick-expense-share-preview"); if (!preview) return;
     const picked = new Set(new FormData(form).getAll("sharedUnit").map(Number));
     const shareLabel = form.querySelector(".quick-expense-share-disclosure>summary small");
