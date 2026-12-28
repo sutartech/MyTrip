@@ -124,7 +124,7 @@ if (typeof module === 'object' && module.exports) module.exports = MyTripFamilyS
   const legacySavedLoginStorageKey = "mytrip_saved_account_login_v1";
   const obsoleteTabPasswordStorageKey = "mytrip_tab_password_v1";
   const quickExpenseShortcutStorageKey = quickExpenseStandalone ? "mytrip_separate_quick_expense_v1" : "mytrip_quick_expense_shortcut_v1";
-  const frontendVersion = "4.103.18";
+  const frontendVersion = "4.103.21";
   // Android wrappers may retain an older HTML shell even after app.js updates.
   // Install the matching responsive rules with the script itself.
   (function ensureMobileOverviewStyles() {
@@ -552,9 +552,11 @@ document.addEventListener("change",async event=>{const pick=event.target.closest
   const quickGeneratedLinks = new Map();
   const stickyStoragePrefix = "mytrip_trip_stickies_v1";
   const stickyColours = ["yellow", "rose", "blue", "green", "violet"];
-  const idleChoices = [5, 30, 60, 120];
+  const idleChoices = [5, 30, 60, 120, 360, 720, 1440];
+  const idleDefaultMinutes = 1440;
+  const accountSessionMaxMs = 7 * 24 * 60 * 60 * 1000;
   const idleMinutesKey = "mytrip_idle_minutes_v1";
-  let idleMinutes = (() => { const stored = Number(localStorage.getItem(idleMinutesKey)); return idleChoices.includes(stored) ? stored : 5; })();
+  let idleMinutes = (() => { try { const stored = Number(localStorage.getItem(idleMinutesKey)); return idleChoices.includes(stored) ? stored : idleDefaultMinutes; } catch { return idleDefaultMinutes; } })();
   let idleLogoutMs = idleMinutes * 60 * 1000;
   function idleLabel(minutes) { return minutes < 60 ? `${minutes} minutes` : `${minutes / 60} ${minutes === 60 ? "hour" : "hours"}`; }
   /** Adopts the Administrator's shared setting whenever the backend reports it. */
@@ -563,12 +565,14 @@ document.addEventListener("change",async event=>{const pick=event.target.closest
     if (!idleChoices.includes(value) || value === idleMinutes) return;
     idleMinutes = value; idleLogoutMs = value * 60 * 1000;
     try { localStorage.setItem(idleMinutesKey, String(value)); } catch {}
-    if (state.authenticated && idleDeadline) { idleDeadline = accountDeadline(Date.now() + idleLogoutMs); checkIdleTimeout(); }
+    if (state.authenticated && idleDeadline) { idleDeadline = accountDeadline(lastActivitySignal + idleLogoutMs); if (checkIdleTimeout()) persistSession(true); }
   }
   let stickyNotes = [];
   let idleTimer = 0;
   let idleDeadline = 0;
   let lastActivitySignal = 0;
+  let idleSessionPin = "";
+  let accountSessionExpiresAt = 0;
   let stickyMigrationRunning = false;
   let activeRequests = 0;
   let quickFindVisibleResults = [];
@@ -934,20 +938,23 @@ document.addEventListener("change",async event=>{const pick=event.target.closest
     clearTimeout(idleTimer);
     idleTimer = 0;
     idleDeadline = 0;
+    lastActivitySignal = 0; idleSessionPin = ""; accountSessionExpiresAt = 0;
   }
 
   /* Stay signed in on this browser until the Administrator's auto sign-out time passes (v4.34.0). */
   const sessionKey = "mytrip_session_v2";
   let sessionSavedAt = 0;
-  function accountDeadline(fallback){if(!/^session:[a-f0-9]{64}$/i.test(state.pin||""))return fallback;try{const r=JSON.parse(localStorage.getItem(sessionKey)||"null");if(r?.v===3&&r.secret===btoa(unescape(encodeURIComponent(state.pin))))return Number(r.deadline)||fallback;}catch{}return Date.now()+604800000;}
+  let sessionActivitySavedAt = 0;
+  function isAccountToken(pin) { return /^session:[a-f0-9]{64}$/i.test(pin || ""); }
+  function accountDeadline(fallback) { return isAccountToken(state.pin) && accountSessionExpiresAt ? Math.min(fallback, accountSessionExpiresAt) : fallback; }
   function persistSession(force = false) {
     try {
-      if (!state.authenticated || state.demoMode || !state.pin || !idleDeadline) return;
+      if (!state.authenticated || state.demoMode || !state.pin || !idleDeadline || idleDeadline <= Date.now()) return;
       const now = Date.now();
-      if (!force && now - sessionSavedAt < 10000) return;
-      sessionSavedAt = now;
-      const record = { v: 2, role: state.accessRole, username: state.accountUsername, secret: btoa(unescape(encodeURIComponent(state.pin))), travellerId: state.travellerId || "", name: state.currentUser || "", loginMode: state.loginMode || "", tripId: state.data && state.data.trip ? String(state.data.trip.tripId) : "", tab: state.tab || "overview", deadline: idleDeadline };
-      if(/^session:[a-f0-9]{64}$/i.test(state.pin)){record.v=3;record.deadline=accountDeadline(idleDeadline);localStorage.setItem(sessionKey,JSON.stringify(record));}else sessionStorage.setItem(sessionKey,JSON.stringify(record));
+      if (!force && lastActivitySignal - sessionActivitySavedAt < 10000) return;
+      sessionSavedAt = now; sessionActivitySavedAt = lastActivitySignal;
+      const record = { v: 2, role: state.accessRole, username: state.accountUsername, secret: btoa(unescape(encodeURIComponent(state.pin))), travellerId: state.travellerId || "", name: state.currentUser || "", loginMode: state.loginMode || "", tripId: state.data && state.data.trip ? String(state.data.trip.tripId) : "", tab: state.tab || "overview", deadline: idleDeadline, lastActivityAt: lastActivitySignal };
+      if (isAccountToken(state.pin)) { record.v = 3; record.accountExpiresAt = accountSessionExpiresAt; localStorage.setItem(sessionKey, JSON.stringify(record)); sessionStorage.removeItem(sessionKey); } else { sessionStorage.setItem(sessionKey, JSON.stringify(record)); localStorage.removeItem(sessionKey); }
     } catch {}
   }
   function offlineTripCacheKey(tripId) { return "mytrip_cache_v2_" + String(tripId || ""); }
@@ -966,19 +973,29 @@ document.addEventListener("change",async event=>{const pick=event.target.closest
     try { Object.keys(localStorage).filter(k => /^mytrip_cache_v[12]_/.test(k) || /^mytrip_last_trip_v[12]$/.test(k)).forEach(k => localStorage.removeItem(k)); } catch {}
   }
   removeLegacyTripCaches();
-  function clearSession() { try { localStorage.removeItem(sessionKey); sessionStorage.removeItem(sessionKey); } catch {} sessionSavedAt = 0; }
+  function clearSession() { try { localStorage.removeItem(sessionKey); sessionStorage.removeItem(sessionKey); } catch {} sessionSavedAt = 0; sessionActivitySavedAt = 0; }
   function readSession() {
     try {
-      // Remove pre-4.67 persistent password sessions; only the tab holds login state.
-      const record = JSON.parse(localStorage.getItem(sessionKey) || sessionStorage.getItem(sessionKey) || "null");
-      if (!record || ![2,3].includes(record.v) || !record.secret || !(Number(record.deadline) > Date.now())) { clearSession(); return null; }
-      record.pin = decodeURIComponent(escape(atob(record.secret))); if(record.v===3&&!/^session:[a-f0-9]{64}$/i.test(record.pin)){clearSession();return null;}
+      const now = Date.now();
+      const persistent = localStorage.getItem(sessionKey);
+      const record = JSON.parse(persistent || sessionStorage.getItem(sessionKey) || "null");
+      if (!record || ![2, 3].includes(record.v) || !record.secret || !Number.isFinite(Number(record.deadline)) || Number(record.deadline) <= now || (persistent && record.v !== 3)) { clearSession(); return null; }
+      record.pin = decodeURIComponent(escape(atob(record.secret)));
+      if (record.v === 3 && !isAccountToken(record.pin)) { clearSession(); return null; }
+      const absolute = record.v === 3 ? Number(record.accountExpiresAt || record.deadline) : 0;
+      // Legacy seven-day token records did not track last use. Conservatively use their login time.
+      const activity = Number(record.lastActivityAt || (record.v === 3 ? absolute - accountSessionMaxMs : Number(record.deadline) - idleLogoutMs));
+      if (!Number.isFinite(activity) || activity <= 0 || activity > now || (record.v === 3 && (!Number.isFinite(absolute) || absolute <= now))) { clearSession(); return null; }
+      record.lastActivityAt = activity; record.accountExpiresAt = absolute;
+      record.deadline = Math.min(Number(record.deadline), activity + idleLogoutMs, absolute || Infinity);
+      if (record.deadline <= now) { clearSession(); return null; }
       return record;
     } catch { clearSession(); return null; }
   }
   async function resumeSession() {
     const s = readSession();
     if (!s || !apiUrlReady()) return false;
+    idleSessionPin = s.pin; lastActivitySignal = s.lastActivityAt; accountSessionExpiresAt = s.accountExpiresAt || 0; idleDeadline = 0;
     state.accountUsername = s.username || ""; state.pin = s.pin; state.accessRole = s.role || "traveller"; state.travellerId = s.travellerId || ""; state.currentUser = s.name || "Traveller"; state.demoMode = false; state.authenticated = true;
     const traveller = s.travellerId ? { travellerId: s.travellerId, name: s.name || "Traveller" } : null;
     const cached = s.tripId ? readOfflineTripCache(s.tripId) : null;
@@ -1012,7 +1029,7 @@ document.addEventListener("change",async event=>{const pick=event.target.closest
           return true;
         }
       } catch {}
-      clearSession(); state.authenticated = false; state.pin = ""; return false;
+      clearSession(); stopIdleTimer(); state.authenticated = false; state.pin = ""; return false;
     }
   }
 
@@ -1047,30 +1064,37 @@ document.addEventListener("change",async event=>{const pick=event.target.closest
 
   let idleWarningDeadline = 0;
   function checkIdleTimeout() {
-    if (!state.authenticated || !idleDeadline) return;
+    if (!state.authenticated || !idleDeadline) return false;
     const remaining = idleDeadline - Date.now();
-    if (remaining <= 0) return performLogout(`Signed out after ${idleLabel(idleMinutes)} of inactivity. Please log in again.`);
-    if (remaining <= 60000 && idleWarningDeadline !== idleDeadline) { idleWarningDeadline = idleDeadline; toast("Session expires in one minute. Continue working to stay signed in."); }
+    if (remaining <= 0) {
+      performLogout(accountSessionExpiresAt && Date.now() >= accountSessionExpiresAt ? "Session expired. Please log in again." : `Signed out after ${idleLabel(idleMinutes)} of inactivity. Please log in again.`);
+      return false;
+    }
+    if (remaining <= 60000 && idleWarningDeadline !== idleDeadline) { idleWarningDeadline = idleDeadline; toast(accountSessionExpiresAt && idleDeadline === accountSessionExpiresAt ? "Session expires in one minute. Please sign in again when prompted." : "Session expires in one minute. Continue working to stay signed in."); }
     clearTimeout(idleTimer);
-    idleTimer = setTimeout(checkIdleTimeout, Math.min(remaining, remaining > 60000 ? remaining-60000 : 30000, 30000));
+    idleTimer = setTimeout(checkIdleTimeout, Math.min(remaining, remaining > 60000 ? remaining - 60000 : 30000, 30000));
+    return true;
   }
-
-  function recordActivity() {
-    if (!state.authenticated) return;
+  function recordActivity(event) {
+    if (!state.authenticated || !idleDeadline || document.hidden || event?.isTrusted === false) return;
     const now = Date.now();
+    if (now >= idleDeadline) { checkIdleTimeout(); return; }
     if (now - lastActivitySignal < 900) return;
     lastActivitySignal = now;
     idleDeadline = accountDeadline(now + idleLogoutMs);
-    checkIdleTimeout();
-    persistSession();
+    if (checkIdleTimeout()) persistSession();
   }
-
   function startIdleTimer() {
-    stopIdleTimer();
-    lastActivitySignal = Date.now();
+    clearTimeout(idleTimer);
+    if (!lastActivitySignal || idleSessionPin !== (state.pin || "")) {
+      idleSessionPin = state.pin || "";
+      lastActivitySignal = Date.now();
+      accountSessionExpiresAt = isAccountToken(state.pin) ? lastActivitySignal + accountSessionMaxMs : 0;
+    }
     idleDeadline = accountDeadline(lastActivitySignal + idleLogoutMs);
-    checkIdleTimeout();
-    setTimeout(() => persistSession(true), 0);
+    if (!checkIdleTimeout()) return false;
+    persistSession(true);
+    return true;
   }
 
   async function clearAppCacheAndReload() {
@@ -1347,7 +1371,7 @@ document.addEventListener("change",async event=>{const pick=event.target.closest
     const openedAt = Date.now(); state.sectionLoadedAt = { overview: openedAt, itinerary: openedAt, experiences: openedAt, photos: openedAt, places: openedAt, expenses: openedAt, people: openedAt, checklist: openedAt, print: openedAt };
     $("#accessScreen").classList.add("hidden"); $("#accountHub").classList.add("hidden"); $("#dashboard").classList.remove("hidden");
     updateDemoFeedbackBars();
-    loadStickyNotes(); setStickyControlsVisible(true); applyPrintPlanSettings(); applyTextScale(); startIdleTimer();
+    loadStickyNotes(); setStickyControlsVisible(true); applyPrintPlanSettings(); applyTextScale(); if (!startIdleTimer()) return false;
     setTab("overview"); hydrateShell(); updatePrintArea();
     migrateCompletedStickyNotes();
   }
@@ -4467,7 +4491,7 @@ document.addEventListener("change",async event=>{const pick=event.target.closest
     {const strip=form.querySelector(".bill-options");if(strip){for(const [k,v] of Object.entries({"display":"flex","flex-wrap":"nowrap","overflow-x":"auto","overflow-y":"hidden","max-width":"100%","min-width":"0","touch-action":"pan-x pan-y"}))strip.style.setProperty(k,v,"important");for(const b of strip.children){b.style.setProperty("flex","0 0 auto","important");b.style.setProperty("min-width","64px","important");b.style.setProperty("width","auto","important");}const area=strip.parentElement;area.style.setProperty("min-width","0","important");area.style.setProperty("max-width","100%","important");const hint=document.createElement("small");hint.textContent="Swipe for more categories →";hint.style.cssText="display:block;font-size:11px;opacity:.7";strip.after(hint);}}
     {const date=form.querySelector(".bill-date"),shortcuts=form.querySelector(".entry-date-shortcuts"),sharing=form.querySelector(".quick-expense-share-disclosure"),notes=form.querySelector(".plan-extra-fields");if(date&&shortcuts&&!date.contains(shortcuts)){const row=document.createElement("div");row.style.cssText="display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:end;gap:6px;min-width:0";date.before(row);row.append(date,shortcuts);date.style.setProperty("min-width","0","important");shortcuts.style.setProperty("margin","0","important");for(const b of shortcuts.querySelectorAll("button")){b.style.setProperty("padding","6px","important");b.style.setProperty("font-size","12px","important");} }if(sharing&&notes&&sharing.parentElement===notes.parentElement){const row=document.createElement("div");row.style.cssText="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;align-items:start";sharing.before(row);row.append(sharing,notes);for(const d of [sharing,notes]){d.style.setProperty("min-width","0","important");d.style.setProperty("margin","0","important");const summary=d.querySelector("summary");if(summary){summary.textContent=d===sharing?"Change sharing":"Note & receipt";summary.style.setProperty("padding","9px 6px","important");summary.style.setProperty("font-size","13px","important");}d.addEventListener("toggle",()=>{for(const item of [sharing,notes])item.style.gridColumn=item.open?"1 / -1":"";});}}}
     {const shortcuts=form.querySelector(".entry-date-shortcuts"),date=form.elements.date;if(shortcuts&&date){const holder=form.querySelector(".bill-calendar")||date;const row=document.createElement("div");row.style.cssText="display:flex;align-items:center;gap:4px;min-width:0;flex-wrap:nowrap";holder.before(row);row.append(holder,shortcuts);holder.style.setProperty("flex","1 1 0","important");holder.style.setProperty("min-width","0","important");shortcuts.style.cssText="display:flex;gap:3px;flex-shrink:0;margin:0";for(const b of shortcuts.children){b.style.setProperty("padding","5px","important");b.style.setProperty("font-size","11px","important");}}}
-    {const input=form.elements.label,strip=form.querySelector(".expense-entry-scroll > .expense-preset-strip");if(input&&strip){input.placeholder="Reason";const label=input.closest("label");if(label&&label.parentElement===strip.parentElement){label.classList.add("compact-reason-label");label.after(strip);}}}
+    {const input=form.elements.label,strip=form.querySelector(".expense-entry-scroll > .expense-preset-strip, .compact-reason-presets");if(input&&strip){input.placeholder="Type reason";input.setAttribute("aria-label","Reason");const label=input.closest("label"),purpose=form.querySelector(".expense-purpose");if(label&&purpose){for(const node of [...label.childNodes])if(node.nodeType===3)node.remove();label.classList.add("compact-reason-label");purpose.style.cssText="display:flex!important;flex-wrap:nowrap!important;align-items:center!important;gap:5px!important;min-width:0!important;max-width:100%!important";label.style.cssText="display:block!important;flex:0 0 34%!important;min-width:0!important;margin:0!important";input.style.cssText="width:100%!important;min-width:0!important;margin:0!important;padding:8px 6px!important;font-size:13px!important";strip.classList.add("compact-reason-presets");label.after(strip);strip.style.cssText="display:flex!important;flex-direction:row!important;flex:1 1 0!important;min-width:0!important;overflow-x:auto!important;flex-wrap:nowrap!important;white-space:nowrap!important;gap:4px!important;margin:0!important;touch-action:pan-x pan-y";for(const button of strip.children)button.style.cssText="flex:0 0 auto!important;white-space:nowrap!important;padding:8px 7px!important;font-size:12px!important";const recent=purpose.querySelector(".expense-recent-presets");if(recent){recent.style.setProperty("flex","0 0 32px","important");recent.style.setProperty("position","relative","important");recent.style.setProperty("inset","auto","important");recent.style.setProperty("width","32px","important");const summary=recent.querySelector("summary");if(summary){for(const node of [...summary.childNodes])if(node.nodeType===3)node.remove();summary.title="Recent reasons";}}}}}
     form.applyEntryLayout();
     if(!quick)updateExpenseSharePreview(form);
   }
@@ -5189,7 +5213,7 @@ document.addEventListener("change",async event=>{const pick=event.target.closest
       ["How do I print expenses person-wise?", "Print & export › Print expenses, choose a person, font size, layout and alignment, then Print."],
       ["How do I print the itinerary?", "Open Print & export, choose wrap, layout and alignment, then Print or Save as PDF."],
       ["How do I make text bigger?", "Use A− / A+ at the top, or in ⋯ More on mobile. Your choice is remembered."],
-      ["Why was I signed out?", "The Administrator can set auto sign-out after 5 min, 30 min, 1 hr or 2 hr without use."]] }
+      ["Why was I signed out?", "The Administrator can set auto sign-out after 5 minutes to 24 hours without use. The default and maximum inactivity limit is 24 hours; account sessions also expire after seven days."]] }
   ];
   /* Sticky notes is excluded from ratings: admin controls who may use it
      (and can hide it entirely for travellers), so it isn't a feature every
@@ -7142,7 +7166,7 @@ document.addEventListener("change",async event=>{const pick=event.target.closest
 
   /** Administrator: how long any login may stay idle before it is signed out. */
   function showIdleSignoutSetting(administratorSecret, trips, demoMode) {
-    showModal("Auto sign-out", `<form class="modal-form" id="idleSignoutForm"><div class="security-note"><i>⏻</i><p>Every Administrator and traveller login is signed out after this much inactivity, on every device. The change applies from each person's next action.</p></div><div class="idle-choice-grid">${idleChoices.map((minutes) => `<label class="idle-choice"><input type="radio" name="minutes" value="${minutes}"${minutes === idleMinutes ? " checked" : ""}><span>${idleLabel(minutes)}</span></label>`).join("")}</div><div class="form-actions"><button type="button" data-cancel>Cancel</button><button type="submit">Save for everyone</button></div></form>`);
+    showModal("Auto sign-out", `<form class="modal-form" id="idleSignoutForm"><div class="security-note"><i>⏻</i><p>Every Administrator and traveller login is signed out after this much inactivity, on every device. Default and maximum: 24 hours. The change applies from each person's next action.</p></div><div class="idle-choice-grid">${idleChoices.map((minutes) => `<label class="idle-choice"><input type="radio" name="minutes" value="${minutes}"${minutes === idleMinutes ? " checked" : ""}><span>${idleLabel(minutes)}</span></label>`).join("")}</div><div class="form-actions"><button type="button" data-cancel>Cancel</button><button type="submit">Save for everyone</button></div></form>`);
     const form = $("#idleSignoutForm");
     form.addEventListener("submit", async (event) => {
       event.preventDefault();
@@ -9363,7 +9387,7 @@ document.addEventListener("change",async event=>{const pick=event.target.closest
   $("#inviteButton").addEventListener("click", showInvite); $("#allTripsButton").addEventListener("click", () => isAdmin() ? showAllTrips() : showMyTrips()); $("#connectBackendButton").addEventListener("click", () => showBackendSetup()); $("#editTripButton").addEventListener("click", showEditTrip); $("#tripPhotoButton").addEventListener("click", showTripPhotoSettings); $("#tripStatusButton").addEventListener("click", toggleCurrentTripStatus); $("#deleteTripButton").addEventListener("click", () => showDeleteTripConfirmation(state.data.trip.tripId)); $("#syncButton").addEventListener("click", refreshTrip); $("#leaveTrip").addEventListener("click", () => performLogout());
   $$('[data-add]').forEach((button) => button.addEventListener("click", () => showAddModal(button.dataset.add)));
 
-  ["pointerdown", "keydown", "touchstart", "scroll"].forEach((eventName) => addEventListener(eventName, recordActivity, { passive: true }));
+  ["pointerdown", "keydown", "touchstart", "wheel"].forEach((eventName) => addEventListener(eventName, recordActivity, { passive: true }));
   addEventListener("scroll", updateBackToTop, { passive: true });
   addEventListener("online", () => updateConnectionStatus(true));
   addEventListener("offline", () => updateConnectionStatus(true));

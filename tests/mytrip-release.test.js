@@ -67,7 +67,7 @@ test("Saved links and app-style windows never masquerade as confirmed Android in
   const source = appSource.slice(appSource.indexOf("async function installQuickExpenseOnPhone"), appSource.indexOf('addEventListener("appinstalled"'));
   assert.ok(!source.includes("standaloneDisplayMode"), "Existing standalone windows must still reach second-icon setup");
 });
-test("Only username is remembered persistently; sessions use tab storage", () => { assert.ok(appSource.includes("sessionStorage.setItem(sessionKey")); assert.ok(!appSource.includes("localStorage.setItem(sessionKey")); assert.ok(appSource.includes("localStorage.removeItem(sessionKey)")); });
+test("Only account session tokens may persist beyond a tab", () => { assert.ok(appSource.includes("sessionStorage.setItem(sessionKey")); assert.ok(appSource.includes("if (isAccountToken(state.pin))")); assert.ok(appSource.includes("localStorage.setItem(sessionKey")); assert.ok(appSource.includes("localStorage.removeItem(sessionKey)")); });
 
 test("Paise allocations conserve spending and settle tiny balances exactly", () => {
  const state = { data: { trip: { splitMembers: "A+A2|B+B2|C+C2" }, expenses: [{amount:100,paidBy:"C",sharedBy:""}], settlements:[] } };

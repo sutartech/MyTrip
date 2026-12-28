@@ -339,3 +339,37 @@ test('Choosing email OTP stops a still-opening shared trip from taking over the 
  }finally{f.close();}
 });
 
+
+test('24-hour inactivity is independent of seven-day account expiry, survives reopening, and cannot be renewed after expiry',()=>{
+ const vm=require('node:vm'),src=fs.readFileSync(path.join(root,'app.js'),'utf8');
+ const part=(a,b)=>src.slice(src.indexOf(a),src.indexOf(b,src.indexOf(a)+a.length));
+ const storage=()=>{const m=new Map();return {getItem:k=>m.get(k)||null,setItem:(k,v)=>m.set(k,String(v)),removeItem:k=>m.delete(k)};};
+ const hour=3600000,day=24*hour,start=1800000000000;
+ let now=start,logout='';
+ const state={authenticated:true,pin:'session:'+'a'.repeat(64),accountUsername:'test',accessRole:'administrator'};
+ const c=vm.createContext({state,Date:{now:()=>now},localStorage:storage(),sessionStorage:storage(),document:{hidden:false},btoa,atob,escape,unescape,encodeURIComponent,decodeURIComponent,clearTimeout(){},setTimeout(){return 1;},toast(){},performLogout(msg){logout=msg;state.authenticated=false;c.clearSession();c.stopIdleTimer();}});
+ vm.runInContext(part('  const idleChoices','  let stickyNotes')+part('  let idleTimer','  let stickyMigrationRunning')+part('  function stopIdleTimer','  function offlineTripCacheKey')+part('  function clearSession','  async function resumeSession')+part('  let idleWarningDeadline','  async function clearAppCacheAndReload'),c);
+ const get=x=>vm.runInContext(x,c);
+ assert.equal(get('idleMinutes'),1440);
+ assert.equal(c.startIdleTimer(),true);
+ assert.equal(get('idleDeadline'),start+day);
+ assert.equal(get('accountSessionExpiresAt'),start+7*day);
+ now=start+12*hour;c.startIdleTimer();assert.equal(get('idleDeadline'),start+day);
+ c.recordActivity({isTrusted:false});assert.equal(get('idleDeadline'),start+day);
+ c.recordActivity({isTrusted:true});assert.equal(get('idleDeadline'),now+day);
+ assert.equal(c.readSession().lastActivityAt,now);
+ const saved=c.readSession();c.stopIdleTimer();c.restored=saved;
+ get('idleSessionPin=restored.pin; lastActivitySignal=restored.lastActivityAt; accountSessionExpiresAt=restored.accountExpiresAt');
+ now+=hour;c.startIdleTimer();assert.equal(get('idleDeadline'),start+36*hour);
+ c.applyIdleMinutes(1441);assert.equal(get('idleMinutes'),1440);
+ now=start+36*hour;c.recordActivity({isTrusted:true});assert.match(logout,/24 hours of inactivity/);
+ assert.equal(c.readSession(),null);
+ state.authenticated=true;now=start;logout='';c.startIdleTimer();
+ for(let i=1;i<14;i++){now=start+i*12*hour;c.recordActivity({isTrusted:true});assert.equal(state.authenticated,true);}
+ assert.equal(get('idleDeadline'),start+7*day);
+ now=start+7*day;c.checkIdleTimeout();assert.match(logout,/Session expired/);
+ state.authenticated=true;now=start;state.pin='shared-pin';c.startIdleTimer();
+ assert.equal(c.localStorage.getItem('mytrip_session_v2'),null);assert.ok(c.sessionStorage.getItem('mytrip_session_v2'));
+ c.applyIdleMinutes(60);assert.equal(get('idleDeadline'),now+hour);
+ now+=hour;c.checkIdleTimeout();assert.match(logout,/1 hour of inactivity/);
+});
