@@ -124,7 +124,7 @@ if (typeof module === 'object' && module.exports) module.exports = MyTripFamilyS
   const legacySavedLoginStorageKey = "mytrip_saved_account_login_v1";
   const obsoleteTabPasswordStorageKey = "mytrip_tab_password_v1";
   const quickExpenseShortcutStorageKey = quickExpenseStandalone ? "mytrip_separate_quick_expense_v1" : "mytrip_quick_expense_shortcut_v1";
-  const frontendVersion = "4.103.22";
+  const frontendVersion = "4.103.23";
   // Android wrappers may retain an older HTML shell even after app.js updates.
   // Install the matching responsive rules with the script itself.
   (function ensureMobileOverviewStyles() {
@@ -571,6 +571,7 @@ document.addEventListener("change",async event=>{const pick=event.target.closest
   let idleTimer = 0;
   let idleDeadline = 0;
   let lastActivitySignal = 0;
+  let lastSessionPulseAt = 0;
   let idleSessionPin = "";
   let accountSessionExpiresAt = 0;
   let stickyMigrationRunning = false;
@@ -938,7 +939,7 @@ document.addEventListener("change",async event=>{const pick=event.target.closest
     clearTimeout(idleTimer);
     idleTimer = 0;
     idleDeadline = 0;
-    lastActivitySignal = 0; idleSessionPin = ""; accountSessionExpiresAt = 0;
+    lastActivitySignal = 0; lastSessionPulseAt = 0; idleSessionPin = ""; accountSessionExpiresAt = 0;
   }
 
   /* Stay signed in on this browser until the Administrator's auto sign-out time passes (v4.34.0). */
@@ -1075,6 +1076,16 @@ document.addEventListener("change",async event=>{const pick=event.target.closest
     idleTimer = setTimeout(checkIdleTimeout, Math.min(remaining, remaining > 60000 ? remaining - 60000 : 30000, 30000));
     return true;
   }
+  // Renew the server session only while the user is genuinely interacting.
+  // Older deployed scripts continue to work without this optional capability.
+  function pulseAccountActivity(now) {
+    if (!backendInfo?.persistentAccountSessions || state.demoMode || !isAccountToken(state.pin) ||
+        !state.accountUsername || navigator.onLine === false || now - lastSessionPulseAt < 5 * 60 * 1000) return;
+    lastSessionPulseAt = now;
+    const secret = state.pin;
+    api("touchAccountSession", {username:state.accountUsername,password:secret,pin:secret,travellerId:state.travellerId||""})
+      .catch(() => {}); // Temporary connection failures must not sign out a valid local session.
+  }
   function recordActivity(event) {
     if (!state.authenticated || !idleDeadline || document.hidden || event?.isTrusted === false) return;
     const now = Date.now();
@@ -1082,13 +1093,13 @@ document.addEventListener("change",async event=>{const pick=event.target.closest
     if (now - lastActivitySignal < 900) return;
     lastActivitySignal = now;
     idleDeadline = accountDeadline(now + idleLogoutMs);
-    if (checkIdleTimeout()) persistSession();
+    if (checkIdleTimeout()) { persistSession(); pulseAccountActivity(now); }
   }
   function startIdleTimer() {
     clearTimeout(idleTimer);
     if (!lastActivitySignal || idleSessionPin !== (state.pin || "")) {
       idleSessionPin = state.pin || "";
-      lastActivitySignal = Date.now();
+      lastActivitySignal = Date.now(); lastSessionPulseAt = lastActivitySignal;
       accountSessionExpiresAt = isAccountToken(state.pin) ? lastActivitySignal + accountSessionMaxMs : 0;
     }
     idleDeadline = accountDeadline(lastActivitySignal + idleLogoutMs);
@@ -5228,7 +5239,7 @@ document.addEventListener("change",async event=>{const pick=event.target.closest
       ["How do I print expenses person-wise?", "Print & export › Print expenses, choose a person, font size, layout and alignment, then Print."],
       ["How do I print the itinerary?", "Open Print & export, choose wrap, layout and alignment, then Print or Save as PDF."],
       ["How do I make text bigger?", "Use A− / A+ at the top, or in ⋯ More on mobile. Your choice is remembered."],
-      ["Why was I signed out?", "The Administrator can set auto sign-out after 5 minutes to 24 hours without use. The default and maximum inactivity limit is 24 hours; account sessions also expire after seven days."]] }
+      ["Why was I signed out?", "The Administrator can set auto sign-out after 5 minutes to 24 hours without use. Closing the app or browser does not itself sign out a valid account session. The default and maximum inactivity limit is 24 hours; account sessions also expire after seven days."]] }
   ];
   /* Sticky notes is excluded from ratings: admin controls who may use it
      (and can hide it entirely for travellers), so it isn't a feature every

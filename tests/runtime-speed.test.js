@@ -347,16 +347,23 @@ test('24-hour inactivity is independent of seven-day account expiry, survives re
  const hour=3600000,day=24*hour,start=1800000000000;
  let now=start,logout='';
  const state={authenticated:true,pin:'session:'+'a'.repeat(64),accountUsername:'test',accessRole:'administrator'};
- const c=vm.createContext({state,Date:{now:()=>now},localStorage:storage(),sessionStorage:storage(),document:{hidden:false},btoa,atob,escape,unescape,encodeURIComponent,decodeURIComponent,clearTimeout(){},setTimeout(){return 1;},toast(){},performLogout(msg){logout=msg;state.authenticated=false;c.clearSession();c.stopIdleTimer();}});
+ const c=vm.createContext({state,backendInfo:null,navigator:{onLine:true},api:async()=>({}),Date:{now:()=>now},localStorage:storage(),sessionStorage:storage(),document:{hidden:false},btoa,atob,escape,unescape,encodeURIComponent,decodeURIComponent,clearTimeout(){},setTimeout(){return 1;},toast(){},performLogout(msg){logout=msg;state.authenticated=false;c.clearSession();c.stopIdleTimer();}});
  vm.runInContext(part('  const idleChoices','  let stickyNotes')+part('  let idleTimer','  let stickyMigrationRunning')+part('  function stopIdleTimer','  function offlineTripCacheKey')+part('  function clearSession','  async function resumeSession')+part('  let idleWarningDeadline','  async function clearAppCacheAndReload'),c);
  const get=x=>vm.runInContext(x,c);
  assert.equal(get('idleMinutes'),1440);
  assert.equal(c.startIdleTimer(),true);
  assert.equal(get('idleDeadline'),start+day);
  assert.equal(get('accountSessionExpiresAt'),start+7*day);
+ // The unchanged browser token can be recovered after being fully closed.
+ now=start+8*hour;assert.equal(c.readSession().pin,state.pin);
+ now=start+23*hour;assert.equal(c.readSession().pin,state.pin);
+ now=start+24*hour;assert.equal(c.readSession(),null);
+ now=start;c.persistSession(true);
  now=start+12*hour;c.startIdleTimer();assert.equal(get('idleDeadline'),start+day);
  c.recordActivity({isTrusted:false});assert.equal(get('idleDeadline'),start+day);
- c.recordActivity({isTrusted:true});assert.equal(get('idleDeadline'),now+day);
+ let pulses=0;c.backendInfo={persistentAccountSessions:true};c.api=async(action,payload)=>{assert.equal(action,'touchAccountSession');assert.equal(payload.password,state.pin);pulses++;};
+ c.recordActivity({isTrusted:true});assert.equal(get('idleDeadline'),now+day);assert.equal(pulses,1);
+ c.recordActivity({isTrusted:true});assert.equal(pulses,1);
  assert.equal(c.readSession().lastActivityAt,now);
  const saved=c.readSession();c.stopIdleTimer();c.restored=saved;
  get('idleSessionPin=restored.pin; lastActivitySignal=restored.lastActivityAt; accountSessionExpiresAt=restored.accountExpiresAt');
