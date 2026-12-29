@@ -413,3 +413,44 @@ test('Signed-in traveller can add an email, retry an incorrect OTP and see verif
   assert.equal(d.querySelector('[data-verify-my-email]'),null);
  }finally{f.close();}
 });
+
+test('Traveller account settings expose membership, security and creator tools, with searchable trip status filters',async()=>{
+ const f=otpLoginFixture(),{w,d,calls}=f;
+ const token='session:'+'b'.repeat(64),profile={travellerId:'TESTUSER',name:'Test Traveller',email:'test@example.test',emailVerified:true,otpEnabled:false,plan:'pro',planExpires:'2099-12-31',tripCreationLimit:5,createdTripCount:2,tripCreationRemaining:3};
+ const today=new Date(),date=(delta)=>{const t=new Date(today);t.setDate(t.getDate()+delta);return t.getFullYear()+'-'+String(t.getMonth()+1).padStart(2,'0')+'-'+String(t.getDate()).padStart(2,'0');};
+ const trip=(tripId,name,destination,start,end)=>({tripId,name,destination,startDate:date(start),endDate:date(end),enabled:true,permissions:{},travellerCount:3});
+ const trips=[trip('GOA1','Goa Vacation','Goa',-10,-5),trip('MY2','Mysore Adventure','Mysore',-1,1),trip('KL3','Kerala Holiday','Kochi',2,5)];
+ try{
+  f.handle(body=>({ok:true,data:body.action==='login'?{sessionSecret:token,account:{username:'TESTUSER'},traveller:profile,accessRole:'traveller',trips}:body.action==='listMyTrips'?{traveller:profile,trips}:{}}));
+  d.querySelector('#loginUsername').value='TESTUSER';d.querySelector('#loginPassword').value='test-password';d.querySelector('#accountLoginForm').dispatchEvent(new w.Event('submit',{bubbles:true,cancelable:true}));await tick();await tick();
+  const panel=d.querySelector('.account-settings-panel');assert.ok(panel);assert.equal(panel.open,false);
+  panel.open=true;assert.match(panel.textContent,/MyTrip Pro/);assert.match(panel.textContent,/2 of 5 trips created/);assert.match(panel.textContent,/Verified/);assert.match(panel.textContent,/Not enabled/);
+  assert.ok(panel.querySelector('[data-change-my-pw]'));assert.ok(panel.querySelector('[data-photo-upload]'));assert.ok(panel.querySelector('.account-organiser-tools [data-owner-reset-pw]'));
+  const previousReads=calls.filter(x=>x.action==='listMyTrips').length;
+  const cards=()=>[...d.querySelectorAll('[data-traveller-library-status]')].filter(c=>!c.hidden);
+  assert.equal(cards().length,3);d.querySelector('[data-traveller-library-filter=ongoing]').click();
+  assert.equal(cards().length,1);assert.match(cards()[0].textContent,/Mysore/);
+  const search=d.querySelector('#travellerTripSearch');
+  search.value='goa';search.dispatchEvent(new w.Event('input',{bubbles:true}));assert.equal(cards().length,0);assert.equal(d.querySelector('[data-traveller-no-results]').hidden,false);
+  d.querySelector('[data-traveller-no-results] button').click();assert.equal(cards().length,3);assert.equal(search.value,'');
+  search.value='KL3';search.dispatchEvent(new w.Event('input',{bubbles:true}));assert.equal(cards().length,1);assert.match(cards()[0].textContent,/Kerala/);
+  d.querySelector('[data-clear-traveller-search]').click();assert.equal(cards().length,3);
+  assert.equal(calls.filter(x=>x.action==='listMyTrips').length,previousReads);
+ }finally{f.close();}
+});
+
+test('Successful personal password change requires a new sign-in without storing the password as a session',async()=>{
+ const f=otpLoginFixture(),{w,d,calls}=f,token='session:'+'c'.repeat(64);
+ const profile={travellerId:'TESTUSER',name:'Test Traveller',email:'',emailVerified:false};
+ try{
+  f.handle(body=>({ok:true,data:body.action==='login'?{sessionSecret:token,account:{username:'TESTUSER'},traveller:profile,accessRole:'traveller',trips:[]}:body.action==='changeMyPassword'?{ok:true}:{}}));
+  d.querySelector('#loginUsername').value='TESTUSER';d.querySelector('#loginPassword').value='test-password';d.querySelector('#accountLoginForm').dispatchEvent(new w.Event('submit',{bubbles:true,cancelable:true}));await tick();await tick();
+  d.querySelector('.account-settings-panel').open=true;d.querySelector('[data-change-my-pw]').click();
+  const form=d.querySelector('#myPwForm');assert.ok(form);form.elements.current.value='test-password';form.elements.p1.value='NewPassword9!';form.elements.p2.value='NewPassword9!';
+  form.dispatchEvent(new w.Event('submit',{bubbles:true,cancelable:true}));await tick();await tick();
+  assert.equal(calls.filter(x=>x.action==='changeMyPassword').length,1);
+  assert.equal(d.querySelector('#accessScreen').classList.contains('hidden'),false);
+  assert.equal(w.localStorage.getItem('mytrip_session_v2'),null);assert.equal(w.sessionStorage.getItem('mytrip_session_v2'),null);
+  assert.equal(d.querySelector('#loginPassword').value,'');
+ }finally{f.close();}
+});

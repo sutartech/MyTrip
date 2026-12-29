@@ -124,7 +124,7 @@ if (typeof module === 'object' && module.exports) module.exports = MyTripFamilyS
   const legacySavedLoginStorageKey = "mytrip_saved_account_login_v1";
   const obsoleteTabPasswordStorageKey = "mytrip_tab_password_v1";
   const quickExpenseShortcutStorageKey = quickExpenseStandalone ? "mytrip_separate_quick_expense_v1" : "mytrip_quick_expense_shortcut_v1";
-  const frontendVersion = "4.103.24";
+  const frontendVersion = "4.103.25";
   // Android wrappers may retain an older HTML shell even after app.js updates.
   // Install the matching responsive rules with the script itself.
   (function ensureMobileOverviewStyles() {
@@ -1119,7 +1119,7 @@ document.addEventListener("change",async event=>{const pick=event.target.closest
     profilePhotos = {}; thumbMem = null; loadProfilePhotos.owner = ""; refreshTripThumbs.owner = "";
     try { localStorage.removeItem(thumbKey); } catch {}
     stopIdleTimer();
-    state.data = null; state.pin = ""; state.accountUsername = ""; state.accountProfile = {}; state.authenticated = false; state.travellerId = ""; state.loginMode = "trip"; state.expenseRowEditId = "";
+    state.data = null; state.pin = ""; state.accountUsername = ""; state.accountProfile = {}; state.pwCtx = null; state.authenticated = false; state.travellerId = ""; state.loginMode = "trip"; state.expenseRowEditId = "";
     state.demoMode = false; demoTestingTabEnabled = false; state.currentUser = "Traveller"; state.accessRole = "traveller"; state.permissions = {};
     updateDemoFeedbackBars();
     stickyNotes = [];
@@ -2054,7 +2054,7 @@ document.addEventListener("change",async event=>{const pick=event.target.closest
 
   function addModalTextSizeControl() {
     const header = $("#modal > section > header");
-    if ($("#testerLinkForm") || $("#modalBody .mt-more, #modalBody .trip-summary-preview, #modalBody .plan-entry-form, #modalBody .mobile-expense-entry, #splitForm, #passwordRecoveryForm, #selfEmailVerificationForm, #editRecordForm.expense-entry-form, #modalBody [data-experience-photo-pick]")) { header?.querySelector(".modal-text-size")?.remove(); return; }
+    if ($("#testerLinkForm") || $("#modalBody .mt-more, #modalBody .trip-summary-preview, #modalBody .plan-entry-form, #modalBody .mobile-expense-entry, #splitForm, #passwordRecoveryForm, #selfEmailVerificationForm, #myPwForm, #ownerPwForm, #editRecordForm.expense-entry-form, #modalBody [data-experience-photo-pick]")) { header?.querySelector(".modal-text-size")?.remove(); return; }
     if (!header || header.querySelector(".modal-text-size")) { applyTextScale(); return; }
     const control = document.createElement("span");
     control.className = "text-size-control modal-text-size";
@@ -2103,16 +2103,30 @@ document.addEventListener("change",async event=>{const pick=event.target.closest
   }, true);
   const pwField = (name, label) => `<label>${label}<span class="pw-wrap"><input name="${name}" type="password" minlength="6" required autocomplete="new-password"><button type="button" class="pw-eye" data-pw-eye aria-label="Show password">👁</button></span></label>`;
   document.addEventListener("click", async (e) => {
-    const eye = e.target.closest("[data-pw-eye]"); if (eye) { e.preventDefault(); const inp = eye.parentElement.querySelector("input"); inp.type = inp.type === "password" ? "text" : "password"; return; }
-    if (e.target.closest("#myPwForm [data-cancel], #ownerPwForm [data-cancel]")) { e.preventDefault(); e.stopPropagation(); return closeModal(); }
+    const eye = e.target.closest("[data-pw-eye]"); if (eye) { e.preventDefault(); const inp = eye.parentElement.querySelector("input"); const reveal=inp.type==="password"; inp.type=reveal?"text":"password";eye.setAttribute("aria-label",reveal?"Hide password":"Show password");eye.setAttribute("aria-pressed",String(reveal));return; }
+    if (e.target.closest("#myPwForm [data-cancel], #ownerPwForm [data-cancel]")) { e.preventDefault(); e.stopPropagation(); return requestModalClose(); }
     const ctx = state.pwCtx; const mine = e.target.closest("[data-change-my-pw]"); const own = e.target.closest("[data-owner-reset-pw]");
     if (!ctx || (!mine && !own)) return; e.preventDefault(); e.stopPropagation();
     const me = ctx.traveller.travellerId;
     const check = (fd, a, b2) => { const p = String(fd.get(a) || ""); if (p.length < 6) throw new Error("Password must be at least 6 characters."); if (p !== String(fd.get(b2) || "")) throw new Error("The two new passwords do not match."); return p; };
     if (mine) {
-      showModal("Change my password", `<form class="modal-form" id="myPwForm"><div class="profile-id-banner"><span>USERNAME</span><b>${esc(me)}</b></div><label>Current password<span class="pw-wrap"><input name="current" type="password" required autocomplete="current-password"><button type="button" class="pw-eye" data-pw-eye aria-label="Show password">👁</button></span></label>${pwField("p1", "New password")}${pwField("p2", "Repeat new password")}<p class="form-help">At least 6 characters. You will use it next time you sign in on any device.</p><div class="form-actions"><button type="button" data-cancel>Cancel</button><button type="submit">Save password</button></div></form>`);
-      $("#myPwForm").addEventListener("submit", async (ev) => { ev.preventDefault(); const fd = new FormData(ev.target);
-        try { const p = check(fd, "p1", "p2"); if (!ctx.demoMode) await api("changeMyPassword", { username: me, travellerId: me, currentPassword: fd.get("current"), newPassword: p }); ctx.pin = p; state.pin = p; closeModal(); toast("Password changed. Use the new one next time."); } catch (error) { toast(error.message, true); } });
+      showModal("Change my password", `<form class="modal-form" id="myPwForm"><div class="profile-id-banner"><span>USERNAME</span><b>${esc(me)}</b></div><label>Current password<span class="pw-wrap"><input name="current" type="password" required autocomplete="current-password"><button type="button" class="pw-eye" data-pw-eye aria-label="Show password">👁</button></span></label>${pwField("p1", "New password")}${pwField("p2", "Repeat new password")}<p class="form-help">At least 6 characters. After saving, sign in again with your new password.</p><div class="form-actions"><button type="button" data-cancel>Cancel</button><button type="submit">Save password</button></div></form>`);
+      $("#myPwForm").addEventListener("submit", async (ev) => {
+        ev.preventDefault(); const form=ev.currentTarget;
+        if(form.dataset.saving==="1")return;
+        const fd=new FormData(form), submit=form.querySelector('[type="submit"]'), cancel=form.querySelector('[data-cancel]'), session=state.pin, username=state.accountUsername;
+        const current=()=>state.authenticated && state.pin===session && state.accountUsername===username && form.isConnected;
+        try {
+          const p=check(fd,"p1","p2"); form.dataset.saving="1";submit.disabled=true;cancel.disabled=true;submit.textContent="Saving…";
+          if(ctx.demoMode){closeModal();toast("Password change preview (demo only).");return;}
+          await api("changeMyPassword",{username:me,travellerId:me,currentPassword:fd.get("current"),newPassword:p});
+          if(!current())return;
+          // The backend changes the credential hash, invalidating the old session.
+          // Never promote the new password to a session token or persist it.
+          state.pwCtx=null;performLogout("Password changed. Sign in with your new password.");
+        } catch(error) {if(current())toast(error.message,true);}
+        finally {if(current()){form.dataset.saving="";submit.disabled=false;cancel.disabled=false;submit.textContent="Save password";}}
+      });
       return;
     }
     let list; try { list = ctx.demoMode ? { ownedTrips: 1, travellers: [{ travellerId: "DEMO2", name: "Demo traveller", trips: ["Demo trip"] }] } : await api("listTripOwnerTravellers", { username: me, travellerId: me, password: ctx.pin, pin: ctx.pin }); } catch (error) { return toast(error.message, true); }
@@ -6314,6 +6328,7 @@ document.addEventListener("change",async event=>{const pick=event.target.closest
   }
   // Guard intentional user dismissal, not successful programmatic save/close.
   function requestModalClose() {
+    if ($("#myPwForm")?.dataset.saving === "1") { toast("Saving your password. Please wait for confirmation."); return false; }
     if ($("#selfEmailVerificationForm")?.dataset.saving === "1") { toast("Verification in progress. Please wait."); return false; }
     if ($("#passwordRecoveryForm")?.dataset.saving === "1") { toast("Resetting your password. Please wait for confirmation."); return false; }
     const form = document.querySelector('#modalBody form[data-form], #modalBody #editRecordForm');
@@ -7614,11 +7629,65 @@ document.addEventListener("change",async event=>{const pick=event.target.closest
     return `CREATED ${quota.created} OF ${quota.limit} · ${quota.remaining} LEFT`;
   }
 
+  function travellerSettingsHtml(traveller, quota) {
+    const pro = String(traveller.plan || "").toLowerCase() === "pro" &&
+      (!traveller.planExpires || new Date(traveller.planExpires + "T23:59:59") >= new Date());
+    const planLabel = pro ? "MyTrip Pro" : "Free plan";
+    const planDetail = pro ? (traveller.planExpires ? "Valid until " + displayDate(traveller.planExpires) : "No expiry date set") : "Your traveller membership";
+    const emailStatus = !traveller.email ? "Add email" : traveller.emailVerified ? "Verified" : "Not verified";
+    const otpStatus = traveller.otpEnabled ? "Enabled" : "Not enabled";
+    const quotaDetail = quota.enabled ? `${quota.created} of ${quota.limit} trips created · ${quota.remaining} left` : "Trip creation not enabled";
+    const ownActions = `<details class="account-organiser-tools"><summary>Trip creator tools</summary><p>Reset a password only for travellers assigned to a trip you created.</p><button type="button" class="account-setting-action" data-owner-reset-pw><span class="setting-icon" aria-hidden="true">♙</span><span><b>Reset traveller password</b><small>For your own trips</small></span><span aria-hidden="true">›</span></button></details>`;
+    return `<details class="mp-disclosure mp-profile-tools account-settings-panel"><summary><span>Account settings</span><b class="account-plan-pill${pro?" is-pro":""}">${planLabel}</b></summary><div class="account-settings-body">
+      <section class="account-settings-group" aria-label="Membership"><h4>Membership</h4><div class="account-membership-card${pro?" is-pro":""}"><span class="setting-icon" aria-hidden="true">${pro?"✦":"◉"}</span><div><b>${planLabel}</b><small>${esc(planDetail)}</small></div></div>
+      <div class="account-setting-info"><span>Trip creation</span><b>${esc(quotaDetail)}</b></div>${quota.enabled?`<div class="account-quota-track" role="progressbar" aria-label="Trip creation quota" aria-valuemin="0" aria-valuemax="${quota.limit}" aria-valuenow="${Math.min(quota.created,quota.limit)}"><i style="width:${Math.min(100,Math.max(0,quota.created/quota.limit*100))}%"></i></div>`:""}<small class="account-settings-hint">The Administrator manages trip creation limits.</small></section>
+      <section class="account-settings-group" aria-label="Security"><h4>Account security</h4><div class="account-setting-info"><span>Email</span><b class="${traveller.emailVerified&&traveller.email?"status-good":"status-attention"}">${emailStatus}</b></div><div class="account-setting-info"><span>Email OTP sign-in</span><b>${otpStatus}</b></div><div class="account-setting-info"><span>Inactivity limit</span><b>${esc(idleLabel(idleMinutes))}</b></div><small class="account-settings-hint">OTP sign-in is controlled by the Administrator.</small>
+      <button type="button" class="account-setting-action" data-change-my-pw><span class="setting-icon" aria-hidden="true">⚿</span><span><b>Change my password</b><small>Update your personal password</small></span><span aria-hidden="true">›</span></button>
+      <button type="button" class="account-setting-action" data-photo-upload="${esc(traveller.travellerId)}"><span class="setting-icon" aria-hidden="true">▣</span><span><b>Change profile photo</b><small>Choose a picture</small></span><span aria-hidden="true">›</span></button></section>${ownActions}</div></details>`;
+  }
+
+  function travellerLibraryStatus(trip, today = localDateKey()) {
+    const start = String(trip.startDate || ""), end = String(trip.endDate || trip.startDate || "");
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(start) || !/^\d{4}-\d{2}-\d{2}$/.test(end) || end < start) return "undated";
+    return start > today ? "upcoming" : end < today ? "completed" : "ongoing";
+  }
+
+  function travellerLibraryTools(trips) {
+    if (trips.length < 2) return "";
+    const choices = [["all","All"],["upcoming","Upcoming"],["ongoing","On trip"],["completed","Completed"]];
+    return `<div class="traveller-library-tools"><div class="traveller-library-search"><label for="travellerTripSearch"><span aria-hidden="true">⌕</span><span class="visually-hidden">Search your trips</span></label><input id="travellerTripSearch" type="search" placeholder="Search trips or destinations" autocomplete="off"><button type="button" data-clear-traveller-search aria-label="Clear trip search" hidden>×</button></div><div class="traveller-library-filters" role="group" aria-label="Filter your trips">${choices.map(([key,label])=>`<button type="button" data-traveller-library-filter="${key}" aria-pressed="${key==="all"}" class="${key==="all"?"on":""}">${label} <small>${key==="all"?trips.length:trips.filter(trip=>travellerLibraryStatus(trip)===key).length}</small></button>`).join("")}</div><span class="traveller-library-count" role="status" aria-live="polite"></span></div>`;
+  }
+
+  function bindTravellerLibraryTools() {
+    const search = $("#travellerTripSearch");
+    if (!search) return;
+    const filters = $$("#accountHubContent [data-traveller-library-filter]"), cards = $$("#accountHubContent [data-traveller-library-status]"), clear = $("[data-clear-traveller-search]"), count = $(".traveller-library-count"), empty = $("[data-traveller-no-results]");
+    let filter = "all";
+    function apply() {
+      const q = search.value.toLowerCase().trim();
+      let shown = 0;
+      cards.forEach(card=>{
+        const match = (filter==="all" || card.dataset.travellerLibraryStatus===filter) && (!q || card.dataset.travellerLibrarySearch.includes(q));
+        card.hidden = !match;
+        if (match) shown++;
+      });
+      filters.forEach(b=>{const selected=b.dataset.travellerLibraryFilter===filter;b.classList.toggle("on",selected);b.setAttribute("aria-pressed",String(selected));});
+      clear.hidden = !search.value;
+      count.textContent = shown === cards.length ? `${shown} trips` : `${shown} of ${cards.length} trips`;
+      empty.hidden = shown > 0;
+      // Refreshed photos stay attached to the same cards; filtering never changes access.
+    }
+    search.addEventListener("input",apply);
+    filters.forEach(b=>b.addEventListener("click",()=>{filter=b.dataset.travellerLibraryFilter;apply();}));
+    clear.addEventListener("click",()=>{search.value="";apply();search.focus();});
+    empty.querySelector("button").addEventListener("click",()=>{filter="all";search.value="";apply();search.focus();});
+    apply();
+  }
+
   function renderMyTrips(trips, pin, traveller, demoMode) {
     state.pwCtx = { pin, traveller, demoMode };
     loadProfilePhotos(); setTimeout(refreshTripThumbs, 0);
     const quota = travellerTripQuotaInfo(traveller);
-    const canCreateTrips = quota.enabled;
     const canCreateAnotherTrip = quota.canCreateAnother;
     const orderedList = visibleLibraryTrips(trips);
     const tripCards = orderedList.map((trip, position) => {
@@ -7628,16 +7697,19 @@ document.addEventListener("change",async event=>{const pick=event.target.closest
       if (permissions.viewExpenses !== false && typeof trip.spent !== "undefined") details.push(`${money.format(Number(trip.spent || 0))} spent`);
       const featureCount = ["viewItinerary", "viewExperiences", "viewPlaces", "viewExpenses", "viewTravellers", "printReports", "writeStickyNotes"].filter((key) => permissions[key] === true || (key !== "writeStickyNotes" && permissions[key] !== false)).length;
       details.push(`${featureCount}/7 access options available`);
-      return `<article class="trip-library-card scenic-traveller-card">${libraryCover(trip)}<div><span class="trip-code">TRIP ID · ${esc(trip.tripId)}</span><h3>${esc(trip.name)}</h3><p>${esc(trip.destination)} · ${displayDate(trip.startDate, { day: "numeric", month: "short", year: "numeric" })}–${displayDate(trip.endDate, { day: "numeric", month: "short", year: "numeric" })}</p><small>${details.join(" · ")}</small></div><button data-open-my-trip="${esc(trip.tripId)}" type="button">Open →</button></article>`;
+      return `<article class="trip-library-card scenic-traveller-card" data-traveller-library-status="${travellerLibraryStatus(trip)}" data-traveller-library-search="${esc([trip.name,trip.destination,trip.tripId].filter(Boolean).join(" ").toLowerCase())}">${libraryCover(trip)}<div><span class="trip-code">TRIP ID · ${esc(trip.tripId)}</span><h3>${esc(trip.name)}</h3><p>${esc(trip.destination)} · ${displayDate(trip.startDate, { day: "numeric", month: "short", year: "numeric" })}–${displayDate(trip.endDate, { day: "numeric", month: "short", year: "numeric" })}</p><small>${details.join(" · ")}</small></div><button data-open-my-trip="${esc(trip.tripId)}" type="button">Open →</button></article>`;
     }).join("");
-    $("#accountHubContent").innerHTML = `<section class="account-hub-shell"><div class="account-hub-hero traveller ex-traveller-branded"><div><h1>My trips</h1><p>Signed in as <b>${esc(traveller.travellerId)}</b></p><p>${trips.length} ${trips.length === 1 ? "trip" : "trips"}</p></div>${tripLibraryBrandGraphic()}</div><div class="all-trips-modal"><div class="self-profile-card account-identity-card"><i class="avatar-edit" data-photo-upload="${esc(traveller.travellerId)}" title="Change my photo">${avatarSlot(traveller)}<em>📷</em></i><div class="account-identity-text"><span class="account-username">USERNAME · ${esc(traveller.travellerId)}</span><h3>${esc(traveller.name || traveller.travellerId)}</h3><p>${esc(traveller.email || [traveller.phone,traveller.city].filter(Boolean).join(" · ") || "Personal traveller profile")}</p></div><div class="account-identity-verification">${selfEmailVerificationCard(traveller)}</div><b class="account-quota ${canCreateAnotherTrip ? "trip-creation-allowed" : ""}">${travellerTripQuotaLabel(quota)}</b></div><details class="mp-disclosure mp-profile-tools"><summary>Membership & account settings</summary>${proMemberCard(traveller)}<div class="pw-tools"><button type="button" class="secondary-action" data-change-my-pw>⚿ Change my password</button><button type="button" class="secondary-action" data-owner-reset-pw>♙ Reset traveller password</button></div></details><div class="profile-trip-heading self"><div><h3>Trip library</h3></div>${canCreateAnotherTrip ? `<button id="createTravellerTrip" type="button">＋ Create trip (${quota.remaining} left)</button>` : ""}</div><div class="trip-library">${tripCards || `<div class="empty-trips"><b>No active trips assigned</b><p>${canCreateAnotherTrip ? "Create a new trip using the button above." : `Ask the Administrator to assign trips or increase the creation limit for username ${esc(traveller.travellerId)}.`}</p></div>`}</div><p class="global-access-note">♙ ${canCreateTrips ? (canCreateAnotherTrip ? `The Global Administrator allows up to ${quota.limit} created ${quota.limit === 1 ? "trip" : "trips"}; ${quota.remaining} ${quota.remaining === 1 ? "slot remains" : "slots remain"}.` : `Your creation limit is ${quota.limit}; existing trips are preserved, but no new trip can be created until the Administrator increases the limit.`) : "Trip creation is disabled. This account still shows every active trip assigned now or in the future."}</p></div></section>`;
+    $("#accountHubContent").innerHTML = `<section class="account-hub-shell"><div class="account-hub-hero traveller ex-traveller-branded"><div><h1>My trips</h1><p>Signed in as <b>${esc(traveller.travellerId)}</b></p><p>${trips.length} ${trips.length === 1 ? "trip" : "trips"}</p></div>${tripLibraryBrandGraphic()}</div><div class="all-trips-modal"><div class="self-profile-card account-identity-card"><i class="avatar-edit" data-photo-upload="${esc(traveller.travellerId)}" title="Change my photo">${avatarSlot(traveller)}<em>📷</em></i><div class="account-identity-text"><span class="account-username">USERNAME · ${esc(traveller.travellerId)}</span><h3>${esc(traveller.name || traveller.travellerId)}</h3><p>${esc(traveller.email || [traveller.phone,traveller.city].filter(Boolean).join(" · ") || "Personal traveller profile")}</p></div><div class="account-identity-verification">${selfEmailVerificationCard(traveller)}</div></div>${travellerSettingsHtml(traveller,quota)}<div class="profile-trip-heading self"><div><h3>Trip library</h3></div>${canCreateAnotherTrip ? `<button id="createTravellerTrip" type="button">＋ Create trip (${quota.remaining} left)</button>` : ""}</div>${travellerLibraryTools(orderedList)}<div class="trip-library">${tripCards || `<div class="empty-trips"><b>No active trips assigned</b><p>${canCreateAnotherTrip ? "Create a new trip using the button above." : `Ask the Administrator to assign trips or increase the creation limit for username ${esc(traveller.travellerId)}.`}</p></div>`}${orderedList.length>=2?'<div class="traveller-library-empty" data-traveller-no-results hidden><b>No matching trips</b><small>Try a different search or filter.</small><button type="button" class="secondary-action">Show all trips</button></div>':""}</div></div></section>`;
     $$("#accountHubContent [data-verify-my-email]").forEach(button=>button.addEventListener("click",()=>openSelfEmailVerification(traveller,profile=>{
+      const wasOpen=Boolean($("#accountHubContent .account-settings-panel")?.open);
       const updated={...traveller,...profile};state.accountProfile=updated;
       if(demoMode)Object.assign(traveller,updated);
       renderMyTrips(trips,pin,updated,demoMode);
+      if(wasOpen)$("#accountHubContent .account-settings-panel").open=true;
     })));
 
     showAccountHub("traveller", `TRAVELLER · ${traveller.travellerId}`);
+    bindTravellerLibraryTools();
     $$('[data-open-my-trip]').forEach((button) => button.addEventListener("click", () => openListedTrip(button.dataset.openMyTrip, pin, demoMode, "traveller", traveller)));
     if ($("#createTravellerTrip")) $("#createTravellerTrip").addEventListener("click", () => showTravellerCreateTrip(trips, pin, traveller, demoMode));
   }
