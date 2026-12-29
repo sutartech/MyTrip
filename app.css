@@ -7257,3 +7257,63 @@ html body #modal #modalBody form.bill-ui .bill-optional-row>details>summary{min-
 html body #modal #modalBody form.bill-ui .bill-optional-row>details>summary::before{display:none!important}
 html body #modal #modalBody form.bill-ui .bill-optional-row>details>summary::after{content:""!important;display:block!important;position:static!important;width:7px!important;height:7px!important;flex:0 0 7px!important;border:solid currentColor!important;border-width:0 2px 2px 0!important;transform:rotate(45deg)!important;margin:0 3px 3px!important}
 html body #modal #modalBody form.bill-ui .bill-optional-row>details[open]>summary::after{transform:rotate(225deg)!important}
+
+/* Personal account: compact identity and actionable email verification. */
+html body #accountHubContent .account-identity-card {
+  display:grid!important; grid-template-columns:64px minmax(0,1fr) minmax(230px,300px);
+  align-items:center!important; gap:12px!important; padding:16px!important;
+  background:linear-gradient(130deg,#fff 25%,#f0f8f6)!important;
+  color:#173649!important; border:1px solid #d5e6e0!important;
+  border-radius:18px!important; min-height:0!important;height:auto!important;
+  box-shadow:0 3px 14px #113b3620!important;
+}
+html body #accountHubContent .account-identity-card>i {width:60px!important;height:60px!important;align-self:center!important;margin:0!important}
+html body #accountHubContent .account-identity-card .account-identity-text {min-width:0; text-align:left!important}
+html body #accountHubContent .account-identity-card .account-username {display:block;color:#397064!important;font-size:10px!important;letter-spacing:.7px!important;line-height:1.4!important;font-weight:800!important}
+html body #accountHubContent .account-identity-card h3 {color:#143549!important;font-size:21px!important;line-height:1.25!important;margin:3px 0!important;overflow-wrap:anywhere}
+html body #accountHubContent .account-identity-card p {color:#4f626c!important;font-size:12px!important;line-height:1.4!important;overflow-wrap:anywhere;margin:0!important}
+html body #accountHubContent .account-identity-card .account-quota {grid-column:2/-1;justify-self:start;background:#e4f0ec!important;color:#325b51!important;font-size:10px!important;line-height:1.3!important;letter-spacing:.15px!important;padding:5px 9px!important;max-width:100%;margin:0!important}
+html body #accountHubContent .account-identity-verification {min-width:0;width:100%}
+html body #accountHubContent .self-email-action,html body #accountHubContent .self-email-verified {display:grid!important;grid-template-columns:34px minmax(0,1fr) auto;align-items:center;gap:9px!important;width:100%;min-height:58px!important;padding:10px!important;border:1px solid #dfc17e!important;border-radius:12px!important;background:#fff5db!important;color:#785516!important;text-align:left!important;box-shadow:none!important;white-space:normal!important}
+html body #accountHubContent .self-email-action:hover,html body #accountHubContent .self-email-action:focus-visible {background:#ffedbd!important;border-color:#bc8d33!important;outline-offset:3px}
+html body #accountHubContent .self-email-icon {display:grid!important;place-items:center;width:32px;height:32px;background:#f5e5b8!important;border-radius:10px;color:#785516!important;font-size:18px!important;letter-spacing:0!important}
+html body #accountHubContent .self-email-action-copy {display:block;min-width:0;letter-spacing:0!important;color:#785516!important}
+html body #accountHubContent .self-email-action b,html body #accountHubContent .self-email-verified b {display:block;font-size:13px!important;line-height:1.25!important;color:inherit!important;letter-spacing:0!important}
+html body #accountHubContent .self-email-action small,html body #accountHubContent .self-email-verified small {display:block;font-size:11px!important;line-height:1.3!important;margin-top:3px;color:inherit!important;font-weight:500!important}
+html body #accountHubContent .self-email-action strong {color:#785516!important;white-space:nowrap;font-size:12px!important;letter-spacing:0!important}
+html body #accountHubContent .self-email-action strong span {color:inherit!important;font-size:18px!important;letter-spacing:0!important}
+html body #accountHubContent .self-email-verified {grid-template-columns:34px minmax(0,1fr);background:#e8f6ed!important;border-color:#b3d9c1!important;color:#205e3b!important}
+html body #accountHubContent .self-email-verified .self-email-icon {background:#cfead8!important;color:#205e3b!important}
+@media(max-width:760px) {
+ html body #accountHubContent .account-identity-card {grid-template-columns:56px minmax(0,1fr)!important;padding:13px!important;gap:10px!important}
+ html body #accountHubContent .account-identity-card>i {width:54px!important;height:54px!important}
+ html body #accountHubContent .account-identity-verification {grid-column:1/-1}
+ html body #accountHubContent .account-identity-card .account-quota {grid-column:1/-1}
+}
+html body .self-email-form [hidden]{display:none!important}
+html body .self-email-form {gap:13px!important}
+html body .self-email-form .email-verification-intro {display:flex;gap:12px;align-items:center;padding:12px;border-radius:12px;background:#eaf6f2;color:#164c43}
+html body .self-email-form .email-verification-symbol {display:grid;place-items:center;flex:0 0 40px;width:40px;height:40px;border-radius:12px;background:#d3ede4;color:#126a60;font-size:23px}
+html body .self-email-form h3 {margin:0 0 3px!important;font-size:17px!important;color:#164c43!important}
+html body .self-email-form .email-verification-intro p,html body .self-email-form .email-verification-note {margin:0;font-size:12px;line-height:1.5;color:#49635f!important}
+html body .self-email-form .email-verification-steps {display:flex;align-items:center;gap:8px;}
+html body .self-email-form .email-verification-steps>span {flex:1;display:flex;align-items:center;gap:6px;background:#f0f2f3;color:#54646b;border-radius:9px;padding:8px;font-size:12px;font-weight:700}
+html body .self-email-form .email-verification-steps>span.on {background:#e1f2ec;color:#12685b}
+html body .self-email-form .email-verification-steps b {display:grid;place-items:center;width:20px;height:20px;background:#fff;border-radius:50%;font-size:11px}
+html body .self-email-form label {display:flex;flex-direction:column;gap:5px!important;font-size:13px!important;font-weight:750!important;}
+html body .self-email-form input {min-width:0;width:100%;min-height:44px!important;font-size:16px!important}
+html body .self-email-form input[name=otp] {text-align:center;font-size:25px!important;letter-spacing:.38em;font-variant-numeric:tabular-nums}
+html body .self-email-form .email-otp-stage {display:grid;gap:9px}
+html body .self-email-form .email-otp-stage p {font-size:12px;line-height:1.4;margin:0;overflow-wrap:anywhere}
+html body .self-email-form .email-otp-actions {display:flex;justify-content:space-between;gap:8px}
+html body .self-email-form .email-otp-actions button {font-size:12px!important;min-height:40px!important;flex:1;padding:7px!important;}
+html body .self-email-form .email-verify-message {background:#e8f5ed;color:#245e42!important;border-radius:8px;padding:9px;font-size:12px;line-height:1.4;margin:0;overflow-wrap:anywhere}
+html body .self-email-form .email-verify-message.error {background:#fff0ed;color:#a12e26!important}
+html body .self-email-form .form-actions {display:grid!important;grid-template-columns:minmax(0,1fr) minmax(0,2fr);gap:8px!important}
+html body .self-email-form .form-actions button {white-space:normal!important;min-height:44px!important;font-size:13px!important}
+html body #modal:has(.self-email-form)>section>header .modal-text-size {display:none!important}
+html body #modal:has(.self-email-form)>section>header {gap:8px!important}
+html body #modal:has(.self-email-form)>section>header h2 {font-size:21px!important;line-height:1.25!important}
+html body #modal:has(.self-email-form)>section>header .kicker {display:none!important}
+html body .self-email-form .email-verification-intro p>b {display:block;font-size:13px;color:#164c43;margin-bottom:2px;}
+@media(min-width:761px) {html body #modal:has(.self-email-form)>section {max-width:480px!important;width:calc(100% - 24px)!important}}

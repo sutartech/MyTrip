@@ -380,3 +380,36 @@ test('24-hour inactivity is independent of seven-day account expiry, survives re
  c.applyIdleMinutes(60);assert.equal(get('idleDeadline'),now+hour);
  now+=hour;c.checkIdleTimeout();assert.match(logout,/1 hour of inactivity/);
 });
+
+test('Signed-in traveller can add an email, retry an incorrect OTP and see verified status without signing out',async()=>{
+ const f=otpLoginFixture(),{w,d,calls}=f;
+ const token='session:'+'a'.repeat(64),profile={travellerId:'TESTUSER',name:'Test Traveller',email:'',emailVerified:false,otpEnabled:false};
+ const flags=Object.fromEntries([...fs.readFileSync(path.join(root,'app.js'),'utf8').matchAll(/info\.(\w+) !== true/g)].map(m=>[m[1],true]));
+ try{
+  f.handle(body=>({ok:true,data:body.action==='login'?{sessionSecret:token,account:{username:'TESTUSER'},traveller:profile,accessRole:'traveller',trips:[]}:body.action==='ping'?{...flags,version:'4.36.2',selfEmailVerification:true}:body.action==='requestSelfEmailOtp'?{challengeId:'challenge-1',maskedDestination:'t***@example.test'}:{}}));
+  d.querySelector('#loginUsername').value='TESTUSER';d.querySelector('#loginPassword').value='test-password';
+  d.querySelector('#accountLoginForm').dispatchEvent(new w.Event('submit',{bubbles:true,cancelable:true}));await tick();await tick();
+  assert.match(d.querySelector('.account-identity-card').textContent,/Test Traveller/);
+  d.querySelector('[data-verify-my-email]').click();
+  const form=d.querySelector('#selfEmailVerificationForm');assert.ok(form);
+  assert.equal(form.querySelector('.email-otp-stage').hidden,true);
+  form.elements.email.value='test@example.test';
+  const submit=()=>form.dispatchEvent(new w.Event('submit',{bubbles:true,cancelable:true}));
+  submit();await tick();await tick();
+  assert.equal(calls.find(x=>x.action==='requestSelfEmailOtp').email,'test@example.test');
+  assert.equal(calls.find(x=>x.action==='requestSelfEmailOtp').password,token);
+  assert.equal(form.querySelector('.email-otp-stage').hidden,false);
+  assert.equal(form.elements.email.readOnly,true);
+  assert.equal(d.querySelector('.self-email-verified'),null);
+  f.handle(()=>({ok:false,error:'Incorrect code. 4 attempts remain.'}));form.elements.otp.value='111111';submit();await tick();
+  assert.match(form.querySelector('.email-verify-message').textContent,/Incorrect code/);
+  assert.equal(form.isConnected,true);
+  f.handle(body=>({ok:true,data:body.action==='verifySelfEmailOtp'?{account:{...profile,email:'test@example.test',emailVerified:true}}:{}}));
+  form.elements.otp.value='123456';submit();await tick();await tick();
+  assert.equal(calls.findLast(x=>x.action==='verifySelfEmailOtp').challengeId,'challenge-1');
+  assert.match(d.querySelector('.self-email-verified').textContent,/Email verified/);
+  assert.match(d.querySelector('.account-identity-text').textContent,/test@example.test/);
+  assert.equal(d.querySelector('#accessScreen').classList.contains('hidden'),true);
+  assert.equal(d.querySelector('[data-verify-my-email]'),null);
+ }finally{f.close();}
+});
