@@ -300,3 +300,17 @@ test("Non-expense forms show saving state, block repeated submit and restore con
  release();await saving;
  assert.equal(button.disabled,false);assert.equal(button.textContent,"Save plan");assert.equal(formAttributes["aria-busy"],undefined);
 });
+
+test("Spending insights group every actual bill by the register's exact category, date and payer values",()=>{
+ const expenses=[{id:"a",category:"Food",date:"2026-11-19",paidBy:"Sarada",amount:600.11},{id:"b",category:"Food",date:"2026-11-20",paidBy:"Ravi",amount:99.89},{id:"c",category:"Stay",date:"2026-11-19",paidBy:"Sarada",amount:3000},{id:"d",amount:10}];
+ const c=vm.createContext({});
+ vm.runInContext(between("  const SPEND_COLORS =","  function insightGroupLabel("),c);
+ for(const mode of ["category","day","payer"]){
+   const groups=c.spendingInsightGroups(expenses,mode);
+   assert.equal(groups.reduce((n,g)=>n+g.cents,0),371000);
+   assert.equal(groups.reduce((n,g)=>n+g.count,0),4);
+ }
+ assert.deepEqual(Array.from(c.spendingInsightGroups(expenses,"category"),g=>[g.value,g.cents,g.count]),[["Stay",300000,1],["Food",70000,2],["Other",1000,1]]);
+ assert.deepEqual(Array.from(c.spendingInsightGroups(expenses,"day"),g=>g.value),["2026-11-20","2026-11-19",""]);
+ assert.equal(c.spendingInsightGroups(expenses,"payer")[0].cents,360011);
+});

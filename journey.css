@@ -1138,3 +1138,44 @@ html[data-theme=dark] #view .settlement-food-bill {background:#213c41;border-col
 html[data-theme=dark] #view .settlement-food-details>summary,html[data-theme=dark] #view .settlement-food-bill b,html[data-theme=dark] #view .settlement-food-family b {color:#e0f2ed}
 html[data-theme=dark] #view .settlement-food-bill small,html[data-theme=dark] #view .settlement-food-family small {color:#c4dbd4}
 html[data-theme=dark] #view .settlement-food-bill strong,html[data-theme=dark] #view .settlement-food-family strong {color:#9be0c8}
+
+/* Money insights: one compact, tappable breakdown for category, bill date and payer. */
+#view .spending-insight-panel {--ins-card:#fff;--ins-soft:#edf6f2;--ins-border:#dce7e1;--ins-ink:#193b43;--ins-muted:#526c68;min-width:0;display:grid;gap:12px;color:var(--ins-ink)}
+#view .insight-scope {display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px 12px;padding:11px 13px;border-radius:10px;background:var(--ins-soft);font-size:12px;color:var(--ins-muted)}
+#view .insight-scope b {font-size:13px;color:var(--ins-ink);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+#view .insight-mode-tabs {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;background:var(--ins-soft);padding:4px;border-radius:12px}
+html body #dashboard #view .insight-mode-tabs button {min-height:42px!important;padding:8px 5px!important;border:1px solid transparent!important;border-radius:9px!important;background:transparent!important;color:var(--ins-muted)!important;box-shadow:none!important;font-size:13px!important;font-weight:750!important}
+html body #dashboard #view .insight-mode-tabs button.on {color:#fff!important;background:#096b60!important;border-color:#096b60!important}
+#view .insight-distribution {display:flex;height:13px;border-radius:7px;overflow:hidden;gap:2px;background:var(--ins-soft);width:100%}
+#view .insight-distribution i {display:block;min-width:0}
+#view .insight-tap-hint,#view .insight-footnote {margin:0!important;font-size:11px!important;line-height:1.45;color:var(--ins-muted)}
+#view .insight-group-list {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+html body #dashboard #view .spending-insight-row {box-sizing:border-box;display:flex!important;align-items:center!important;justify-content:space-between!important;gap:8px!important;width:100%;min-width:0;min-height:82px!important;padding:10px 12px!important;margin:0!important;border:1px solid var(--ins-border)!important;border-radius:11px!important;background:var(--ins-card)!important;color:var(--ins-ink)!important;box-shadow:none!important;text-align:left!important;white-space:normal!important;line-height:1.3!important;overflow:hidden}
+html body #dashboard #view button.spending-insight-row:hover {border-color:#559b8e!important;box-shadow:0 2px 6px #14645716!important}
+#view .insight-row-content {display:flex;flex-direction:column;gap:6px;flex:1;min-width:0}
+#view .insight-row-top,#view .insight-row-meta {display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0}
+#view .insight-group-name {display:flex;align-items:center;gap:7px;min-width:0}
+#view .insight-group-name>i {width:10px;height:10px;flex:0 0 10px;border-radius:4px}
+html body #dashboard #view .insight-group-name>b {font-size:13px!important;color:var(--ins-ink)!important;font-weight:750!important;overflow-wrap:anywhere;min-width:0}
+html body #dashboard #view .insight-row-top>strong {font-size:16px!important;font-weight:850!important;color:var(--ins-ink)!important;max-width:55%;text-align:right;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+#view .insight-row-meta {font-size:11px;color:var(--ins-muted);font-weight:500}
+#view .insight-row-track {display:block;height:5px;overflow:hidden;border-radius:9px;background:var(--ins-soft)}
+#view .insight-row-track i {display:block;height:100%;border-radius:9px}
+#view .insight-chevron {font-size:20px;font-weight:700;color:#297d6d}
+#view .spending-insight-empty {color:#526c68;padding:14px;background:#eff7f3;border-radius:10px;font-size:13px}
+html body #dashboard #view .insight-mode-tabs button:focus-visible,html body #dashboard #view button.spending-insight-row:focus-visible {outline:3px solid #2b9b88!important;outline-offset:2px}
+html body #dashboard #view .expense-filter-labels {display:flex;flex-wrap:wrap;align-items:center;gap:5px;flex:1 1 100%;min-width:0}
+#view .expense-filter-labels i {font-style:normal;background:#e8f4ee;color:#28604f;border-radius:7px;padding:5px 7px;font-size:11px;overflow-wrap:anywhere;max-width:100%}
+html body #dashboard #view .expense-filter-labels button {border:1px solid #caddd4!important;background:#fff!important;color:#28604f!important;min-height:32px!important;font-size:11px!important;padding:5px 9px!important;border-radius:7px!important;box-shadow:none!important}
+html[data-theme=dark] #view .spending-insight-panel {--ins-card:#203941;--ins-soft:#284842;--ins-border:#42615a;--ins-ink:#f1f9f6;--ins-muted:#c1dcd3}
+html[data-theme=dark] #view .expense-filter-labels i {background:#264d43;color:#e1f7ee}
+@media(max-width:760px) {
+ #view .insight-group-list {grid-template-columns:minmax(0,1fr);gap:7px}
+ #view .spending-insight-panel {gap:10px}
+ html body #dashboard #view .spending-insight-row {min-height:76px!important;padding:9px 10px!important}
+ #view .insight-scope {padding:9px 10px}
+}
+@media(max-width:350px) {
+ html body #dashboard #view .insight-mode-tabs button {font-size:12px!important}
+ html body #dashboard #view .insight-row-top>strong {font-size:14px!important}
+}

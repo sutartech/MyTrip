@@ -1318,3 +1318,30 @@ test("Smart settlement shows totals, records a partial payment, shares only the 
   assert.deepEqual(a.errors,[]);
  }finally{a.dispose();}
 });
+
+test("Spending insights drill into exact saved bills by category, bill date or payer without changing whole-trip totals",async()=>{
+ const a=setup(),q=s=>a.document.querySelector(s);
+ try{
+  a.win.HTMLElement.prototype.scrollIntoView=()=>{};
+  q("#previewDemoButton").click();await tick();q('[data-open-admin-trip="GOA26"]').click();await tick();q('#mainNav [data-tab="expenses"]').click();await tick();
+  const total=q(".spent-card strong").textContent;
+  const search=q('[data-journey-filters] input[name="query"]');search.value="This will not match";search.closest("form").dispatchEvent(new a.win.Event("submit",{bubbles:true,cancelable:true}));await tick();
+  q('.money-overview [data-expense-jump="tools"]').click();await tick();
+  for(const mode of ["category","day","payer"]){
+   q('[data-insight-mode="'+mode+'"]').click();await tick();
+   const group=q('[data-insight-filter="'+mode+'"]'),value=group.dataset.insightValue,match=group.getAttribute("aria-label").match(/View (\d+) bills/)[1];
+   group.click();await tick();
+   assert.equal(q("[data-expense-view]").dataset.expenseView,"expenses");
+   assert.equal(q(".spent-card strong").textContent,total);
+   assert.match(q(".expense-filter-result").textContent,new RegExp(match+" of 5 expenses"));
+   assert.equal(q('[data-journey-filters] input[name="query"]').value,"");
+   if(mode==="category")assert.equal(q('[data-journey-filters] select[name="category"]').value,value);
+   if(mode==="payer")assert.equal(q('[data-journey-filters] select[name="payer"]').value,value);
+   if(mode==="day"){assert.equal(q('[data-journey-filters] input[name="from"]').value,value);assert.equal(q('[data-journey-filters] input[name="to"]').value,value);}
+   assert.ok(q(".expense-filter-labels i"));
+   q(".expense-filter-labels [data-journey-clear]").click();await tick();assert.match(q(".expense-filter-result").textContent,/5 of 5 expenses/);
+   q('.expense-view-tabs [data-expense-jump="tools"]').click();await tick();
+  }
+  assert.deepEqual(a.errors,[]);
+ }finally{a.dispose();}
+});

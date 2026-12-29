@@ -124,7 +124,7 @@ if (typeof module === 'object' && module.exports) module.exports = MyTripFamilyS
   const legacySavedLoginStorageKey = "mytrip_saved_account_login_v1";
   const obsoleteTabPasswordStorageKey = "mytrip_tab_password_v1";
   const quickExpenseShortcutStorageKey = quickExpenseStandalone ? "mytrip_separate_quick_expense_v1" : "mytrip_quick_expense_shortcut_v1";
-  const frontendVersion = "4.103.26";
+  const frontendVersion = "4.103.27";
   // Android wrappers may retain an older HTML shell even after app.js updates.
   // Install the matching responsive rules with the script itself.
   (function ensureMobileOverviewStyles() {
@@ -1438,7 +1438,7 @@ document.addEventListener("change",async event=>{const pick=event.target.closest
     state.cashLedgerAvailable = data.cashBorrowing === true;
     state.settlementDataFresh = data._settlementSnapshotCached !== true;
     state.data = normalize(clone(data)); state.pin = pin; state.demoMode = demoMode;
-    state.expenseView = "expenses"; state.expenseSort = "newest"; state.expenseRenderLimit = 25; state.expenseFilters = {}; state.expenseTravellerFilter = ""; state.expenseSharingFilter = "any";
+    state.expenseView = "expenses"; state.expenseInsightMode = "category"; state.expenseSort = "newest"; state.expenseRenderLimit = 25; state.expenseFilters = {}; state.expenseTravellerFilter = ""; state.expenseSharingFilter = "any";
     state.accessRole = roleOverride || data.accessRole || "traveller";
     state.currentUser = name || (state.accessRole === "administrator" ? ((data.trip && data.trip.createdBy) || "Administrator") : "Traveller");
     state.travellerId = travellerId; state.loginMode = loginMode;
@@ -3447,7 +3447,7 @@ document.addEventListener("change",async event=>{const pick=event.target.closest
       const button = (key,label) => `<button type="button" data-expense-jump="${key}" aria-pressed="${view===key}" class="${view===key?"on":""}">${label}</button>`;
       return `<nav class="expense-view-tabs compact-money-tabs" aria-label="Expense views">${button("expenses", "Expenses ("+state.data.expenses.length+")")}${button("settle", "Settle Up"+(count===null?"":" ("+count+")"))}${button("tools","Insights")}</nav><details class="money-secondary-views"${["paid","division","cash"].includes(view)?" open":""}><summary>Who paid, families &amp; borrowing</summary><div>${button("paid","Who paid")}${button("division","Family division")}${button("cash","Borrowed &amp; returned")}</div></details>`;
     }
-    const items = quick ? [["quick-entry", "Add expense"], ["quick-paid", "Who paid"], ["quick-history", "History"]] : [["expenses", "Expenses"], ["paid", "Who paid"], ["division", "Family division"], ["settle", "Settle Up"], ["cash", "Borrowed & returned"], ["tools", "Money tools"]];
+    const items = quick ? [["quick-entry", "Add expense"], ["quick-paid", "Who paid"], ["quick-history", "History"]] : [["expenses", "Expenses"], ["paid", "Who paid"], ["division", "Family division"], ["settle", "Settle Up"], ["cash", "Borrowed & returned"], ["tools", "Insights"]];
     const symbols = {
       expenses: "M5 3l2 1 2-1 3 1 3-1 2 1 2-1v18l-3-2-4 2-4-2-3 2zM9 8h6M9 12h6M9 16h3",
       paid: "M3 20v-2a5 5 0 0 1 5-5h3a5 5 0 0 1 5 5v2M13 7a3.5 3.5 0 1 1-7 0 3.5 3.5 0 1 1 7 0M16 9l2 2 4-5",
@@ -4050,6 +4050,7 @@ document.addEventListener("change",async event=>{const pick=event.target.closest
       <section class="money-overview-card"><span class="kicker">WHOLE TRIP</span><h3>Spending overview</h3><p class="money-overview-scope">All ${state.data.expenses.length} saved bills · includes bills outside your filters</p>
         ${budget > 0 ? `<div class="money-budget-line"><b>${used}% of budget used</b><span>${money.format(budget)}</span></div><progress class="money-budget-progress${total > budget ? " over" : ""}" max="100" value="${Math.min(100, Math.max(0, used))}" aria-label="Trip budget used">${used}%</progress><p>${total > budget ? `${money.format(total-budget)} over budget` : `${money.format(budget-total)} left to spend`}</p>` : '<p>No trip budget set.</p>'}
         ${rows.length ? `<ul class="money-category-list">${rows.map(([name,cents]) => `<li><div><b>${esc(name)}</b><strong>${money.format(cents/100)}</strong></div><span class="money-category-track" aria-hidden="true"><i style="width:${total > 0 ? Math.min(100, Math.max(0, cents / (total*100) * 100)) : 0}%"></i></span></li>`).join("")}</ul>` : '<p>Add a bill to see category totals.</p>'}
+        ${rows.length ? '<button type="button" data-expense-jump="tools">Explore spending insights →</button>' : ""}
       </section>
       <section class="money-overview-card money-overview-settlement"><span class="kicker">SETTLEMENT</span><h3>${!available ? "Settlement later" : !plan ? "Checking repayments" : outstanding > 0 ? "Still to settle" : total ? "Balances clear" : "No expenses yet"}</h3>
         ${plan && (total || state.data.settlements?.length) ? `<strong class="money-outstanding-total">${money.format(outstanding)}</strong><p>${plan.transfers.length ? `${plan.transfers.length} suggested payment${plan.transfers.length===1?"":"s"} · after recorded repayments` : 'No outstanding payments.'}</p>` : `<p>${available ? "Saved repayments are checked before showing the current balance." : "Final division and who pays whom appear after the trip."}</p>`}
@@ -4849,7 +4850,7 @@ document.addEventListener("change",async event=>{const pick=event.target.closest
     return String(expense.id) === state.justSavedExpenseId && Date.now() < state.justSavedExpenseUntil ? " expense-saved-highlight" : "";
   }
   function openExpenseRegister(saved) {
-    state.expenseView = "expenses"; state.expenseSort = "newest"; state.expenseRenderLimit = 25;
+    state.expenseView = "expenses"; state.expenseInsightMode = "category"; state.expenseSort = "newest"; state.expenseRenderLimit = 25;
     state.expenseFilters = {}; state.expenseTravellerFilter = ""; state.expenseSharingFilter = "any";
     state.expenseRowEditId = "";
     if (saved) {
@@ -5175,6 +5176,16 @@ document.addEventListener("change",async event=>{const pick=event.target.closest
     }));
   }
 
+  function expenseFilterLabels() {
+    const f=state.expenseFilters||{},labels=[];
+    if (String(f.query||"").trim()) labels.push(`Search: ${f.query.trim()}`);
+    if (f.category) labels.push(f.category);
+    if (f.from || f.to) labels.push(f.from===f.to ? displayDate(f.from) : `${f.from?displayDate(f.from):"Any start"} – ${f.to?displayDate(f.to):"Any end"}`);
+    if (state.expenseTravellerFilter) labels.push(`Paid by ${state.expenseTravellerFilter}`);
+    if (f.receipt) labels.push(f.receipt==="with"?"With receipt":"Without receipt");
+    if (state.expenseSharingFilter && state.expenseSharingFilter!=="any") labels.push(expenseSharingModel().categories.find(c=>c.key===state.expenseSharingFilter)?.label||"Selected sharing");
+    return labels;
+  }
   function activeExpenseFilterCount() {
     const f=state.expenseFilters||{};
     return [String(f.query||"").trim(), f.from||f.to, state.expenseTravellerFilter, f.category, f.receipt, state.expenseSharingFilter && state.expenseSharingFilter!=="any"].filter(Boolean).length;
@@ -5227,7 +5238,7 @@ document.addEventListener("change",async event=>{const pick=event.target.closest
       const values=cells(expense), attributes=`data-saved-expense-id="${esc(expense.id)}" data-expense-stripe="${index%2}" tabindex="-1"`;
       return phone?`<tr class="journey-mobile-bill${savedExpenseClass(expense)}" ${attributes}>${columns.map(column=>`<td data-expense-column="${column.key}"${column.key==="amount"?' class="expense-grid-amount"':column.key==="actions"?' class="journey-mobile-bill-actions"':""}>${values[column.key]}</td>`).join("")}</tr>`:`<div class="expense-row${savedExpenseClass(expense)}" ${attributes}>${columns.map(column=>`<span data-expense-column="${column.key}"${column.key==="actions"?' class="expense-row-actions"':column.key==="amount"?' class="expense-amount"':column.key==="reason"?' class="expense-description"':""}>${values[column.key]}</span>`).join("")}</div>`;
     }).join("");
-    return `<p class="expense-filter-result" role="status"><b>${visibleExpenses.length} of ${state.data.expenses.length} expenses · ${money.format(filteredTotal)} shown</b>${expenseSortControl()}${activeExpenseFilterCount() ? `<span class="expense-filter-active">${activeExpenseFilterCount()} active filter${activeExpenseFilterCount()===1?"":"s"} · whole trip ${money.format(total)}</span>` : ""}</p>${visibleExpenses.length ? phone ? `<div class="expense-grid-hint">Tap a reason for bill details · swipe for more columns</div><div class="expense-grid-scroll" role="region" aria-label="Expense register, scroll sideways for all columns" tabindex="0"><table class="expense-register-grid" style="--expense-grid-width:${columns.reduce((sum,column)=>sum+({date:74,amount:88,reason:170,payer:95,actions:132}[column.key]||110),0)}px"><thead><tr>${columns.map(column=>`<th scope="col" data-expense-column="${column.key}">${column.label}</th>`).join("")}</tr></thead><tbody>${rows}</tbody></table></div><div class="expense-register-top"><button type="button" data-expense-register-top>↑ Back to expense register</button></div>` : `<div class="expense-desktop-scroll" role="region" aria-label="Expense register, scroll sideways for all columns" tabindex="0"><div class="expense-table expense-action-table" style="${expenseColumnStyle()}"><div class="expense-table-header">${columns.map(column => `<span data-expense-column="${column.key}">${column.label}${column.key!=="actions" ? `<i class="expense-col-grip" data-exp-col="${expenseColumnDefinitions.indexOf(column)}" title="Drag to resize this column">⋮⋮</i>` : ""}</span>`).join("")}</div>${rows}</div></div>` : `<div class="expense-empty-row"><b>${state.data.expenses.length ? "No bills match these filters" : "Your first expense starts here"}</b><p>${state.data.expenses.length ? "Clear filters or choose a wider date range." : "Add a bill, scan a receipt or paste expense text."}</p><button type="button" ${state.data.expenses.length ? "data-journey-clear" : 'data-add="expense"'}>${state.data.expenses.length ? "Clear filters" : "Add expense"}</button></div>`}${visibleExpenses.length > 25 ? `<div class="expense-window-controls"><span role="status">Showing ${renderedExpenses.length} of ${visibleExpenses.length} matching expenses</span>${renderedExpenses.length < visibleExpenses.length ? `<button type="button" data-expense-load-more>Show 25 more · ${visibleExpenses.length - renderedExpenses.length} remaining</button>` : ""}</div>` : ""}`;
+    return `<p class="expense-filter-result" role="status"><b>${visibleExpenses.length} of ${state.data.expenses.length} expenses · ${money.format(filteredTotal)} shown</b>${expenseSortControl()}${activeExpenseFilterCount() ? `<span class="expense-filter-active expense-filter-labels">${expenseFilterLabels().map(label=>`<i>${esc(label)}</i>`).join("")}<button type="button" data-journey-clear>Clear ×</button></span>` : ""}</p>${visibleExpenses.length ? phone ? `<div class="expense-grid-hint">Tap a reason for bill details · swipe for more columns</div><div class="expense-grid-scroll" role="region" aria-label="Expense register, scroll sideways for all columns" tabindex="0"><table class="expense-register-grid" style="--expense-grid-width:${columns.reduce((sum,column)=>sum+({date:74,amount:88,reason:170,payer:95,actions:132}[column.key]||110),0)}px"><thead><tr>${columns.map(column=>`<th scope="col" data-expense-column="${column.key}">${column.label}</th>`).join("")}</tr></thead><tbody>${rows}</tbody></table></div><div class="expense-register-top"><button type="button" data-expense-register-top>↑ Back to expense register</button></div>` : `<div class="expense-desktop-scroll" role="region" aria-label="Expense register, scroll sideways for all columns" tabindex="0"><div class="expense-table expense-action-table" style="${expenseColumnStyle()}"><div class="expense-table-header">${columns.map(column => `<span data-expense-column="${column.key}">${column.label}${column.key!=="actions" ? `<i class="expense-col-grip" data-exp-col="${expenseColumnDefinitions.indexOf(column)}" title="Drag to resize this column">⋮⋮</i>` : ""}</span>`).join("")}</div>${rows}</div></div>` : `<div class="expense-empty-row"><b>${state.data.expenses.length ? "No bills match these filters" : "Your first expense starts here"}</b><p>${state.data.expenses.length ? "Clear filters or choose a wider date range." : "Add a bill, scan a receipt or paste expense text."}</p><button type="button" ${state.data.expenses.length ? "data-journey-clear" : 'data-add="expense"'}>${state.data.expenses.length ? "Clear filters" : "Add expense"}</button></div>`}${visibleExpenses.length > 25 ? `<div class="expense-window-controls"><span role="status">Showing ${renderedExpenses.length} of ${visibleExpenses.length} matching expenses</span>${renderedExpenses.length < visibleExpenses.length ? `<button type="button" data-expense-load-more>Show 25 more · ${visibleExpenses.length - renderedExpenses.length} remaining</button>` : ""}</div>` : ""}`;
   }
   function renderExpenseRegister(phone = false) {
     return `<section class="table-panel expense-record-panel"><div class="table-headline"><div><span class="kicker">SAVED BILLS</span><h2>Expense register</h2></div>${!phone && canPrintReports() ? printOptionsMenu(`<label class="plan-print-line"><span>Column widths</span><button type="button" class="plan-tool" data-reset-expense-columns>⇔ Reset</button></label>`) : ""}</div>${journeyExpenseFilters()}${expenseColumnsMenu()}<div class="expense-register-results" tabindex="-1">${renderExpenseRegisterResults(phone)}</div></section>`;
@@ -5271,11 +5282,11 @@ document.addEventListener("change",async event=>{const pick=event.target.closest
     const actions = ["expenses","tools"].includes(view) ? `${canAdd("expense") ? `<button type="button" data-text-import="auto">Paste &amp; import</button>` : ""}${isAdmin() ? `<button type="button" data-quick-expense-links>Quick expense links</button>` : ""}${canPrintReports() ? `<button type="button" data-print="expenses">▤ Print expenses</button>` : ""}` : "";
     const content = view === "expenses" ? `<div class="money-workspace-grid"><div class="money-register-column">${journeyQueuedExpenses()}${bills}<details class="mp-disclosure sp-details"><summary>Expense tools &amp; cash ledger</summary><div class="journey-expense-actions">${actions}<button type="button" data-expense-jump="cash">Borrowed &amp; returned →</button></div></details></div>${renderMoneyOverview(total, budget, phone)}</div>`
       : view === "cash" ? `<section class="cash-ledger-modal"><h2>Borrowed &amp; returned</h2>${cashLedgerContents()}</section>`
-      : view === "tools" ? `<section class="journey-view-intro money-insights"><h2>Spending insights</h2><p class="money-insights-intro">Your saved trip expenses, by category and day.</p>${renderSpendChart(total, budget) || "<p>Add an expense to see spending trends.</p>"}${actions ? `<details class="money-insight-tools"><summary>Import, links &amp; printing</summary><div class="journey-expense-actions">${actions}</div></details>` : ""}</section>`
+      : view === "tools" ? `<section class="journey-view-intro money-insights"><h2>Spending insights</h2>${renderSpendChart(total, budget)}${actions ? `<details class="money-insight-tools"><summary>Import, links &amp; printing</summary><div class="journey-expense-actions">${actions}</div></details>` : ""}</section>`
       : view === "paid" ? `<section class="traveller-expense-panel" data-expense-paid-panel><div class="traveller-expense-heading"><div><span class="kicker">WHO PAID</span><h2>Who paid for trip bills</h2><p>Each bill is credited to the person who paid. Family division shows who shares the cost.</p></div><strong>${money.format(total)}</strong></div>${moneyBalanceCards(settleUpPlan(), settleShown() && state.settlementDataFresh !== false)}<details class="money-paid-bills"><summary>Bills grouped by payer</summary>${renderExpensePaidBreakdown(state.data.expenses)}</details><p class="money-balance-note">Paid for bills excludes repayments and borrowing. ${state.settlementDataFresh === false ? "Checking saved repayments before showing current balances." : "Current balances include recorded repayments."}</p></section>${renderCashLedger()}`
       : view === "division" ? renderExpenseSharingSummary()
       : `${renderSettleUp() || `<section class="journey-view-intro"><h2>No settlement yet</h2><p>Who owes whom will appear once shared expenses are recorded and settlement is visible for your account.</p></section>`}${renderPostSettlementActions() ? `<details class="journey-corrections"><summary>Corrections after settlement</summary>${renderPostSettlementActions()}</details>` : ""}${renderCashLedger()}`;
-    return `<div class="journey-expenses">${heading("", "Money", "", "expense")}<section class="journey-money-summary" aria-label="Whole-trip expense summary"><article class="spent-card"><small>TRIP EXPENSES</small><strong>${money.format(total)}</strong><span>${state.data.expenses.length} saved bills</span></article><article class="money-summary-budget"><small>TRIP BUDGET</small><strong>${budget ? money.format(budget) : "Not set"}</strong><span>Planned spending</span></article><article class="${left < 0 ? "money-summary-over" : "money-summary-left"}"><small>${left < 0 ? "OVER BUDGET" : "BUDGET LEFT"}</small><strong>${budget ? money.format(Math.abs(left)) : "—"}</strong><span>${budget ? "All saved bills" : "Set a budget in Manage trip"}</span></article></section>${expenseViewShortcuts()}<section class="journey-expense-view" data-expense-view="${view}" aria-label="${{expenses:"Expenses",paid:"Who Paid",division:"Family Division",settle:"Settle Up",cash:"Borrowed and returned",tools:"Money tools"}[view]}">${content}</section></div>`;
+    return `<div class="journey-expenses">${heading("", "Money", "", "expense")}<section class="journey-money-summary" aria-label="Whole-trip expense summary"><article class="spent-card"><small>TRIP EXPENSES</small><strong>${money.format(total)}</strong><span>${state.data.expenses.length} saved bills</span></article><article class="money-summary-budget"><small>TRIP BUDGET</small><strong>${budget ? money.format(budget) : "Not set"}</strong><span>Planned spending</span></article><article class="${left < 0 ? "money-summary-over" : "money-summary-left"}"><small>${left < 0 ? "OVER BUDGET" : "BUDGET LEFT"}</small><strong>${budget ? money.format(Math.abs(left)) : "—"}</strong><span>${budget ? "All saved bills" : "Set a budget in Manage trip"}</span></article></section>${expenseViewShortcuts()}<section class="journey-expense-view" data-expense-view="${view}" aria-label="${{expenses:"Expenses",paid:"Who Paid",division:"Family Division",settle:"Settle Up",cash:"Borrowed and returned",tools:"Spending insights"}[view]}">${content}</section></div>`;
   }
 
   document.addEventListener("submit", event => {
@@ -5924,30 +5935,83 @@ document.addEventListener("change",async event=>{const pick=event.target.closest
     setTimeout(() => { try { map.invalidateSize(); } catch {} }, 120);
   }
 
-  /* Spending by category (v4.37.0) */
-  const SPEND_COLORS = ["#0F6E6A", "#E0A526", "#4B3F99", "#C4553F", "#2F7FB8", "#7A8C84", "#B0548A", "#9AA1AB"];
+  /* Interactive whole-trip insights. Group strictly by the same values used by the register. */
+  const SPEND_COLORS = ["#167c70", "#ad522c", "#6651a4", "#3179b6", "#a24873", "#677e52", "#a37a22", "#586a7b"];
+  function spendingInsightGroups(expenses, mode) {
+    const groups = new Map();
+    for (const bill of expenses) {
+      const raw = Number(bill.amount || 0);
+      if (!Number.isFinite(raw)) continue;
+      const date = String(bill.date || "").slice(0,10);
+      const value = mode === "day" ? (/^\d{4}-\d{2}-\d{2}$/.test(date) && Number.isFinite(Date.parse(date)) ? date : "") : mode === "payer" ? String(bill.paidBy || "") : String(bill.category || "Other");
+      const group = groups.get(value) || { value, cents:0, count:0 };
+      group.cents += Math.round(raw * 100); group.count++;
+      groups.set(value,group);
+    }
+    return [...groups.values()].sort((a,b)=>mode === "day" ? b.value.localeCompare(a.value) : b.cents-a.cents || a.value.localeCompare(b.value));
+  }
+  function insightGroupLabel(mode, value) {
+    return mode === "day" ? (value ? displayDate(value) : "Bill date not recorded") : (value || "Payer not recorded");
+  }
+  function insightColor(mode, value, index) {
+    if (mode === "category") {
+      const colors = {food:"#ad522c",stay:"#6651a4",cab:"#167c70",train:"#3179b6",flight:"#a24873",travel:"#3179b6",local:"#167c70",activities:"#677e52",shopping:"#a37a22",other:"#586a7b"};
+      const key = String(value).toLowerCase().split(/[ /]/)[0];
+      if (colors[key]) return colors[key];
+    }
+    return SPEND_COLORS[index % SPEND_COLORS.length];
+  }
+  function insightGroupButton(mode, group, body) {
+    if (!group.value) return `<div class="spending-insight-row is-static">${body}</div>`;
+    return `<button type="button" class="spending-insight-row" data-insight-filter="${mode}" data-insight-value="${esc(group.value)}" aria-label="View ${group.count} bills: ${esc(insightGroupLabel(mode,group.value))}">${body}<span class="insight-chevron" aria-hidden="true">›</span></button>`;
+  }
   function renderSpendChart(total, budget) {
-    if (!total) return "";
-    const map = new Map();
-    state.data.expenses.forEach((e) => { const k = String(e.category || "Other").trim() || "Other"; map.set(k, (map.get(k) || 0) + Number(e.amount || 0)); });
-    let cats = [...map.entries()].filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]);
-    if (cats.length > 7) { const rest = cats.slice(6).reduce((s, [, v]) => s + v, 0); cats = [...cats.slice(0, 6), ["Other", rest]]; }
-    let acc = 0;
-    const stops = cats.map(([, v], i) => { const from = acc / total * 100; acc += v; return `${SPEND_COLORS[i % SPEND_COLORS.length]} ${from.toFixed(2)}% ${(acc / total * 100).toFixed(2)}%`; }).join(",");
-    const used = budget ? Math.round(total / budget * 100) : 0;
-    const legend = cats.map(([k, v], i) => `<li><i style="background:${SPEND_COLORS[i % SPEND_COLORS.length]}"></i><span>${esc(k)}</span><b>${money.format(Math.round(v))}</b><small>${Math.round(v / total * 100)}%</small></li>`).join("");
-    return `<section class="spend-chart"><div class="spend-ring" style="background:conic-gradient(${stops})"><div><b>${budget ? used + "%" : money.format(Math.round(total))}</b><small>${budget ? "OF BUDGET" : "SPENT"}</small></div></div><div class="spend-legend"><span class="kicker">WHERE THE MONEY WENT</span><ul>${legend}</ul></div>${spendByDay()}</section>`;
+    if (!state.data.expenses.length) return '<p class="spending-insight-empty">Add your first expense to see where your money goes.</p>';
+    const mode = ["category","day","payer"].includes(state.expenseInsightMode) ? state.expenseInsightMode : "category";
+    const groups = spendingInsightGroups(state.data.expenses,mode);
+    const sum = groups.reduce((n,g)=>n+g.cents,0);
+    const positive = sum > 0 && groups.every(g=>g.cents >= 0);
+    const max = Math.max(1,...groups.map(g=>Math.abs(g.cents)));
+    const tabs = [["category","Category"],["day","Bill date"],["payer","Paid by"]];
+    const rows = groups.map((group,index)=>{
+      const color=insightColor(mode,group.value,index), label=insightGroupLabel(mode,group.value);
+      const percent=positive ? Math.round(group.cents/sum*100) : null;
+      const width=positive ? group.cents/sum*100 : Math.abs(group.cents)/max*100;
+      return insightGroupButton(mode,group,`<span class="insight-row-content"><span class="insight-row-top"><span class="insight-group-name"><i style="background:${color}" aria-hidden="true"></i><b>${esc(label)}</b></span><strong>${money.format(group.cents/100)}</strong></span><span class="insight-row-meta"><span>${group.count} ${group.count===1?"bill":"bills"}</span>${percent===null?"":`<span>${percent}% of spending</span>`}</span><span class="insight-row-track" aria-hidden="true"><i style="background:${color};width:${width.toFixed(2)}%"></i></span></span>`);
+    }).join("");
+    const segments = positive ? `<div class="insight-distribution" aria-hidden="true">${groups.filter(g=>g.cents>0).map(g=>`<i style="flex:${g.cents};background:${insightColor(mode,g.value,groups.indexOf(g))}"></i>`).join("")}</div>` : "";
+    return `<section class="spending-insight-panel" aria-label="Spending breakdown"><div class="insight-scope"><span>All saved trip bills</span><b>${state.data.expenses.length} bills · ${money.format(sum/100)}</b></div><div class="insight-mode-tabs" role="group" aria-label="Group spending by">${tabs.map(([key,label])=>`<button type="button" data-insight-mode="${key}" aria-pressed="${mode===key}" class="${mode===key?"on":""}">${label}</button>`).join("")}</div>${segments}<p class="insight-tap-hint">Tap a group to view its bills. This replaces the current expense filters.</p><div class="insight-group-list">${rows}</div><div class="insight-footnote">Only saved expenses are included. Repayments and borrowing are not trip spending.${!positive?" Bars compare absolute amounts; percentages are hidden for adjusted or zero totals.":""}</div></section>`;
   }
 
-  function spendByDay() {
-    const m = new Map();
-    state.data.expenses.forEach((e) => { const d = String(e.date || "").slice(0, 10); if (d) m.set(d, (m.get(d) || 0) + Number(e.amount || 0)); });
-    const days = [...m.entries()].sort((a, b) => a[0] < b[0] ? -1 : 1).slice(-14);
-    if (days.length < 2) return "";
-    const max = Math.max(...days.map(([, v]) => v)) || 1; const top = days.reduce((a, b) => b[1] > a[1] ? b : a)[0];
-    const bars = days.map(([d, v]) => `<li title="${esc(d)} · ${money.format(Math.round(v))}" class="${d === top ? "is-top" : ""}"><i style="height:${Math.max(6, Math.round(v / max * 100))}%"></i><small>${esc(d.slice(8, 10))}</small></li>`).join("");
-    return `<div class="spend-days"><span class="kicker">LAST ${days.length} SPENDING DAYS · avg ${money.format(Math.round(days.reduce((s, [, v]) => s + v, 0) / days.length))}</span><ul>${bars}</ul></div>`;
+  function openInsightBills(mode, value) {
+    if (!state.data || state.tab !== "expenses" || !canViewExpenses()) return false;
+    if (state.expenseRowEditId) { toast("Save or cancel the row edit before filtering.", true); return false; }
+    if (!["category","day","payer"].includes(mode) || !value || !spendingInsightGroups(state.data.expenses,mode).some(g=>g.value===value)) return false;
+    clearTimeout(expenseSearchTimer);
+    state.expenseFilters = mode==="category" ? {category:value} : mode==="day" ? {from:value,to:value} : {};
+    state.expenseTravellerFilter = mode==="payer" ? value : "";
+    state.expenseSharingFilter = "any";
+    state.expenseRenderLimit = 25;
+    state.expenseView = "expenses";
+    render();
+    const register=document.querySelector(".expense-record-panel");
+    register?.scrollIntoView({block:"start",behavior:"smooth"});
+    const results=register?.querySelector(".expense-register-results");
+    results?.focus({preventScroll:true});
+    return true;
   }
+  document.addEventListener("click", event=>{
+    const mode=event.target.closest("[data-insight-mode]");
+    if (mode && state.data && state.tab==="expenses" && state.expenseView==="tools" && canViewExpenses()) {
+      if (!["category","day","payer"].includes(mode.dataset.insightMode)) return;
+      state.expenseInsightMode=mode.dataset.insightMode;render();
+      document.querySelector(`[data-insight-mode="${state.expenseInsightMode}"]`)?.focus({preventScroll:true});
+      return;
+    }
+    const bill=event.target.closest("[data-insight-filter]");
+    if (bill) openInsightBills(bill.dataset.insightFilter,bill.dataset.insightValue);
+  });
+
   /* Paste & Import: on-device text reader for itinerary and expense rows. */
   function textImportStrip(preferred = "auto") {
     return `<section class="text-import-strip"><span class="text-import-icon">▤</span><div><b>Have plans or expenses in WhatsApp, email or Notes?</b><p>Paste the text, review what MyTrip reads, then save the selected rows to Google Sheets.</p></div><button type="button" data-text-import="${esc(preferred)}">Paste &amp; import</button></section>`;
