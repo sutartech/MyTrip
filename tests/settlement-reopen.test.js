@@ -79,3 +79,16 @@ test("Reopening a cached trip reloads real repayment history before showing Up t
   await context.openListedTrip("T1", "test", false, "administrator"); await Promise.resolve();
   assert.deepEqual(actions, ["getTrip"]); assert.equal(state.data.settlements[0].id, "settled"); assert.ok(phases.includes("done"));
 });
+
+
+test("Small groups minimize transfer count while conserving every signed balance",()=>{
+ const names=["A","B","C","D","E","F"], amounts=[12,18,30,120,108,72];
+ const state={data:{trip:{splitMembers:names.join("|")},expenses:names.map((paidBy,i)=>({paidBy,amount:amounts[i]})),settlements:[]}};
+ const context=vm.createContext({state,visibleTripMembers:()=>names.map(name=>({name}))});
+ vm.runInContext(code("splitGroups","function expenseShareUnits")+code("expenseShareUnits","function openSplitMembers")+code("settleUpPlan","function settleShown"),context);
+ const plan=context.settleUpPlan();
+ assert.equal(plan.total,360);assert.equal(plan.transfers.length,4);
+ const nets=new Map(plan.people.map(p=>[p.name,Math.round(p.net*100)]));
+ plan.transfers.forEach(t=>{const cents=Math.round(t.amount*100);assert.ok(cents>0);nets.set(t.from,nets.get(t.from)+cents);nets.set(t.to,nets.get(t.to)-cents);});
+ assert.ok([...nets.values()].every(n=>n===0));assert.equal(state.data.settlements.length,0);
+});

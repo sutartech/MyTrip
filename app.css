@@ -7389,3 +7389,32 @@ html body #accountHubContent .account-settings-body {align-items:start}
  html body #accountHubContent .account-hub-hero.ex-traveller-branded h1 {font-size:21px!important}
  html body #accountHubContent .account-hub-hero.ex-traveller-branded p {font-size:11px!important;overflow-wrap:anywhere}
 }
+
+/* Payment entry: clearly separate the outstanding balance from the amount actually received. */
+html body #modalBody .settle-confirm-card {padding:10px!important;gap:10px!important;margin:0!important}
+html body #modalBody .settle-confirm-who {flex:1 1 100%;min-width:0;display:grid;grid-template-columns:minmax(0,1fr) 18px minmax(0,1fr);gap:8px!important;align-items:center}
+html body #modalBody .settle-confirm-who b {overflow-wrap:anywhere;font-size:14px!important}
+html body #modalBody .settle-confirm-due {display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;border-top:1px solid #d2e5d9;padding-top:8px}
+html body #modalBody .settle-confirm-due small {font-size:12px;font-weight:700;color:#3d6559}
+html body #modalBody .settle-confirm-amt {font-size:20px!important;overflow-wrap:anywhere}
+html body #modalBody .settle-payment-mode {display:grid;grid-template-columns:1fr 1fr;gap:6px}
+html body #modalBody .settle-payment-mode button {min-height:40px!important;padding:6px!important;background:#edf4f0!important;color:#2e6054!important;border:1px solid #d2e4db!important;border-radius:9px!important;font-size:12px!important;box-shadow:none!important}
+html body #modalBody .settle-payment-mode button.on {background:#126a60!important;color:#fff!important;border-color:#126a60!important}
+html body #modalBody .settle-payment-preview {margin:0;padding:8px 10px;border-radius:8px;background:#eaf6ed;color:#285f43;font-size:12px;line-height:1.4;font-weight:650}
+html body #modalBody .settle-payment-preview.over {background:#fff0d8;color:#815310}
+html body #modalBody .settle-confirm-help {color:#4e655e!important;font-size:11px!important;line-height:1.4}
+@media(max-width:500px) {
+ html body #modalBody .settle-confirm .form-row {display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:7px!important}
+ html body #modalBody .settle-confirm .form-row label {min-width:0;font-size:11px!important}
+ html body #modalBody .settle-confirm .form-row :is(input,select) {min-width:0;width:100%!important;font-size:14px!important}
+}
+@media print {
+ body[data-print=settlements] #printArea .print-settlements {margin-top:9px!important;font-size:10px!important}
+ body[data-print=settlements] #printArea .print-settlements h2 {font-size:18px!important;margin:0 0 6px!important}
+ body[data-print=settlements] #printArea .print-settlements h3 {margin:10px 0 4px!important}
+ body[data-print=settlements] #printArea .print-settlements p {margin:5px 0!important;line-height:1.35!important}
+ body[data-print=settlements] #printArea .print-settlements table {margin:4px 0!important;table-layout:fixed!important}
+ body[data-print=settlements] #printArea .print-settlements :is(th,td) {padding:5px!important;font-size:10px!important;white-space:normal!important;overflow-wrap:anywhere!important}
+ body[data-print=settlements] #printArea .print-settlements .print-totals {margin:7px 0!important;gap:5px!important}
+ body[data-print=settlements] #printArea .print-settlements .print-settlement-status {margin:5px 0!important;padding:6px!important}
+}

@@ -124,7 +124,7 @@ if (typeof module === 'object' && module.exports) module.exports = MyTripFamilyS
   const legacySavedLoginStorageKey = "mytrip_saved_account_login_v1";
   const obsoleteTabPasswordStorageKey = "mytrip_tab_password_v1";
   const quickExpenseShortcutStorageKey = quickExpenseStandalone ? "mytrip_separate_quick_expense_v1" : "mytrip_quick_expense_shortcut_v1";
-  const frontendVersion = "4.103.25";
+  const frontendVersion = "4.103.26";
   // Android wrappers may retain an older HTML shell even after app.js updates.
   // Install the matching responsive rules with the script itself.
   (function ensureMobileOverviewStyles() {
@@ -2054,7 +2054,7 @@ document.addEventListener("change",async event=>{const pick=event.target.closest
 
   function addModalTextSizeControl() {
     const header = $("#modal > section > header");
-    if ($("#testerLinkForm") || $("#modalBody .mt-more, #modalBody .trip-summary-preview, #modalBody .plan-entry-form, #modalBody .mobile-expense-entry, #splitForm, #passwordRecoveryForm, #selfEmailVerificationForm, #myPwForm, #ownerPwForm, #editRecordForm.expense-entry-form, #modalBody [data-experience-photo-pick]")) { header?.querySelector(".modal-text-size")?.remove(); return; }
+    if ($("#testerLinkForm") || $("#modalBody .mt-more, #modalBody .trip-summary-preview, #modalBody .plan-entry-form, #modalBody .mobile-expense-entry, #splitForm, #passwordRecoveryForm, #selfEmailVerificationForm, #myPwForm, #ownerPwForm, #modalBody .settle-confirm, #editRecordForm.expense-entry-form, #modalBody [data-experience-photo-pick]")) { header?.querySelector(".modal-text-size")?.remove(); return; }
     if (!header || header.querySelector(".modal-text-size")) { applyTextScale(); return; }
     const control = document.createElement("span");
     control.className = "text-size-control modal-text-size";
@@ -3812,6 +3812,38 @@ document.addEventListener("change",async event=>{const pick=event.target.closest
       owe[i].left -= amt; get[j].left -= amt;
       if (owe[i].left < 0.005) i++; if (get[j].left < 0.005) j++;
     }
+    // Optimize payment routing without changing any person's balance, saved bill
+    // allocation, or recorded repayment. For up to 10 non-zero balances, find
+    // the greatest number of independent zero-sum groups (exact minimum routing).
+    const active = units.filter(u => Math.abs(u.net) >= 0.005).map(u=>({name:u.name,cents:Math.round(u.net*100)}));
+    if (active.length >= 4 && active.length <= 10 && active.reduce((s,u)=>s+u.cents,0)===0) {
+      const size=1<<active.length, sums=new Array(size).fill(0), memo=new Map([[0,[]]]);
+      for(let mask=1;mask<size;mask++){const bit=mask&-mask;sums[mask]=sums[mask^bit]+active[Math.log2(bit)].cents;}
+      function partition(mask) {
+        if(memo.has(mask))return memo.get(mask);
+        let best=[mask], anchor=mask&-mask;
+        for(let sub=(mask-1)&mask;sub;sub=(sub-1)&mask){
+          if(!(sub&anchor)||sums[sub]!==0)continue;
+          const candidate=[sub,...partition(mask^sub)];
+          if(candidate.length>best.length)best=candidate;
+        }
+        memo.set(mask,best);return best;
+      }
+      const optimized=[];
+      partition(size-1).forEach(mask=>{
+        const group=active.filter((u,index)=>mask&(1<<index));
+        const debts=group.filter(u=>u.cents<0).map(u=>({...u,left:-u.cents})).sort((a,b)=>b.left-a.left);
+        const credits=group.filter(u=>u.cents>0).map(u=>({...u,left:u.cents})).sort((a,b)=>b.left-a.left);
+        let a=0,b=0;
+        while(a<debts.length&&b<credits.length){
+          const cents=Math.min(debts[a].left,credits[b].left);
+          if(cents>0)optimized.push({from:debts[a].name,to:credits[b].name,amount:cents/100});
+          debts[a].left-=cents;credits[b].left-=cents;
+          if(!debts[a].left)a++;if(!credits[b].left)b++;
+        }
+      });
+      if(optimized.length<transfers.length)transfers.splice(0,transfers.length,...optimized);
+    }
     return { people: units.sort((a, b) => b.net - a.net), transfers, share, total, shareCount, families: units.some((u) => u.members.length > 1) };
   }
 
@@ -4027,6 +4059,69 @@ document.addEventListener("change",async event=>{const pick=event.target.closest
     </aside>`;
   }
 
+  function settlementSummaryValues(plan, settlements) {
+    const cents=value=>Math.round((Number(value)||0)*100);
+    return {
+      pending:plan.transfers.reduce((sum,t)=>sum+cents(t.amount),0)/100,
+      repaid:settlements.reduce((sum,t)=>sum+cents(t.amount),0)/100,
+      payers:plan.people.filter(p=>p.net < -0.005).length,
+      recipients:plan.people.filter(p=>p.net > 0.005).length,
+      clear:plan.people.filter(p=>Math.abs(p.net)<0.005).length
+    };
+  }
+
+  function settlementSavedFoodRows() {
+    return state.data.expenses.filter(e=>e.sharingSnapshot && familySnapshot(e)?.rule==="food");
+  }
+
+  function settlementFoodBreakdown() {
+    const rows=settlementSavedFoodRows().slice().sort((a,b)=>String(b.date||"").localeCompare(String(a.date||"")));
+    return rows.map(expense=>{
+      const saved=familySnapshot(expense), profiles=saved.profiles||{}, bands=MyTripFamilySharing.foodBands(saved.foodBands);
+      const percentages=person=>{
+        const key=person.toLowerCase(),profile=profiles[key]||{kind:"adult"};
+        if((saved.excluded||[]).includes(key))return "Not included";
+        if(profile.kind!=="child")return "Adult · 100%";
+        if(profile.age==null)return "Child";
+        const band=bands.find(b=>b.maxAge===null||profile.age<=b.maxAge);
+        return `Age ${profile.age} · ${band.percent}%`;
+      };
+      return `<details class="settlement-food-bill"><summary><span><b>${esc(expense.label||"Food")}</b><small>${esc(displayDate(expense.date))} · ${esc(expense.paidBy||"")}</small></span><strong>${money.format(expense.amount)}</strong></summary><p class="settlement-food-bands">${esc(MyTripFamilySharing.foodSummary(bands))}</p>${saved.allocations.map(row=>`<div class="settlement-food-family"><span><b>${esc(row.name)}</b><small>${row.members.map(name=>esc(name+" — "+percentages(name))).join(" · ")}</small>${row.extraCents?`<small>Family-specific extra: ${money.format(row.extraCents/100)}</small>`:""}</span><strong>${money.format(row.cents/100)}</strong></div>`).join("")}</details>`;
+    }).join("");
+  }
+
+  function settlementShareText(plan, settlements) {
+    const trip=state.data.trip,summary=settlementSummaryValues(plan,settlements);
+    const lines=["MyTrip · "+trip.name,"Settlement · "+displayDate(trip.startDate)+" – "+displayDate(trip.endDate),"Trip expenses: "+money.format(plan.total),"Recorded repayments: "+money.format(summary.repaid),"Remaining payments: "+money.format(summary.pending),""];
+    if(plan.transfers.length) {
+      lines.push("WHO PAYS WHOM");
+      plan.transfers.forEach(t=>lines.push(t.from+" → "+t.to+": "+money.format(t.amount)));
+    } else lines.push("All current balances are clear.");
+    lines.push("","After recorded repayments · "+new Date().toLocaleString("en-IN"));
+    return lines.join("\n");
+  }
+
+  function openSettlementSummary() {
+    if(!state.data||!canViewExpenses()||!settleShown()||state.settlementDataFresh===false)return toast("Current settlement is not available. Refresh the trip first.",true);
+    const plan=settleUpPlan(),settlements=state.data.settlements||[];
+    if(!plan.total&&!settlements.length)return toast("No settlement to share yet.",true);
+    const text=settlementShareText(plan,settlements);
+    showModal("Share settlement",`<div class="trip-summary-preview settlement-summary-preview"><p>Review outstanding payments before sharing. Personal payment references and detailed food allocations are not included.</p><label>Settlement summary<textarea rows="11" readonly>${esc(text)}</textarea></label><div class="form-actions"><button type="button" data-copy-settlement-summary>Copy summary</button><a class="primary" href="https://wa.me/?text=${encodeURIComponent(text)}" target="_blank" rel="noopener noreferrer">Share WhatsApp</a></div></div>`);
+    const field=$("#modalBody textarea");
+    $("[data-copy-settlement-summary]").addEventListener("click",async()=>{try{await navigator.clipboard.writeText(text);toast("Settlement copied");}catch{field.focus();field.select();toast("Select and copy the summary from the text box.");}});
+  }
+
+  document.addEventListener("click",event=>{
+    if(event.target.closest("[data-share-settlement-summary]")){event.preventDefault();openSettlementSummary();}
+  });
+  document.addEventListener("toggle",event=>{
+    const details=event.target;
+    if(!details.matches?.("[data-settlement-food-details]")||!details.open||details.dataset.loaded)return;
+    if(!state.data||!canViewExpenses()||!settleShown()||state.settlementDataFresh===false)return;
+    details.querySelector("[data-settlement-food-body]").innerHTML=settlementFoodBreakdown();
+    details.dataset.loaded="1";
+  },true);
+
   function renderSettleUp() {
     if (state.settlementDataFresh === false) return `<section class="settle-collapsed"><div><b>Checking saved repayments…</b><small>The cached copy is being refreshed before showing who owes whom.</small></div><button type="button" data-settlement-refresh>↻ Refresh repayments</button></section>`;
     const plan = settleUpPlan();
@@ -4035,23 +4130,39 @@ document.addEventListener("change",async event=>{const pick=event.target.closest
     if (!settleShown()) return isAdmin() ? `<section class="settle-collapsed"><div><b>Settle up is hidden</b><small>Travellers will see who owes whom after the trip ends.</small></div><div class="settle-collapsed-actions"><button type="button" data-split-members>Choose who shares</button><button type="button" data-resplit>Re-split past expenses</button><button type="button" data-currency-setup>Currency</button><button type="button" class="settle-show" data-settle-toggle="show">Show now</button></div></section>` : "";
     const rows = moneyBalanceCards(plan);
     const settlements = (state.data.settlements || []).slice().sort((x, y) => String(y.createdAt || "").localeCompare(String(x.createdAt || "")));
+    const totals=settlementSummaryValues(plan,settlements);
+    const foodCount=settlementSavedFoodRows().length;
     const pendingRows = plan.transfers.map((t) => `<li class="settle-pending money-transfer-card"><div class="money-transfer-top"><em class="settle-status pending">TO PAY</em><strong>${money.format(t.amount)}</strong></div><div class="money-transfer-route"><span><small>From</small><b>${esc(t.from)}</b></span><i aria-hidden="true">→</i><span><small>To</small><b>${esc(t.to)}</b></span></div><span class="settle-move-actions"><a class="settle-remind" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(`MyTrip · ${(state.data.trip || {}).name || "Trip"}: ${t.from} pays ${t.to} ${money.format(t.amount)} to settle up. Thank you!`)}">Share reminder</a>${isAdmin() ? `<button type="button" class="settle-mark-done" data-settle-from="${esc(t.from)}" data-settle-to="${esc(t.to)}" data-settle-amount="${t.amount}">Record payment</button>` : ""}</span></li>`).join("");
     const settledRows = settlements.map((x) => `<li class="settle-settled"><em class="settle-status settled">✓ SETTLED</em><b>${esc(x.fromPerson)}</b><span>paid</span><b>${esc(x.toPerson)}</b><strong>${money.format(x.amount)}</strong><small>${x.method ? `<b class="settle-method">${esc(x.method)}</b> · ` : ""}${displayDate(String(x.paidOn || x.createdAt || "").slice(0, 10))}${x.reference ? ` · Ref ${esc(x.reference)}` : ""}${x.settledBy ? ` · confirmed by ${esc(x.settledBy)}` : ""}${x.note ? ` · ${esc(x.note)}` : ""}</small>${isAdmin() ? `<button type="button" class="settle-undo" data-settle-undo="${esc(x.id)}">Undo</button>` : ""}</li>`).join("");
     const moves = `${pendingRows}${!plan.transfers.length ? `<li class="settle-done"><b>Nothing outstanding</b><span>All current balances are clear.</span></li>` : ""}`;
-    const settledTotal = settlements.reduce((sum, x) => sum + Number(x.amount || 0), 0);
+    const settledTotal = totals.repaid;
     const history = settlements.length ? `<p class="settle-history-foot settle-summary">✓ ${settlements.length} settlement${settlements.length === 1 ? "" : "s"} saved · ${money.format(settledTotal)} paid back${isAdmin() ? " · stored in your Google Sheet, tab “Settlements”" : ""}</p>` : `<p class="settle-history-foot">No recorded repayments loaded for this trip. If you already confirmed a payment, refresh the saved records before entering it again.</p>`;
-    const banner = !plan.transfers.length && settlements.length ? `<div class="settle-allclear"><i>✓</i><div><b>ALL SETTLED</b><small>Current balances are clear. You can still add or correct an expense; any new balance will reopen automatically.</small></div></div>` : settlements.length ? `<div class="settle-recalculated"><b>Remaining balance after recorded payments</b><small>Earlier repayments are retained. New or corrected expenses can change who owes whom, including refunds after an overpayment.</small></div>` : "";
-    return `<section class="settle-panel"><div class="settle-head"><div><span class="kicker">SETTLE UP</span><h2>Who owes whom</h2><button type="button" class="ghost-button trip-summary-button" data-share-trip-summary>↗ Share trip summary</button><p>${state.data.expenses.some((e) => (String(e.sharedBy || "").trim() || e.sharingSnapshot)) ? `Sharing is calculated for each expense separately · ${plan.shareCount} ${plan.families ? "family shares" : "travellers"} configured` : `Split equally across ${plan.shareCount} ${plan.families ? "family shares" : "travellers"} · about ${money.format(plan.share)} each; exact shares below`}</p></div>${isAdmin() ? `<div class="settle-admin">${canPrintReports() ? `<button type="button" class="ghost-button" data-print="settlements">▤ Print settlement</button>` : ""}<button type="button" class="ghost-button" data-settlement-refresh>↻ Refresh repayments</button></div>` : canPrintReports() ? `<button type="button" class="ghost-button" data-print="settlements">▤ Print settlement</button>` : ""}</div><details class="split-options"><summary>${isAdmin() ? "Split settings & calculation" : "How balances are calculated"}</summary>${isAdmin() ? `<div class="settle-admin"><button type="button" class="ghost-button" data-split-members>Choose who shares</button><button type="button" class="ghost-button" data-resplit>Re-split</button><button type="button" class="ghost-button" data-currency-setup>Currency</button>${forced ? `<button type="button" class="ghost-button" data-settle-toggle="hide">Hide</button>` : ""}</div>` : ""}<p class="settle-explainer">Trip spending totals ${money.format(plan.total)}. Each balance reflects what the traveller paid, their share and recorded repayments. Record repayments here to avoid counting them twice.</p></details>${banner}<div class="settle-grid"><section class="journey-outstanding"><h3>Outstanding now <strong>${money.format(plan.transfers.reduce((sum,t)=>sum+Number(t.amount),0))}</strong></h3><ol class="settle-moves">${moves}</ol></section><div class="settle-people money-balances"><h3>${plan.families ? "Family" : "Traveller"} balances</h3><p class="money-balance-note">Paid for bills − expense share + repayments sent − repayments received = current balance.</p>${rows}</div></div><details class="journey-repayment-history"${settlements.length ? " open" : ""}><summary>Repayment history · ${settlements.length} saved</summary><ol class="settle-moves">${settledRows}</ol>${history}</details></section>`;
+    const banner = !plan.transfers.length && settlements.length ? `<div class="settle-allclear"><i>✓</i><div><b>ALL SETTLED</b><small>Current balances are clear. You can still add or correct an expense; any new balance will reopen automatically.</small></div></div>` : settlements.length ? `<div class="settle-recalculated"><b>Earlier repayments retained</b><small>Expense corrections recalculate the balance, including refunds.</small></div>` : "";
+    const hero=`<section class="smart-settlement-summary ${plan.transfers.length?"has-due":"is-clear"}"><div class="smart-settlement-main"><span>${plan.transfers.length?"Remaining to settle":"All balances clear"}</span><strong>${money.format(totals.pending)}</strong><small>${plan.transfers.length?`${plan.transfers.length} suggested payment${plan.transfers.length===1?"":"s"} · ${totals.payers} to pay · ${totals.recipients} to receive`:"No outstanding payments"}</small></div><div class="smart-settlement-metrics"><span><small>Trip expenses</small><b>${money.format(plan.total)}</b></span><span><small>Repayments recorded</small><b>${money.format(totals.repaid)}</b></span></div></section>`;
+    return `<section class="settle-panel smart-settle-panel"><div class="settle-head"><div><h2>Who owes whom</h2><p>${plan.families?"Family-wise":"Traveller-wise"} settlement · after recorded repayments</p></div></div>${hero}
+    <div class="smart-settlement-actions"><button type="button" class="ghost-button" data-share-settlement-summary>↗ Share settlement</button>${canPrintReports()?'<button type="button" class="ghost-button" data-print="settlements">▤ Print statement</button>':""}<button type="button" class="ghost-button" data-settlement-refresh>↻ Refresh</button></div>
+    ${banner}<div class="settle-grid"><section class="journey-outstanding"><h3>Payments to make <span class="smart-settlement-count">${plan.transfers.length}</span></h3><ol class="settle-moves">${moves}</ol></section><div class="settle-people money-balances"><h3>${plan.families?"Family":"Traveller"} balances</h3>${rows}</div></div>
+    <details class="journey-repayment-history"${settlements.length?" open":""}><summary>Repayment history · ${settlements.length} saved ${settlements.length?`<b>${money.format(settledTotal)}</b>`:""}</summary><ol class="settle-moves">${settledRows}</ol>${history}</details>
+    <details class="split-options smart-settle-details"><summary>${isAdmin()?"Split settings &amp; calculation":"How balances are calculated"}</summary>${isAdmin()?`<div class="settle-admin"><button type="button" class="ghost-button" data-split-members>Choose who shares</button><button type="button" class="ghost-button" data-resplit>Re-split</button><button type="button" class="ghost-button" data-currency-setup>Currency</button>${forced?'<button type="button" class="ghost-button" data-settle-toggle="hide">Hide</button>':""}</div>`:""}<p class="settle-explainer">Paid for bills − expense share + repayments sent − repayments received = current balance. Repayments are not additional expenses. Each bill uses its saved allocation.</p><button type="button" class="ghost-button" data-expense-jump="division">View full share breakdown</button><button type="button" class="ghost-button" data-share-trip-summary>Share full trip summary</button>${foodCount?`<details class="settlement-food-details" data-settlement-food-details><summary>Saved food-by-age splits · ${foodCount} bill${foodCount===1?"":"s"}</summary><div data-settlement-food-body></div></details>`:""}</details></section>`;
   }
   const SETTLE_METHODS = ["Cash", "UPI (GPay / PhonePe / Paytm)", "Bank transfer", "Cheque", "Other"];
   function openSettlementConfirm(from, to, amount) {
     if (!isAdmin()) return toast("Administrator access is required to confirm a settlement", true);
+    if(state.settlementDataFresh===false || !settleShown())return toast("Refresh the current settlement before recording a payment.",true);
     if (backendInfo && backendInfo.settlementRecords !== true) return toast("Your Google backend is out of date. In Apps Script paste the latest Code.gs, then Deploy → Manage deployments → Edit → New version. After that, Mark settled will save.", true);
     const amt = Math.round((Number(amount) || 0) * 100) / 100;
-    showModal("Confirm settlement", `<form class="modal-form settle-confirm" data-form="settlement"><div class="settle-confirm-card"><div class="settle-confirm-who"><span><small>PAID BY</small><b>${esc(from)}</b></span><i>→</i><span><small>PAID TO</small><b>${esc(to)}</b></span></div><strong class="settle-confirm-amt" id="settleConfirmAmt">${money.format(amt)}</strong></div><div class="form-row"><label>Amount paid (₹)<input name="amount" id="settleAmountInput" type="number" min="0.01" step="0.01" value="${amt}" required></label><label>Date paid<input name="paidOn" type="date" value="${esc(localDateKey())}" max="${esc(localDateKey())}" required></label></div><div class="form-row"><label>How was it paid?<select name="method">${SETTLE_METHODS.map((m) => `<option>${m}</option>`).join("")}</select></label><label>Reference / UTR <small>(optional)</small><input name="reference" maxlength="60" placeholder="e.g. UPI transaction ID"></label></div><label>Note <small>(optional)</small><input name="note" maxlength="200" placeholder="e.g. Paid at the station"></label><input type="hidden" name="fromPerson" value="${esc(from)}"><input type="hidden" name="toPerson" value="${esc(to)}"><p class="settle-confirm-help">This is saved to the Settlements tab of your Google Sheet and counted against what is owed. It is not added as a trip expense.</p><div class="form-actions"><button type="button" id="cancelSettlement">Cancel</button><button type="submit" class="primary">Confirm &amp; save</button></div></form>`);
+    showModal("Record repayment", `<form class="modal-form settle-confirm" data-form="settlement"><div class="settle-confirm-card"><div class="settle-confirm-who"><span><small>PAID BY</small><b>${esc(from)}</b></span><i>→</i><span><small>PAID TO</small><b>${esc(to)}</b></span></div><span class="settle-confirm-due"><small>Current amount due</small><strong class="settle-confirm-amt">${money.format(amt)}</strong></span></div><div class="settle-payment-mode"><button type="button" class="on" data-settle-full>Full amount</button><button type="button" data-settle-partial>Partial payment</button></div><div class="form-row"><label>Amount actually paid (₹)<input name="amount" id="settleAmountInput" type="number" min="0.01" step="0.01" value="${amt}" required></label><label>Date paid<input name="paidOn" type="date" value="${esc(localDateKey())}" max="${esc(localDateKey())}" required></label></div><p class="settle-payment-preview" role="status" aria-live="polite" id="settleConfirmAmt"></p><div class="form-row"><label>How was it paid?<select name="method">${SETTLE_METHODS.map((m) => `<option>${m}</option>`).join("")}</select></label><label>Reference / UTR <small>(optional)</small><input name="reference" maxlength="60" placeholder="e.g. UPI transaction ID"></label></div><label>Note <small>(optional)</small><input name="note" maxlength="200" placeholder="e.g. Paid at the station"></label><input type="hidden" name="fromPerson" value="${esc(from)}"><input type="hidden" name="toPerson" value="${esc(to)}"><p class="settle-confirm-help">Record only money actually paid. Earlier repayments are kept and the remaining balance is recalculated.</p><div class="form-actions"><button type="button" id="cancelSettlement">Cancel</button><button type="submit" class="primary">Confirm &amp; save</button></div></form>`);
     const settleForm = $('form[data-form="settlement"]'); if (settleForm) settleForm.addEventListener("submit", saveForm);
-    const cancelBtn = $("#cancelSettlement"); if (cancelBtn) cancelBtn.addEventListener("click", closeModal);
-    const input = $("#settleAmountInput"); if (input) input.addEventListener("input", () => { const el = $("#settleConfirmAmt"); if (el) el.textContent = money.format(Number(input.value) || 0); });
+    const cancelBtn = $("#cancelSettlement"); if (cancelBtn) cancelBtn.addEventListener("click", requestModalClose);
+    const input=$("#settleAmountInput"),full=$("[data-settle-full]"),partial=$("[data-settle-partial]"),out=$("#settleConfirmAmt");
+    const refresh=()=>{
+      const entered=Math.round((Number(input.value)||0)*100),due=Math.round(amt*100),remaining=due-entered;
+      full.classList.toggle("on",entered===due);partial.classList.toggle("on",entered!==due);
+      out.classList.toggle("over",remaining<0);
+      out.textContent=remaining<0?`Overpayment of ${money.format(-remaining/100)} may create a refund. Check the actual payment before saving.`:`Remaining on this suggested payment: ${money.format(remaining/100)}`;
+    };
+    input.addEventListener("input",refresh);full.addEventListener("click",()=>{input.value=String(amt);refresh();});
+    partial.addEventListener("click",()=>{input.value="";refresh();input.focus();});refresh();
   }
   async function undoSettlement(id) {
     if (!isAdmin()) return toast("Administrator access is required", true);
@@ -8782,7 +8893,7 @@ document.addEventListener("change",async event=>{const pick=event.target.closest
     const record = { id: uid(), ...values }; if (type === "expense") { record.amount = Number(record.amount); if (!String(record.label || "").trim()) record.label = record.category || "Expense"; try { const sharedBy = expenseSharedByFromForm(form); if (sharedBy !== null) record.sharedBy = sharedBy; delete record.sharedUnit; applyFamilyExpense(form, record); } catch (error) { return toast(error.message, true); } }
     const again = type === "expense" && event.submitter && event.submitter.hasAttribute("data-again");
     if (type === "plan") { record.cost = Number(record.cost) > 0 ? Number(record.cost) : ""; record.sortOrder = nextPlanSortOrder(record.date); }
-    if (type === "settlement") { record.amount = Number(record.amount); record.settledBy = state.currentUser; record.createdAt = new Date().toISOString(); state.mtSettleOpen = true; }
+    if (type === "settlement") { if(!Number.isFinite(Number(record.amount)) || Number(record.amount)<=0) return toast("Enter the actual positive payment amount.",true); record.amount = Math.round(Number(record.amount)*100)/100; record.settledBy = state.currentUser; record.createdAt = new Date().toISOString(); state.mtSettleOpen = true; }
     record.createdBy = type === "experience" ? values.writer : state.currentUser;
     record.createdByAccount = isAdmin() ? `administrator:${state.accountUsername}` : state.travellerId ? `traveller:${state.travellerId}` : `shared:${state.data.trip.tripId}`;
     if (type === "expense") { record.id = expenseAttemptId(form, record); record.createdAt = new Date(Number(record.id.split("-")[0]) || Date.now()).toISOString(); }

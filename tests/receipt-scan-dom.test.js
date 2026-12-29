@@ -1294,3 +1294,27 @@ test("Welcome keeps Demo and Google Play feedback before login without a monitor
   assert.equal(a.errors.length,0,a.errors.map(e=>e.message).join('\n'));
  }finally{a.dispose()}
 });
+
+test("Smart settlement shows totals, records a partial payment, shares only the current settlement and refreshes the balance",async()=>{
+ const a=setup(),q=s=>a.document.querySelector(s);
+ try{
+  q("#previewDemoButton").click();await tick();q('[data-open-admin-trip="GOA26"]').click();await tick();
+  q('#mainNav [data-tab="expenses"]').click();await tick();q('[data-expense-jump="settle"]').click();await tick();
+  const show=q('[data-settle-toggle="show"]');if(show){show.click();await tick();}
+  assert.ok(q(".smart-settlement-summary"));assert.match(q(".smart-settlement-summary").textContent,/Remaining to settle.*Trip expenses.*Repayments recorded/s);
+  const initial=q("[data-settle-amount]"),amt=Number(initial.dataset.settleAmount);initial.click();await tick();
+  const form=q('[data-form="settlement"]');assert.equal(Number(form.elements.amount.value),amt);
+  q("[data-settle-partial]").click();assert.equal(form.elements.amount.value,"");
+  form.elements.amount.value=String(Math.max(.01,Math.round(amt*50)/100));form.elements.amount.dispatchEvent(new a.win.Event("input",{bubbles:true}));
+  assert.match(q(".settle-payment-preview").textContent,/Remaining on this suggested payment/);
+  const part=Number(form.elements.amount.value);
+  form.elements.reference.value="PRIVATE-REF-ABC";form.dispatchEvent(new a.win.Event("submit",{bubbles:true,cancelable:true}));await tick();
+  assert.equal(a.document.querySelectorAll(".settle-settled").length,1);
+  assert.ok(q(".smart-settlement-summary").textContent.includes(new Intl.NumberFormat("en-IN",{style:"currency",currency:"INR",minimumFractionDigits:0,maximumFractionDigits:2}).format(part))||q(".settle-settled").textContent.includes(String(part)));
+  q("[data-share-settlement-summary]").click();await tick();
+  const text=q(".settlement-summary-preview textarea").value;
+  assert.match(text,/Recorded repayments:/);assert.match(text,/Remaining payments:/);assert.match(text,/WHO PAYS WHOM/);assert.ok(!text.includes("PRIVATE-REF-ABC"));assert.ok(!text.includes("itinerary plans"));
+  assert.ok(q('.settlement-summary-preview a').href.startsWith("https://wa.me/"));
+  assert.deepEqual(a.errors,[]);
+ }finally{a.dispose();}
+});
